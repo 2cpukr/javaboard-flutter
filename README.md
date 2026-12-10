@@ -9,6 +9,7 @@
 ```bash
 flutter create --org com.javaboard --project-name javaboard_app .
 flutter pub get
+dart run flutter_launcher_icons   # 앱 아이콘({jb}) 적용
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 ```
 
@@ -24,3 +25,4 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 - `lib/main.dart` 앱 시작, 서버 주소
 - `lib/api/` 서버 통신
 - `lib/screens/` 화면
+- `assets/icon/` 앱 아이콘 원본(1024px). 배경색 `#111827`, 초록 `#6DB33F`
