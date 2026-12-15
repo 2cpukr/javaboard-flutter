@@ -1,0 +1,156 @@
+import 'package:flutter/material.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+import '../auth/session.dart';
+import '../widgets/icon_editor.dart';
+
+/// 내 정보: 닉네임, 닉네임 아이콘 올리기·지우기, 프로필 글(공개 여부) 편집, 로그아웃.
+/// 관리자가 프로필 기능을 끄면(/api/v1/me/bio 404) 프로필 칸을 숨깁니다.
+class MyProfileScreen extends StatefulWidget {
+  const MyProfileScreen({super.key, required this.session});
+
+  final Session session;
+
+  @override
+  State<MyProfileScreen> createState() => _MyProfileScreenState();
+}
+
+class _MyProfileScreenState extends State<MyProfileScreen> {
+  ApiClient get _api => widget.session.api;
+
+  Map<String, dynamic>? _profile;
+  MyBio? _bio;
+  bool _bioEnabled = true;
+  final _content = TextEditingController();
+  bool _open = false;
+  bool _saving = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile =
+          await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
+      MyBio? bio;
+      var enabled = true;
+      try {
+        bio = MyBio.from(
+            await _api.get('/api/v1/me/bio') as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        if (!e.notFound) rethrow;
+        enabled = false;
+      }
+      setState(() {
+        _profile = profile['profile'] as Map<String, dynamic>?;
+        _bio = bio;
+        _bioEnabled = enabled;
+        if (bio != null) {
+          _content.text = bio.content;
+          _open = bio.open;
+        }
+        _error = null;
+      });
+    } catch (e) {
+      setState(() => _error = e);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final saved = MyBio.from(await _api.put('/api/v1/me/bio', {
+        'content': _content.text,
+        'open': _open,
+      }) as Map<String, dynamic>);
+      setState(() {
+        _bio = saved;
+        _content.text = saved.content;
+        _open = saved.open;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('프로필을 저장했습니다.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final profile = _profile;
+    return Scaffold(
+      appBar: AppBar(title: const Text('내 정보')),
+      body: _error != null
+          ? Center(child: Text('$_error'))
+          : profile == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    Text('닉네임', style: theme.textTheme.labelMedium),
+                    const SizedBox(height: 4),
+                    Text((profile['nickname'] as String?) ?? '',
+                        style: theme.textTheme.titleMedium),
+                    IconEditor(
+                      api: _api,
+                      nickname: (profile['nickname'] as String?) ?? '',
+                    ),
+                    if (_bioEnabled && _bio != null) ...[
+                      const Divider(height: 40),
+                      Text('프로필', style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _content,
+                        maxLength: _bio!.maxLength,
+                        minLines: 3,
+                        maxLines: 8,
+                        decoration: const InputDecoration(
+                          hintText: '나를 소개하는 글을 적어 주세요. 주소는 링크로 보입니다.',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('다른 회원에게 공개'),
+                        subtitle: const Text('공개하면 내 글 아래와 닉네임 프로필 보기에 나옵니다.'),
+                        value: _open,
+                        onChanged: (v) => setState(() => _open = v),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: const Text('프로필 저장'),
+                      ),
+                    ],
+                    const Divider(height: 40),
+                    OutlinedButton(
+                      onPressed: () async {
+                        await widget.session.logout();
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      child: const Text('로그아웃'),
+                    ),
+                  ],
+                ),
+    );
+  }
+}
