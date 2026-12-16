@@ -11,6 +11,7 @@ import 'package:javaboard_app/main.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
 import 'package:javaboard_app/screens/my_profile_screen.dart';
+import 'package:javaboard_app/screens/sign_in_history_screen.dart';
 import 'package:javaboard_app/widgets/member_name.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
@@ -238,5 +239,43 @@ void main() {
         expect(find.byTooltip('비밀번호 숨기기'), findsOneWidget);
       }
     }
+  });
+
+  Map<String, dynamic> signIn(int i) => {
+        'time': '12-16 10:$i',
+        'success': i.isEven,
+        'method': '아이디',
+        'result': i.isEven ? '성공' : '비밀번호 틀림',
+        'ipAddress': '1.2.3.$i',
+        'browser': 'Chrome · Android',
+      };
+
+  testWidgets('로그인 기록: 최근 10개, 전체 보기는 페이지를 이어 불러온다', (tester) async {
+    final asked = <String>[];
+    final session = _session((req) async {
+      asked.add(req.url.query);
+      final page = int.parse(req.url.queryParameters['page']!);
+      return _json({
+        'rows': [for (var i = 0; i < (page == 1 ? 20 : 5); i++) signIn(i)],
+        'total': 25,
+        'page': page,
+        'totalPages': 2,
+      });
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SingleChildScrollView(
+                child: RecentSignIns(api: session.api)))));
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInTile), findsNWidgets(10));
+    await tester.tap(find.text('전체 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그인 기록 (25)'), findsOneWidget);
+    // 스크롤해서 끝에 가까워지면 다음 페이지를 불러온다.
+    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(asked, contains('page=2'));
+    expect(find.byType(SignInTile), findsWidgets);
+    expect(find.text('더 보기'), findsNothing);
   });
 }

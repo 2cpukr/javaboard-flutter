@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/icon_editor.dart';
+import 'sign_in_history_screen.dart';
 
 /// 내 정보: 닉네임, 닉네임 아이콘 올리기·지우기, 프로필 글(공개 여부) 편집, 로그아웃.
 /// 관리자가 프로필 기능을 끄면(/api/v1/me/bio 404) 프로필 칸을 숨깁니다.
@@ -141,6 +142,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         child: const Text('프로필 저장'),
                       ),
                     ],
+                    RecentSignIns(api: _api),
                     const Divider(height: 40),
                     OutlinedButton(
                       onPressed: () async {
