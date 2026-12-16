@@ -16,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -56,9 +57,21 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _password,
-            decoration: const InputDecoration(labelText: '비밀번호'),
+            decoration: InputDecoration(
+              labelText: '비밀번호',
+              suffixIcon: widget.session.passwordReveal
+                  ? IconButton(
+                      tooltip: _showPassword ? '비밀번호 숨기기' : '비밀번호 보기',
+                      icon: Icon(_showPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                    )
+                  : null,
+            ),
             autofillHints: const [AutofillHints.password],
-            obscureText: true,
+            obscureText: !(_showPassword && widget.session.passwordReveal),
             onSubmitted: (_) => _submit(),
           ),
           if (_error != null)

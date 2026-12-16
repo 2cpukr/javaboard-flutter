@@ -9,7 +9,25 @@ class Session extends ChangeNotifier {
   final ApiClient api;
   Map<String, dynamic>? _member;
 
+  Map<String, dynamic>? _appInfo;
+
   Map<String, dynamic>? get member => _member;
+
+  /// 비밀번호 칸에 눈 아이콘(보기)을 둘지: 관리자 설정(GET /api/v1/app의 passwordReveal).
+  /// 값이 없거나 불러오지 못하면 켜짐.
+  bool get passwordReveal => _appInfo?['passwordReveal'] != false;
+
+  /// 앱 설정(GET /api/v1/app)을 불러옵니다. 실패해도 기본값으로 계속합니다.
+  Future<void> loadAppInfo() async {
+    try {
+      final json = await api.get('/api/v1/app');
+      if (json is Map<String, dynamic>) {
+        _appInfo = json;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
   bool get signedIn => _member != null;
   String get nickname => (_member?['nickname'] as String?) ?? '';
 

@@ -9,6 +9,7 @@ import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/auth/session.dart';
 import 'package:javaboard_app/main.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/login_screen.dart';
 import 'package:javaboard_app/screens/my_profile_screen.dart';
 import 'package:javaboard_app/widgets/member_name.dart';
 
@@ -215,6 +216,27 @@ void main() {
       expect(find.text('닉네임 아이콘'), shown);
       expect(find.text('아이콘 지우기'), shown);
       expect(find.text('프로필 저장'), shown);
+    }
+  });
+
+  testWidgets('비밀번호 눈 아이콘: 관리자 설정을 따르고, 값이 없으면 보임', (tester) async {
+    for (final (info, shown) in [
+      (<String, dynamic>{}, true),
+      (<String, dynamic>{'passwordReveal': true}, true),
+      (<String, dynamic>{'passwordReveal': false}, false),
+    ]) {
+      final session = _session((_) async => _json(info));
+      await session.loadAppInfo();
+      await tester.pumpWidget(
+          MaterialApp(home: LoginScreen(key: UniqueKey(), session: session)));
+      expect(find.byTooltip('비밀번호 보기'), shown ? findsOneWidget : findsNothing);
+      if (shown) {
+        await tester.tap(find.byTooltip('비밀번호 보기'));
+        await tester.pump();
+        final field = tester.widget<TextField>(find.byType(TextField).last);
+        expect(field.obscureText, isFalse);
+        expect(find.byTooltip('비밀번호 숨기기'), findsOneWidget);
+      }
     }
   });
 }

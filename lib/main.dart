@@ -16,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final session =
       Session(ApiClient(baseUrl: apiBaseUrl, tokens: SecureTokenStore()));
-  await session.restore();
+  await Future.wait([session.loadAppInfo(), session.restore()]);
   runApp(JavaboardApp(session: session));
 }
 
