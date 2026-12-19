@@ -20,7 +20,9 @@ class MemberName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Text(author.name, style: style);
+    // 30자 닉네임도 한 줄: 넘치면 …(웹과 같음, 사용자 요청 2026-12-19).
+    final text = Text(author.name,
+        style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     final Widget label = author.icon == null
         ? text
         : Tooltip(

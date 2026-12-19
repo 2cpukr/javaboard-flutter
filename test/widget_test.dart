@@ -135,6 +135,26 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('30자 닉네임은 한 줄로 줄여 넘치지 않는다', (tester) async {
+    const long = '가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나';
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 120,
+          child: Row(children: [
+            Flexible(
+                child: MemberName(const Author(name: long),
+                    api: ApiClient(baseUrl: 'http://server'), signedIn: true)),
+          ]),
+        ),
+      ),
+    ));
+    final text = tester.widget<Text>(find.text(long));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('로그인하지 않은 방문자는 눌러도 팝업 없음', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
