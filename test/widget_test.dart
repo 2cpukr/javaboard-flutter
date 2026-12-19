@@ -68,8 +68,9 @@ void main() {
     final api = ApiClient(baseUrl: 'http://server');
     await tester.pumpWidget(MaterialApp(
       home: Column(children: [
-        MemberName(const Author(name: '철수'), api: api),
-        MemberName(const Author(name: '영희', icon: '/files/icon.png'), api: api),
+        MemberName(const Author(name: '철수'), api: api, signedIn: true),
+        MemberName(const Author(name: '영희', icon: '/files/icon.png'),
+            api: api, signedIn: true),
       ]),
     ));
     expect(find.text('철수'), findsOneWidget);
@@ -94,6 +95,7 @@ void main() {
         body: MemberName(
           const Author(name: '회원1', key: 'key1', profile: true),
           api: session.api,
+          signedIn: true,
         ),
       ),
     ));
@@ -111,6 +113,7 @@ void main() {
         body: MemberName(
           const Author(name: '회원1', key: 'key1', profile: true),
           api: session.api,
+          signedIn: true,
         ),
       ),
     ));
@@ -124,7 +127,21 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: MemberName(const Author(name: '회원1', key: 'key1'),
-            api: ApiClient(baseUrl: 'http://server')),
+            api: ApiClient(baseUrl: 'http://server'), signedIn: true),
+      ),
+    ));
+    await tester.tap(find.text('회원1'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('로그인하지 않은 방문자는 눌러도 팝업 없음', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MemberName(
+            const Author(name: '회원1', key: 'key1', profile: true),
+            api: ApiClient(baseUrl: 'http://server'),
+            signedIn: false),
       ),
     ));
     await tester.tap(find.text('회원1'));

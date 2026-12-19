@@ -138,7 +138,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
       Row(children: [
         Flexible(
             child: MemberName(article.author,
-                api: widget.session.api, style: small)),
+                api: widget.session.api,
+                signedIn: widget.session.signedIn, style: small)),
         Text(' · ${article.writtenAt} · 조회 ${article.views}', style: small),
       ]),
       const Divider(height: 32),
@@ -160,6 +161,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               Flexible(
                 child: MemberName(c.author,
                     api: widget.session.api,
+                    signedIn: widget.session.signedIn,
                     style: small?.copyWith(fontWeight: FontWeight.w600)),
               ),
               Text(' · ${c.writtenAt}', style: small),
