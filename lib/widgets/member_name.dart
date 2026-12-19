@@ -6,14 +6,16 @@ import 'profile_dialog.dart';
 
 /// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을 보여 줍니다(웹과 같음).
 /// 아이콘 그림은 2배 크기로 오므로 높이 20으로 그립니다.
-/// 프로필을 볼 수 있는 글쓴이는 누르면 프로필 팝업이 뜹니다.
+/// 로그인한 사람이 프로필을 볼 수 있는 글쓴이를 누르면 프로필 팝업이 뜹니다.
+/// 로그인하지 않은 방문자에게는 누를 것이 없습니다(웹과 같음, 사용자 결정 2026-12-19).
 class MemberName extends StatelessWidget {
-  const MemberName(this.author, {super.key, required this.api, this.style});
+  const MemberName(this.author, {super.key, required this.api, required this.signedIn, this.style});
 
   static const iconHeight = 20.0;
 
   final Author author;
   final ApiClient api;
+  final bool signedIn;
   final TextStyle? style;
 
   @override
@@ -35,7 +37,7 @@ class MemberName extends StatelessWidget {
               ),
             ),
           );
-    if (!author.profile || author.key == null) return label;
+    if (!signedIn || !author.profile || author.key == null) return label;
     return InkWell(
       borderRadius: BorderRadius.circular(4),
       onTap: () => showProfileDialog(context, api, author),

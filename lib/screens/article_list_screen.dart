@@ -116,7 +116,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 ),
                 subtitle: Row(children: [
                   Flexible(
-                      child: MemberName(row.author, api: api, style: small)),
+                      child: MemberName(row.author,
+                          api: api,
+                          signedIn: widget.session.signedIn,
+                          style: small)),
                   Text(' · ${row.date}', style: small),
                 ]),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(
