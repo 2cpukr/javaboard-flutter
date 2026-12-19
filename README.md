@@ -1,6 +1,6 @@
 # javaboard-flutter
 
-[javaboard](https://github.com/2cpu-kr/javaboard) 게시판의 모바일 앱(Flutter)입니다.
+[javaboard](https://github.com/2cpukr/javaboard) 게시판의 모바일 앱(Flutter)입니다.
 
 ## 처음 실행하기
 
@@ -17,7 +17,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 
 ## 정해진 것
 
-- 서버 통신: javaboard 서버에 **회원용 JSON API**를 새로 만들어 씁니다(웹뷰 아님). 지금 서버의 JSON API는 `/api/admin/**` 관리자용뿐입니다.
+- 서버 통신: javaboard 서버의 **회원용 JSON API**(`/api/v1/**`)를 씁니다(웹뷰 아님).
 - 글쓰기 화면: "간단히(텍스트) / 편집기(Tiptap)" 전환. 서버는 바꾸지 않고, RICH 게시판에 본문 글자만 보내면 서버가 문단으로 바꿔 저장합니다. 서식 있는 글을 텍스트로 바꿀 때는 앱에서 경고합니다.
 
 ## 지금 되는 것
