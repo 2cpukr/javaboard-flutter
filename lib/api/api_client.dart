@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import 'token_store.dart';
 
@@ -28,6 +30,15 @@ class ApiClient {
     return '$baseUrl${url.startsWith('/') ? '' : '/'}$url';
   }
 
+  /// 우리 서버의 주소인지(주소 앞부분이 아니라 서버(origin)가 같은지 봅니다).
+  bool isOurs(String url) {
+    try {
+      return Uri.parse(resolve(url)).origin == Uri.parse(baseUrl).origin;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<dynamic> get(String path) => _send('GET', path);
 
   Future<dynamic> post(String path, [Object? body]) =>
@@ -40,24 +51,62 @@ class ApiClient {
 
   /// 파일 하나를 multipart로 올립니다(칸 이름 [field]).
   Future<dynamic> upload(
-      String path, String field, List<int> bytes, String filename,
+          String path, String field, List<int> bytes, String filename) =>
+      _multipart('POST', path,
+          () => [http.MultipartFile.fromBytes(field, bytes, filename: filename)]);
+
+  /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개(files)를 함께 보냅니다.
+  Future<dynamic> sendWithFiles(String method, String path, String part,
+          Map<String, dynamic> json, List<UploadFile> files) =>
+      _multipart(
+          method,
+          path,
+          () => [
+                http.MultipartFile.fromString(part, jsonEncode(json),
+                    contentType: MediaType('application', 'json')),
+                for (final file in files)
+                  http.MultipartFile.fromBytes('files', file.bytes,
+                      filename: file.name),
+              ]);
+
+  Future<dynamic> _multipart(String method, String path,
+      List<http.MultipartFile> Function() parts,
       {bool retried = false}) async {
-    final request = http.MultipartRequest('POST', Uri.parse(resolve(path)));
+    final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers['X-App-Version'] = appVersion;
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
-    request.files
-        .add(http.MultipartFile.fromBytes(field, bytes, filename: filename));
+    request.files.addAll(parts());
     final res = await http.Response.fromStream(await _client.send(request));
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
-        return upload(path, field, bytes, filename, retried: true);
+        return _multipart(method, path, parts, retried: true);
       }
     }
     final text = utf8.decode(res.bodyBytes);
     if (res.statusCode >= 400) throw ApiException.from(res.statusCode, text);
     return text.isEmpty ? null : jsonDecode(text);
+  }
+
+  /// 사진·파일을 토큰과 함께 받습니다(회원만 보는 게시판의 사진도 보이게).
+  Future<Uint8List> getBytes(String path, {bool retried = false}) async {
+    final request = http.Request('GET', Uri.parse(resolve(path)));
+    request.headers['X-App-Version'] = appVersion;
+    final access = await tokens.accessToken();
+    // 토큰은 우리 서버에만 보냅니다(본문에 들어 있는 다른 사이트 사진에는 보내지 않음).
+    final ours = isOurs(path);
+    if (access != null && ours) {
+      request.headers['Authorization'] = 'Bearer $access';
+    }
+    final res = await http.Response.fromStream(await _client.send(request));
+    if (res.statusCode == 401 && access != null && ours && !retried) {
+      if (await _renewed(access)) return getBytes(path, retried: true);
+    }
+    if (res.statusCode >= 400) {
+      throw ApiException(res.statusCode, '파일을 받지 못했습니다. (${res.statusCode})');
+    }
+    return res.bodyBytes;
   }
 
   Future<dynamic> _send(String method, String path,
@@ -120,6 +169,14 @@ class ApiClient {
         .save(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
     return true;
   }
+}
+
+/// 올릴 파일 하나.
+class UploadFile {
+  const UploadFile(this.name, this.bytes);
+
+  final String name;
+  final List<int> bytes;
 }
 
 class ApiException implements Exception {

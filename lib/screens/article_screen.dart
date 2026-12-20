@@ -2,19 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/article_body.dart';
+import '../widgets/attachment_list.dart';
+import '../widgets/comment_box.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
 import '../widgets/vote_buttons.dart';
+import 'article_write_screen.dart';
 
-/// 글 보기: 본문, 추천·비추천(게시판이 쓸 때), 글쓴이 공개 프로필(있을 때만),
-/// 댓글(스크롤하면 더 불러오기).
+/// 글 보기: 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이 쓸 때), 글쓴이 공개
+/// 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면 수정·삭제,
+/// 답글을 쓸 수 있으면 답글 메뉴가 나옵니다. 글을 지우면 true를 돌려줍니다.
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
     super.key,
     required this.session,
     required this.boardCode,
     required this.articleId,
+    this.board,
   });
+
+  /// 게시판 정보(글 목록에서 올 때). 없으면 이 화면이 불러옵니다.
+  final BoardInfo? board;
 
   final Session session;
   final String boardCode;
@@ -31,6 +40,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
   int _commentPages = 1;
   bool _loadingComments = false;
   Object? _error;
+  late BoardInfo? _board = widget.board;
+
+  /// 답글을 달 댓글, 고칠 댓글(댓글 칸 위에 표시).
+  Comment? _replyTo;
+  Comment? _editing;
 
   String get _path =>
       '/api/v1/boards/${widget.boardCode}/articles/${widget.articleId}';
@@ -39,6 +53,97 @@ class _ArticleScreenState extends State<ArticleScreen> {
   void initState() {
     super.initState();
     _load();
+    if (_board == null) {
+      BoardInfo.load(widget.session.api, widget.boardCode).then((board) {
+        if (mounted) setState(() => _board = board);
+      });
+    }
+  }
+
+  void _toast(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _write({int? replyTo, ArticleDetail? editing}) async {
+    final id = await Navigator.of(context).push<int>(MaterialPageRoute(
+      builder: (_) => ArticleWriteScreen(
+        session: widget.session,
+        boardCode: widget.boardCode,
+        board: _board ?? const BoardInfo(),
+        replyTo: replyTo,
+        editing: editing,
+      ),
+    ));
+    if (id == null || !mounted) return;
+    if (editing != null) {
+      await _load();
+    } else {
+      // 답글을 올리면 그 글을 엽니다.
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ArticleScreen(
+            session: widget.session,
+            boardCode: widget.boardCode,
+            articleId: id,
+            board: _board),
+      ));
+    }
+  }
+
+  Future<bool> _confirm(String question) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(question),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('취소')),
+            FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('삭제')),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _deleteArticle() async {
+    if (!await _confirm('이 글을 삭제할까요?')) return;
+    try {
+      await widget.session.api.delete(_path);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  Future<void> _deleteComment(Comment c) async {
+    if (!await _confirm('이 댓글을 삭제할까요?')) return;
+    try {
+      await widget.session.api.delete('$_path/comments/${c.id}');
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  /// 댓글을 보냅니다(새 댓글, 답글, 수정). 실패하면 이유를 던집니다.
+  Future<void> _sendComment(String content, bool secret) async {
+    final api = widget.session.api;
+    final editing = _editing;
+    if (editing != null) {
+      await api.put('$_path/comments/${editing.id}',
+          {'content': content, 'secret': secret});
+    } else {
+      await api.post('$_path/comments', {
+        'content': content,
+        'secret': secret,
+        if (_replyTo != null) 'parentId': _replyTo!.id,
+      });
+    }
+    setState(() {
+      _replyTo = null;
+      _editing = null;
+    });
+    await _load();
   }
 
   Future<void> _load() async {
@@ -83,7 +188,47 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Widget build(BuildContext context) {
     final article = _article;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          if (article != null &&
+              ((article.canReply && (_board?.canReply ?? false)) ||
+                  article.mine))
+            PopupMenuButton<String>(
+              tooltip: '글 메뉴',
+              onSelected: (value) => switch (value) {
+                'reply' => _write(replyTo: article.id),
+                'edit' => _write(editing: article),
+                _ => _deleteArticle(),
+              },
+              itemBuilder: (_) => [
+                if (article.canReply && (_board?.canReply ?? false))
+                  const PopupMenuItem(value: 'reply', child: Text('답글 쓰기')),
+                if (article.mine) ...const [
+                  PopupMenuItem(value: 'edit', child: Text('수정')),
+                  PopupMenuItem(value: 'delete', child: Text('삭제')),
+                ],
+              ],
+            ),
+        ],
+      ),
+      bottomNavigationBar: article == null
+          ? null
+          : !widget.session.signedIn
+              ? null
+              : article.canComment
+                  ? CommentBox(
+                      key: ValueKey('${_replyTo?.id}/${_editing?.id}'),
+                      replyTo: _replyTo,
+                      editing: _editing,
+                      secretChoice: _board?.secretComments ?? false,
+                      maxLength: widget.session.maxCommentLength,
+                      onCancel: () => setState(() {
+                        _replyTo = null;
+                        _editing = null;
+                      }),
+                      onSend: _sendComment,
+                    )
+                  : null,
       body: _error != null
           ? Center(
               child: Padding(
@@ -104,6 +249,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         ..._header(context, article),
+                        if (article.files.isNotEmpty) ...[
+                          AttachmentList(
+                              files: article.files,
+                              api: widget.session.api,
+                              canDownload: article.canDownload),
+                          const SizedBox(height: 16),
+                        ],
                         if (article.votes != null) ...[
                           VoteButtons(
                               api: widget.session.api,
@@ -142,7 +294,21 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
     return [
-      Text(article.title, style: theme.textTheme.titleLarge),
+      Text.rich(
+        TextSpan(children: [
+          if (article.secret)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Icon(Icons.lock_outline,
+                    size: 20, semanticLabel: '비밀글', color: theme.hintColor),
+              ),
+            ),
+          TextSpan(text: article.title),
+        ]),
+        style: theme.textTheme.titleLarge,
+      ),
       const SizedBox(height: 8),
       Row(children: [
         Flexible(
@@ -150,10 +316,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 api: widget.session.api,
                 signedIn: widget.session.signedIn,
                 style: small)),
-        Text(' · ${article.writtenAt} · 조회 ${article.views}', style: small),
+        Text(
+            ' · ${article.writtenAt}${article.edited ? ' (수정됨)' : ''}'
+            ' · 조회 ${article.views}',
+            style: small),
       ]),
       const Divider(height: 32),
-      SelectableText(article.body, style: theme.textTheme.bodyLarge),
+      ArticleBody(article: article, api: widget.session.api),
       const SizedBox(height: 24),
     ];
   }
@@ -161,6 +330,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Widget _comment(BuildContext context, Comment c) {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
+    final canReply = c.canReply &&
+        !c.deleted &&
+        !c.hidden &&
+        widget.session.signedIn &&
+        (_article?.canComment ?? false);
     return Padding(
       padding: EdgeInsets.only(left: c.reply ? 24 : 0, top: 12),
       child: Column(
@@ -168,13 +342,42 @@ class _ArticleScreenState extends State<ArticleScreen> {
         children: [
           if (!c.deleted)
             Row(children: [
-              Flexible(
-                child: MemberName(c.author,
-                    api: widget.session.api,
-                    signedIn: widget.session.signedIn,
-                    style: small?.copyWith(fontWeight: FontWeight.w600)),
+              if (c.secret)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(Icons.lock_outline,
+                      size: 14, semanticLabel: '비밀 댓글', color: theme.hintColor),
+                ),
+              Expanded(
+                child: Row(children: [
+                  Flexible(
+                    child: MemberName(c.author,
+                        api: widget.session.api,
+                        signedIn: widget.session.signedIn,
+                        style: small?.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                  Text(' · ${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
+                      style: small),
+                ]),
               ),
-              Text(' · ${c.writtenAt}', style: small),
+              if (canReply)
+                _CommentAction(
+                  label: '답글',
+                  onTap: () => setState(() {
+                    _editing = null;
+                    _replyTo = c;
+                  }),
+                ),
+              if (c.mine && !c.hidden) ...[
+                _CommentAction(
+                  label: '수정',
+                  onTap: () => setState(() {
+                    _replyTo = null;
+                    _editing = c;
+                  }),
+                ),
+                _CommentAction(label: '삭제', onTap: () => _deleteComment(c)),
+              ],
             ]),
           const SizedBox(height: 4),
           Text(
@@ -190,6 +393,28 @@ class _ArticleScreenState extends State<ArticleScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 댓글 줄 오른쪽의 작은 글자 버튼(답글, 수정, 삭제).
+class _CommentAction extends StatelessWidget {
+  const _CommentAction({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(44, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: Theme.of(context).textTheme.bodySmall,
+      ),
+      onPressed: onTap,
+      child: Text(label),
     );
   }
 }

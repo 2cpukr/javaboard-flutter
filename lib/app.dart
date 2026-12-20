@@ -5,6 +5,7 @@ import 'api/api_client.dart';
 import 'api/token_store.dart';
 import 'auth/session.dart';
 import 'config.dart';
+import 'screens/blocked_screen.dart';
 import 'screens/board_list_screen.dart';
 
 /// 서버 주소에 문제가 있으면 그 이유, 괜찮으면 null.
@@ -58,7 +59,19 @@ class JavaboardApp extends StatelessWidget {
     return MaterialApp(
       title: config.appName,
       theme: config.themeOrDefault,
-      home: BoardListScreen(session: session, config: config),
+      // 점검 중이거나 꼭 업데이트해야 하면 그 안내만 보여 줍니다.
+      home: ListenableBuilder(
+        listenable: session,
+        builder: (context, _) {
+          final block = session.block;
+          return block == null
+              ? BoardListScreen(session: session, config: config)
+              : BlockedScreen(
+                  block: block,
+                  appName: config.appName,
+                  onRetry: session.loadAppInfo);
+        },
+      ),
     );
   }
 }

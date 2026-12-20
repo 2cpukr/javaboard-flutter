@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
+import '../api/models.dart';
 
 /// 로그인 상태. 닉네임 등 내 정보(/api/v1/me)를 들고 있습니다.
 class Session extends ChangeNotifier {
@@ -19,6 +20,63 @@ class Session extends ChangeNotifier {
 
   /// 켜진 미니 게임이 있는지(GET /api/v1/app의 miniGames). 있으면 첫 화면에 게임 버튼.
   bool get miniGames => _appInfo?['miniGames'] == true;
+
+  /// 글 본문·댓글 최대 글자 수(관리자 설정). 모르면 0(세지 않음).
+  int get maxContentLength =>
+      (_appInfo?['maxContentLength'] as num?)?.toInt() ?? 0;
+  int get maxCommentLength =>
+      (_appInfo?['maxCommentLength'] as num?)?.toInt() ?? 0;
+
+  /// 아이디·비밀번호 찾기를 쓸 수 있는지(서버에 메일이 설정됨).
+  bool get accountRecovery => _appInfo?['accountRecovery'] == true;
+
+  /// 쓸 수 있는 SNS 로그인(로그인 화면 위쪽 버튼).
+  List<SocialProvider> get socialProviders =>
+      ((_appInfo?['socialProviders'] as List?) ?? const [])
+          .map((p) => SocialProvider.from(p as Map<String, dynamic>))
+          .toList();
+
+  /// SNS 로그인을 마친 브라우저가 여는 앱 주소.
+  String get signInCallback =>
+      (_appInfo?['signInCallback'] as String?) ?? 'javaboard://auth';
+
+  /// 앱을 막아야 하는 이유: 점검 중이거나 꼭 업데이트해야 할 때. 없으면 null.
+  AppBlock? get block {
+    final info = _appInfo;
+    if (info == null) return null;
+    if (info['maintenance'] == true) {
+      return AppBlock(
+          maintenance: true,
+          message: (info['maintenanceMessage'] as String?) ?? '');
+    }
+    if (info['updateRequired'] == true) {
+      return AppBlock(
+          maintenance: false,
+          androidStoreUrl: info['androidStoreUrl'] as String?,
+          iosStoreUrl: info['iosStoreUrl'] as String?);
+    }
+    return null;
+  }
+
+  /// 새 버전이 있어 업데이트를 권할 때의 스토어 주소(안드로이드, iOS). 없으면 null.
+  ({String? android, String? ios})? get updateAvailable =>
+      _appInfo?['updateAvailable'] == true
+          ? (
+              android: _appInfo?['androidStoreUrl'] as String?,
+              ios: _appInfo?['iosStoreUrl'] as String?
+            )
+          : null;
+
+  /// SNS 로그인으로 받은 코드를 토큰으로 바꿉니다(POST /api/v1/auth/social/exchange).
+  Future<void> socialExchange(String code, String verifier) async {
+    final res = await api.post('/api/v1/auth/social/exchange', {
+      'code': code,
+      'verifier': verifier,
+    }) as Map<String, dynamic>;
+    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
+    _member = res['member'] as Map<String, dynamic>;
+    notifyListeners();
+  }
 
   /// 회원가입(POST /api/v1/auth/register). 성공하면 바로 로그인 상태가 되고,
   /// 인증 메일을 보냈는지 돌려줍니다.
@@ -78,4 +136,19 @@ class Session extends ChangeNotifier {
     _member = null;
     notifyListeners();
   }
+}
+
+/// 앱을 쓸 수 없는 상태: 점검 중(안내문)이거나 꼭 업데이트해야 함(스토어 주소).
+class AppBlock {
+  const AppBlock({
+    required this.maintenance,
+    this.message = '',
+    this.androidStoreUrl,
+    this.iosStoreUrl,
+  });
+
+  final bool maintenance;
+  final String message;
+  final String? androidStoreUrl;
+  final String? iosStoreUrl;
 }
