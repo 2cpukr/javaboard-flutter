@@ -1,0 +1,97 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/api/models.dart';
+import 'package:javaboard_app/widgets/vote_buttons.dart';
+
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+      utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+Map<String, dynamic> _votes(
+        {int up = 0, int down = 0, String? mine, bool canVote = true}) =>
+    {
+      'recommend': true,
+      'disrecommend': true,
+      'recommends': up,
+      'disrecommends': down,
+      'mine': mine,
+      'canVote': canVote,
+    };
+
+Future<void> _show(
+        WidgetTester tester, ApiClient api, Map<String, dynamic> votes) =>
+    tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: VoteButtons(
+            api: api,
+            articlePath: '/api/v1/boards/free/articles/7',
+            votes: ArticleVotes.from(votes)),
+      ),
+    ));
+
+void main() {
+  testWidgets('누르면 답이 올 때까지 잠기고, 답의 수와 문구를 보임', (tester) async {
+    var sent = 0;
+    final answer = Completer<http.Response>();
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) {
+          sent++;
+          expect(req.url.path, '/api/v1/boards/free/articles/7/vote');
+          expect(jsonDecode(req.body), {'type': 'UP'});
+          return answer.future;
+        }));
+    await _show(tester, api, _votes(up: 3));
+    expect(find.text('추천 3'), findsOneWidget);
+
+    await tester.tap(find.text('추천 3'));
+    await tester.pump();
+    await tester.tap(find.text('추천 3'));
+    await tester.tap(find.text('비추천 0'));
+    await tester.pump();
+    expect(sent, 1, reason: '답을 받기 전의 연타는 보내지 않음');
+
+    answer.complete(
+        _json({'message': '추천했습니다.', 'state': _votes(up: 4, mine: 'UP')}));
+    await tester.pumpAndSettle();
+    expect(find.text('추천 4'), findsOneWidget);
+    expect(find.text('추천했습니다.'), findsOneWidget);
+    expect(find.byIcon(Icons.thumb_up), findsOneWidget);
+  });
+
+  testWidgets('다른 요청이 먼저 처리된 409는 문구를 보이고 글을 다시 읽어 맞춤', (tester) async {
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async => req.method == 'POST'
+            ? _json({'detail': '이미 처리된 비추천입니다. 화면을 새로 고쳐 확인하세요.'}, 409)
+            : _json({'article': {}, 'votes': _votes(down: 1, mine: 'DOWN')})));
+    await _show(tester, api, _votes(up: 1, mine: 'UP'));
+    await tester.tap(find.text('비추천 0'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('이미 처리된 비추천'), findsOneWidget);
+    expect(find.text('추천 0'), findsOneWidget);
+    expect(find.text('비추천 1'), findsOneWidget);
+  });
+
+  testWidgets('로그인하지 않았거나 내 글이면 수만 보이고 누를 수 없음', (tester) async {
+    var sent = 0;
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          sent++;
+          return _json({});
+        }));
+    await _show(tester, api, _votes(up: 2, canVote: false));
+    await tester.tap(find.text('추천 2'));
+    await tester.pump();
+    expect(sent, 0);
+  });
+}

@@ -1,0 +1,128 @@
+import 'package:flutter/material.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+
+/// 글 아래 추천·비추천 버튼(웹과 같은 규칙: 같은 것을 다시 누르면 취소, 다른 것이면 바꿈).
+///
+/// 보낸 요청의 답이 올 때까지 두 버튼을 잠가 연타해도 한 번씩만 갑니다. 답의 상태(수, 내가 누른 것)로
+/// 다시 그리고 문구는 아래 알림으로. 다른 요청이 먼저 처리돼 거절(409)되면 글을 다시 읽어 지금 상태를 보입니다.
+/// 로그인하지 않았거나 내 글이면 수만 보이고 누를 수 없습니다.
+class VoteButtons extends StatefulWidget {
+  const VoteButtons({
+    super.key,
+    required this.api,
+    required this.articlePath,
+    required this.votes,
+  });
+
+  final ApiClient api;
+
+  /// 글 주소(/api/v1/boards/{code}/articles/{id}).
+  final String articlePath;
+  final ArticleVotes votes;
+
+  @override
+  State<VoteButtons> createState() => _VoteButtonsState();
+}
+
+class _VoteButtonsState extends State<VoteButtons> {
+  late ArticleVotes _votes = widget.votes;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(VoteButtons old) {
+    super.didUpdateWidget(old);
+    if (old.votes != widget.votes) _votes = widget.votes;
+  }
+
+  Future<void> _vote(String type) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final json = await widget.api.post('${widget.articlePath}/vote', {
+        'type': type,
+      }) as Map<String, dynamic>;
+      final state = json['state'];
+      if (!mounted) return;
+      if (state is Map<String, dynamic>) {
+        setState(() => _votes = ArticleVotes.from(state));
+      }
+      _say(messenger, json['message'] as String?);
+    } on ApiException catch (e) {
+      _say(messenger, e.message);
+      if (e.statusCode == 409) await _reload();
+    } catch (_) {
+      _say(messenger, '추천을 보내지 못했습니다. 잠시 후 다시 시도하세요.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reload() async {
+    try {
+      final json =
+          await widget.api.get(widget.articlePath) as Map<String, dynamic>;
+      final votes = json['votes'];
+      if (mounted && votes is Map<String, dynamic>) {
+        setState(() => _votes = ArticleVotes.from(votes));
+      }
+    } catch (_) {
+      // 다음에 글을 열 때 맞춰집니다.
+    }
+  }
+
+  void _say(ScaffoldMessengerState messenger, String? message) {
+    if (message == null || message.isEmpty) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _button(
+    String type,
+    String label,
+    int count,
+    IconData on,
+    IconData off,
+  ) {
+    final pressed = _votes.mine == type;
+    final onPressed = _votes.canVote && !_busy ? () => _vote(type) : null;
+    final icon = Icon(pressed ? on : off, size: 18);
+    final text = Text('$label $count');
+    return pressed
+        ? FilledButton.tonalIcon(onPressed: onPressed, icon: icon, label: text)
+        : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (_votes.recommend)
+            _button(
+              'UP',
+              '추천',
+              _votes.recommends,
+              Icons.thumb_up,
+              Icons.thumb_up_outlined,
+            ),
+          if (_votes.recommend && _votes.disrecommend)
+            const SizedBox(width: 12),
+          if (_votes.disrecommend)
+            _button(
+              'DOWN',
+              '비추천',
+              _votes.disrecommends,
+              Icons.thumb_down,
+              Icons.thumb_down_outlined,
+            ),
+        ],
+      ),
+    );
+  }
+}

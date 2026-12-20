@@ -4,8 +4,9 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
+import '../widgets/vote_buttons.dart';
 
-/// 글 보기: 본문, 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기).
+/// 글 보기: 본문, 추천·비추천(게시판이 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기).
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
     super.key,
@@ -61,9 +62,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (_loadingComments || _commentPage >= _commentPages) return;
     setState(() => _loadingComments = true);
     try {
-      final json = await widget.session.api
-              .get('$_path/comments?page=${_commentPage + 1}')
-          as Map<String, dynamic>;
+      final json = await widget.session.api.get(
+        '$_path/comments?page=${_commentPage + 1}',
+      ) as Map<String, dynamic>;
       final page = CommentPage.from(json);
       setState(() {
         _comments.addAll(page.items);
@@ -85,47 +86,59 @@ class _ArticleScreenState extends State<ArticleScreen> {
       body: _error != null
           ? Center(
               child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('$_error', textAlign: TextAlign.center),
-            ))
+                padding: const EdgeInsets.all(24),
+                child: Text('$_error', textAlign: TextAlign.center),
+              ),
+            )
           : article == null
-              ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (n) {
-                      if (n.metrics.extentAfter < 400) _moreComments();
-                      return false;
-                    },
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        ..._header(context, article),
-                        if (article.authorBio != null &&
-                            article.authorBio!.isNotEmpty)
-                          AuthorBio(
-                              name: article.author.name,
-                              parts: article.authorBio!),
-                        const Divider(height: 32),
-                        Text('댓글 ${article.comments.count}',
-                            style: Theme.of(context).textTheme.titleSmall),
-                        for (final c in _comments) _comment(context, c),
-                        if (_loadingComments)
-                          const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
-                        else if (_commentPage < _commentPages)
-                          // 화면이 짧아 스크롤할 수 없을 때를 위한 버튼.
-                          TextButton(
-                            onPressed: _moreComments,
-                            child: const Text('댓글 더 보기'),
-                          ),
-                      ],
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.metrics.extentAfter < 400) _moreComments();
+                  return false;
+                },
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    ..._header(context, article),
+                    if (article.votes != null) ...[
+                      VoteButtons(
+                        api: widget.session.api,
+                        articlePath: _path,
+                        votes: article.votes!,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (article.authorBio != null &&
+                        article.authorBio!.isNotEmpty)
+                      AuthorBio(
+                        name: article.author.name,
+                        parts: article.authorBio!,
+                      ),
+                    const Divider(height: 32),
+                    Text(
+                      '댓글 ${article.comments.count}',
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
-                  ),
+                    for (final c in _comments) _comment(context, c),
+                    if (_loadingComments)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_commentPage < _commentPages)
+                      // 화면이 짧아 스크롤할 수 없을 때를 위한 버튼.
+                      TextButton(
+                        onPressed: _moreComments,
+                        child: const Text('댓글 더 보기'),
+                      ),
+                  ],
                 ),
+              ),
+            ),
     );
   }
 
@@ -135,14 +148,19 @@ class _ArticleScreenState extends State<ArticleScreen> {
     return [
       Text(article.title, style: theme.textTheme.titleLarge),
       const SizedBox(height: 8),
-      Row(children: [
-        Flexible(
-            child: MemberName(article.author,
-                api: widget.session.api,
-                signedIn: widget.session.signedIn,
-                style: small)),
-        Text(' · ${article.writtenAt} · 조회 ${article.views}', style: small),
-      ]),
+      Row(
+        children: [
+          Flexible(
+            child: MemberName(
+              article.author,
+              api: widget.session.api,
+              signedIn: widget.session.signedIn,
+              style: small,
+            ),
+          ),
+          Text(' · ${article.writtenAt} · 조회 ${article.views}', style: small),
+        ],
+      ),
       const Divider(height: 32),
       SelectableText(article.body, style: theme.textTheme.bodyLarge),
       const SizedBox(height: 24),
@@ -158,25 +176,30 @@ class _ArticleScreenState extends State<ArticleScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!c.deleted)
-            Row(children: [
-              Flexible(
-                child: MemberName(c.author,
+            Row(
+              children: [
+                Flexible(
+                  child: MemberName(
+                    c.author,
                     api: widget.session.api,
                     signedIn: widget.session.signedIn,
-                    style: small?.copyWith(fontWeight: FontWeight.w600)),
-              ),
-              Text(' · ${c.writtenAt}', style: small),
-            ]),
+                    style: small?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(' · ${c.writtenAt}', style: small),
+              ],
+            ),
           const SizedBox(height: 4),
           Text(
             c.deleted
                 ? '삭제된 댓글입니다.'
                 : c.hidden
-                    ? '비밀 댓글입니다.'
-                    : c.content,
+                ? '비밀 댓글입니다.'
+                : c.content,
             style: c.deleted || c.hidden
-                ? theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.disabledColor)
+                ? theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.disabledColor,
+                  )
                 : theme.textTheme.bodyMedium,
           ),
         ],
@@ -206,9 +229,12 @@ class AuthorBio extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$name 프로필',
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            '$name 프로필',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 4),
           LinkedText(parts, style: theme.textTheme.bodyMedium),
         ],
