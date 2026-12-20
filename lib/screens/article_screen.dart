@@ -139,7 +139,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
         Flexible(
             child: MemberName(article.author,
                 api: widget.session.api,
-                signedIn: widget.session.signedIn, style: small)),
+                signedIn: widget.session.signedIn,
+                style: small)),
         Text(' · ${article.writtenAt} · 조회 ${article.views}', style: small),
       ]),
       const Divider(height: 32),

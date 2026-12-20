@@ -56,14 +56,13 @@ class _IconEditorState extends State<IconEditor> {
   }
 
   Future<void> _pick() async {
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['png', 'gif', 'webp'],
-      withData: true,
     );
-    final file = result?.files.single;
-    if (file == null || file.bytes == null) return;
-    await _run(() => widget.api.upload(_path, 'file', file.bytes!, file.name));
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    await _run(() => widget.api.upload(_path, 'file', bytes, file.name));
   }
 
   @override
