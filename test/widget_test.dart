@@ -240,6 +240,8 @@ void main() {
   });
 
   testWidgets('내 정보: 아이콘·프로필 기능이 꺼지면(404) 칸을 숨긴다', (tester) async {
+    tester.view.physicalSize = const Size(800, 4000);
+    addTearDown(tester.view.resetPhysicalSize);
     for (final enabled in [true, false]) {
       final session = _session((req) async {
         switch (req.url.path) {

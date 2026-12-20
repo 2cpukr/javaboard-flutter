@@ -71,6 +71,7 @@ class BoardInfo {
     this.canComment = false,
     this.secretChoice = false,
     this.secretComments = false,
+    this.reports = false,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -82,8 +83,9 @@ class BoardInfo {
       canReply: postForm && permissions['reply'] == true,
       canComment: permissions['comment'] == true,
       secretChoice: board['secretMode'] == 'OPTIONAL',
-      secretComments: board['secretMode'] == 'OPTIONAL' &&
-          board['listScope'] == 'ALL',
+      secretComments:
+          board['secretMode'] == 'OPTIONAL' && board['listScope'] == 'ALL',
+      reports: board['reports'] == true,
     );
   }
 
@@ -97,6 +99,9 @@ class BoardInfo {
 
   /// 댓글 쓴 사람이 비밀 댓글을 고를 수 있는 게시판.
   final bool secretComments;
+
+  /// 신고를 쓰는 게시판.
+  final bool reports;
 
   /// 게시판 정보를 불러옵니다. 실패하면 아무 권한 없는 값(버튼을 숨김).
   static Future<BoardInfo> load(ApiClient api, String code) async {
@@ -118,9 +123,11 @@ class ArticleRow {
     required this.comments,
     required this.depth,
     required this.notice,
+    this.boardCode,
   });
 
-  factory ArticleRow.from(Map<String, dynamic> json, {bool notice = false}) =>
+  factory ArticleRow.from(Map<String, dynamic> json,
+          {bool notice = false, String? boardCode}) =>
       ArticleRow(
         id: (json['id'] as num).toInt(),
         title: (json['title'] as String?) ?? '',
@@ -129,6 +136,7 @@ class ArticleRow {
         comments: (json['comments'] as num?)?.toInt() ?? 0,
         depth: (json['depth'] as num?)?.toInt() ?? 0,
         notice: notice,
+        boardCode: boardCode,
       );
 
   final int id;
@@ -138,6 +146,9 @@ class ArticleRow {
   final int comments;
   final int depth;
   final bool notice;
+
+  /// 다른 게시판의 글(전체·그룹 공지)이면 그 게시판 코드.
+  final String? boardCode;
 }
 
 class Comment {
@@ -260,6 +271,9 @@ class ArticleDetail {
     this.images = const [],
     this.imagesBelow = false,
     this.canDownload = false,
+    this.scrapped,
+    this.poll,
+    this.giveaway,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -295,6 +309,9 @@ class ArticleDetail {
       images: Attachment.listFrom(attachments['images']),
       imagesBelow: attachments['imagePosition'] == 'BOTTOM',
       canDownload: attachments['canDownload'] == true,
+      scrapped: json['scrapped'] as bool?,
+      poll: json['poll'] as Map<String, dynamic>?,
+      giveaway: json['giveaway'] as Map<String, dynamic>?,
     );
   }
 
@@ -331,6 +348,13 @@ class ArticleDetail {
   /// 첨부 사진을 본문 아래에 둘지(게시판 설정, 아니면 위).
   final bool imagesBelow;
   final bool canDownload;
+
+  /// 내가 스크랩했는지(스크랩할 수 없으면 null: 버튼을 숨김).
+  final bool? scrapped;
+
+  /// 투표·나눔(서버 JSON 그대로, 없으면 null).
+  final Map<String, dynamic>? poll;
+  final Map<String, dynamic>? giveaway;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).
