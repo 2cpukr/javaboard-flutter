@@ -34,6 +34,41 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 
 편집기 글은 지금은 글자만 보입니다. 글쓰기, SNS 로그인, 회원가입 등은 다음 단계입니다.
 
+## 사이트 앱 만들기 (코어와 사이트 앱 나누기)
+
+이 저장소는 혼자 빌드하면 기본 javaboard 앱이 되고, 동시에 사이트 앱이 가져다 쓰는 **코어 패키지**(`javaboard_app`)입니다. 웹의 javaboard(코어)와 2cpu-custom(사이트 저장소)처럼 나눕니다.
+
+- 기본 앱: 이 저장소를 그대로 빌드합니다.
+- 사이트 앱: 예시는 [2cpu-flutter](https://github.com/2cpukr/2cpu-flutter)입니다. 자기 앱을 만들려면 그 저장소를 fork해서 이름·아이콘·패키지 ID·서버 주소·화면을 바꿉니다. 이 코어 저장소는 고치지 않고 업데이트만 받습니다(`flutter pub upgrade javaboard_app`).
+
+사이트 앱은 코어를 git 의존성으로 가져오고, `main()`에서 설정을 넣어 앱을 띄웁니다.
+
+```yaml
+dependencies:
+  javaboard_app:
+    git:
+      url: https://github.com/2cpukr/javaboard-flutter
+      ref: main
+```
+
+```dart
+import 'package:javaboard_app/javaboard_app.dart';
+
+Future<void> main() => runJavaboard(JavaboardConfig(
+      appName: '내 사이트',
+      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
+      menus: [
+        JavaboardMenu(
+          label: '사이트 메뉴',
+          icon: Icons.star,
+          builder: (context, session) => const MySiteScreen(),
+        ),
+      ],
+    ));
+```
+
+`JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
+
 ## 테스트
 
 ```bash
@@ -42,7 +77,10 @@ flutter test
 
 ## 폴더
 
-- `lib/main.dart` 앱 시작, 서버 주소
+- `lib/main.dart` 기본 앱 시작(`runJavaboard()`)
+- `lib/app.dart` 앱 띄우기, 서버 주소 검사
+- `lib/config.dart` 사이트 앱이 넣는 설정(`JavaboardConfig`, `JavaboardMenu`), 서버 주소
+- `lib/javaboard_app.dart` 사이트 앱이 가져다 쓰는 공개 목록
 - `lib/api/` 서버 통신, 토큰 보관, JSON 모델
 - `lib/auth/` 로그인 상태
 - `lib/screens/` 화면
