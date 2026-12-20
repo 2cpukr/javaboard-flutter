@@ -101,6 +101,9 @@ class Comment {
     required this.author,
     required this.writtenAt,
     required this.content,
+    this.secret = false,
+    this.mine = false,
+    this.canDelete = false,
   });
 
   factory Comment.from(Map<String, dynamic> json) => Comment(
@@ -111,6 +114,9 @@ class Comment {
         author: Author.from(json),
         writtenAt: (json['writtenAt'] as String?) ?? '',
         content: (json['content'] as String?) ?? '',
+        secret: json['secret'] == true,
+        mine: json['mine'] == true,
+        canDelete: json['canDelete'] == true,
       );
 
   final int id;
@@ -120,6 +126,15 @@ class Comment {
   final Author author;
   final String writtenAt;
   final String content;
+
+  /// 비밀 댓글(글쓴이·게시판 관리자는 내용이 보임, 자물쇠 표시).
+  final bool secret;
+
+  /// 내 댓글.
+  final bool mine;
+
+  /// 지울 수 있음: 내 댓글이거나 게시판 관리자.
+  final bool canDelete;
 }
 
 /// 댓글 한 페이지: 답글 아닌 댓글 N개와 그 답글.
@@ -156,6 +171,9 @@ class ArticleDetail {
     required this.views,
     required this.authorBio,
     required this.comments,
+    this.secret = false,
+    this.mine = false,
+    this.manage = false,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -176,6 +194,9 @@ class ArticleDetail {
       comments: json['comments'] == null
           ? const CommentPage([], 0, 1, 1)
           : CommentPage.from(json['comments'] as Map<String, dynamic>),
+      secret: article['secret'] == true,
+      mine: article['mine'] == true,
+      manage: (json['permissions'] as Map?)?['manage'] == true,
     );
   }
 
@@ -191,6 +212,18 @@ class ArticleDetail {
   /// 글 아래 공개 프로필. 비공개·빈 프로필·프로필 기능이 꺼져 있으면 null(숨김).
   final List<TextPart>? authorBio;
   final CommentPage comments;
+
+  /// 비밀글(글쓴이·게시판 관리자만 봄, 자물쇠 표시).
+  final bool secret;
+
+  /// 내 글.
+  final bool mine;
+
+  /// 이 게시판의 관리자(게시판 관리 권한).
+  final bool manage;
+
+  /// 지울 수 있음: 내 글이거나 게시판 관리자.
+  bool get canDelete => mine || manage;
 }
 
 /// 편집기(RICH) 글의 HTML을 글자만 남깁니다. 서식 보기는 다음 단계에서.

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../api/api_client.dart';
+import '../widgets/delete_menu.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
 
@@ -77,11 +79,45 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  /// 지우고 결과를 알립니다(답글이 있는 글 409 등은 서버 문구 그대로).
+  Future<bool> _delete(String path, String done) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await widget.session.api.delete(path);
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+      return true;
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+    return false;
+  }
+
+  Future<void> _deleteArticle() async {
+    if (await _delete(_path, '글을 삭제했습니다.') && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _deleteComment(Comment c) async {
+    if (await _delete('$_path/comments/${c.id}', '댓글을 삭제했습니다.')) {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final article = _article;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(actions: [
+        if (article != null && article.canDelete)
+          DeleteMenu(
+            what: '글',
+            asManager: !article.mine,
+            onDelete: _deleteArticle,
+          ),
+      ]),
       body: _error != null
           ? Center(
               child: Padding(
@@ -133,7 +169,20 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
     return [
-      Text(article.title, style: theme.textTheme.titleLarge),
+      Text.rich(
+          TextSpan(children: [
+            if (article.secret)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(Icons.lock_outline,
+                      size: 20, semanticLabel: '비밀글', color: theme.hintColor),
+                ),
+              ),
+            TextSpan(text: article.title),
+          ]),
+          style: theme.textTheme.titleLarge),
       const SizedBox(height: 8),
       Row(children: [
         Flexible(
@@ -166,6 +215,23 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     style: small?.copyWith(fontWeight: FontWeight.w600)),
               ),
               Text(' · ${c.writtenAt}', style: small),
+              if (c.secret && !c.hidden)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Icon(Icons.lock_outline,
+                      size: 14, semanticLabel: '비밀 댓글', color: theme.hintColor),
+                ),
+              const Spacer(),
+              if (c.canDelete)
+                SizedBox(
+                  height: 24,
+                  child: DeleteMenu(
+                    what: '댓글',
+                    asManager: !c.mine,
+                    small: true,
+                    onDelete: () => _deleteComment(c),
+                  ),
+                ),
             ]),
           const SizedBox(height: 4),
           Text(
