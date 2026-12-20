@@ -80,20 +80,27 @@ class _VoteButtonsState extends State<VoteButtons> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// 아이콘과 수만 보입니다(글씨 없음). 읽어 주는 기능에는 "추천 12"처럼 이름을 붙입니다.
   Widget _button(
-    String type,
-    String label,
-    int count,
-    IconData on,
-    IconData off,
-  ) {
+      String type, String label, int count, IconData on, IconData off) {
     final pressed = _votes.mine == type;
     final onPressed = _votes.canVote && !_busy ? () => _vote(type) : null;
     final icon = Icon(pressed ? on : off, size: 18);
-    final text = Text('$label $count');
-    return pressed
+    final text = Text('$count');
+    final button = pressed
         ? FilledButton.tonalIcon(onPressed: onPressed, icon: icon, label: text)
         : OutlinedButton.icon(onPressed: onPressed, icon: icon, label: text);
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+          label: '$label $count',
+          selected: pressed,
+          excludeSemantics: true,
+          button: true,
+          enabled: onPressed != null,
+          child: button),
+    );
   }
 
   @override

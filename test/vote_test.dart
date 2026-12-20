@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/widgets/vote_buttons.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
@@ -50,19 +49,19 @@ void main() {
           return answer.future;
         }));
     await _show(tester, api, _votes(up: 3));
-    expect(find.text('추천 3'), findsOneWidget);
+    expect(find.byTooltip('추천'), findsOneWidget);
 
-    await tester.tap(find.text('추천 3'));
+    await tester.tap(find.byTooltip('추천'));
     await tester.pump();
-    await tester.tap(find.text('추천 3'));
-    await tester.tap(find.text('비추천 0'));
+    await tester.tap(find.byTooltip('추천'));
+    await tester.tap(find.byTooltip('비추천'));
     await tester.pump();
     expect(sent, 1, reason: '답을 받기 전의 연타는 보내지 않음');
 
     answer.complete(
         _json({'message': '추천했습니다.', 'state': _votes(up: 4, mine: 'UP')}));
     await tester.pumpAndSettle();
-    expect(find.text('추천 4'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
     expect(find.text('추천했습니다.'), findsOneWidget);
     expect(find.byIcon(Icons.thumb_up), findsOneWidget);
   });
@@ -74,11 +73,11 @@ void main() {
             ? _json({'detail': '이미 처리된 비추천입니다. 화면을 새로 고쳐 확인하세요.'}, 409)
             : _json({'article': {}, 'votes': _votes(down: 1, mine: 'DOWN')})));
     await _show(tester, api, _votes(up: 1, mine: 'UP'));
-    await tester.tap(find.text('비추천 0'));
+    await tester.tap(find.byTooltip('비추천'));
     await tester.pumpAndSettle();
     expect(find.textContaining('이미 처리된 비추천'), findsOneWidget);
-    expect(find.text('추천 0'), findsOneWidget);
-    expect(find.text('비추천 1'), findsOneWidget);
+    expect(find.bySemanticsLabel('추천 0'), findsOneWidget);
+    expect(find.bySemanticsLabel('비추천 1'), findsOneWidget);
   });
 
   testWidgets('로그인하지 않았거나 내 글이면 수만 보이고 누를 수 없음', (tester) async {
@@ -90,7 +89,7 @@ void main() {
           return _json({});
         }));
     await _show(tester, api, _votes(up: 2, canVote: false));
-    await tester.tap(find.text('추천 2'));
+    await tester.tap(find.byTooltip('추천'));
     await tester.pump();
     expect(sent, 0);
   });
