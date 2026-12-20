@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
 import 'article_list_screen.dart';
+import 'games_screen.dart';
 import 'login_screen.dart';
 import 'my_profile_screen.dart';
 
@@ -46,6 +47,18 @@ class _BoardListScreenState extends State<BoardListScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (context) => menu.builder(context, session))),
             ),
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => session.miniGames
+                ? IconButton(
+                    tooltip: '미니 게임',
+                    icon: const Icon(Icons.sports_esports),
+                    onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => GamesScreen(session: session))),
+                  )
+                : const SizedBox.shrink(),
+          ),
           ListenableBuilder(
             listenable: session,
             builder: (context, _) => session.signedIn
