@@ -21,6 +21,9 @@ class Session extends ChangeNotifier {
   /// 켜진 미니 게임이 있는지(GET /api/v1/app의 miniGames). 있으면 첫 화면에 게임 버튼.
   bool get miniGames => _appInfo?['miniGames'] == true;
 
+  /// 출석체크가 켜졌는지(GET /api/v1/app의 attendance). 켜졌으면 첫 화면에 출석체크 버튼.
+  bool get attendance => _appInfo?['attendance'] == true;
+
   /// 글 본문·댓글 최대 글자 수(관리자 설정). 모르면 0(세지 않음).
   int get maxContentLength =>
       (_appInfo?['maxContentLength'] as num?)?.toInt() ?? 0;

@@ -53,8 +53,9 @@ void main() {
       final session = await _session((req) async =>
           req.url.path == '/api/v1/app' ? _json({'miniGames': on}) : _json([]));
       await session.loadAppInfo();
-      await tester.pumpWidget(JavaboardApp(session: session));
-      expect(find.byTooltip('미니 게임'), on ? findsOneWidget : findsNothing);
+      await tester.pumpWidget(JavaboardApp(key: UniqueKey(), session: session));
+      await tester.pumpAndSettle();
+      expect(find.text('미니 게임'), on ? findsOneWidget : findsNothing);
     }
   });
 

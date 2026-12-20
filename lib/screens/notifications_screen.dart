@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
-import '../widgets/article_body.dart';
-import 'article_screen.dart';
+import '../widgets/destination.dart';
 
 /// 알림 목록(새것부터, 스크롤하면 더 불러오기). 누르면 읽음으로 바꾸고 그 글을 엽니다.
 class NotificationsScreen extends StatefulWidget {
@@ -71,17 +70,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final to = await api.post('/api/v1/notifications/${n.id}/open')
           as Map<String, dynamic>;
       if (!mounted) return;
-      final board = to['boardCode'] as String?;
-      final article = (to['articleId'] as num?)?.toInt();
-      if (to['kind'] == 'ARTICLE' && board != null && article != null) {
-        await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ArticleScreen(
-              session: widget.session, boardCode: board, articleId: article),
-        ));
-      } else if (to['link'] is String) {
-        // 앱에 아직 화면이 없는 곳은 웹으로 엽니다.
-        await openLink(api, to['link'] as String);
-      }
+      await openDestination(context, widget.session, to);
       if (mounted) await _refresh();
     } catch (e) {
       if (mounted) _toast('$e');
