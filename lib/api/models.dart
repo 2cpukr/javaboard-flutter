@@ -3,14 +3,19 @@ library;
 
 /// 글쓴이: 닉네임, 공개 ID(authorKey), 닉네임 아이콘 주소, 프로필 보기 가능 여부.
 class Author {
-  const Author({required this.name, this.key, this.icon, this.profile = false});
+  const Author({
+    required this.name,
+    this.key,
+    this.icon,
+    this.profile = false,
+  });
 
   factory Author.from(Map<String, dynamic> json) => Author(
-    name: (json['author'] as String?) ?? '',
-    key: json['authorKey'] as String?,
-    icon: json['authorIcon'] as String?,
-    profile: json['authorProfile'] == true,
-  );
+        name: (json['author'] as String?) ?? '',
+        key: json['authorKey'] as String?,
+        icon: json['authorIcon'] as String?,
+        profile: json['authorProfile'] == true,
+      );
 
   final String name;
   final String? key;
@@ -46,11 +51,11 @@ class BoardGroup {
   const BoardGroup(this.name, this.boards);
 
   factory BoardGroup.from(Map<String, dynamic> json) => BoardGroup(
-    (json['groupName'] as String?) ?? '',
-    ((json['boards'] as List?) ?? const [])
-        .map((b) => BoardItem(b['code'] as String, b['name'] as String))
-        .toList(),
-  );
+        (json['groupName'] as String?) ?? '',
+        ((json['boards'] as List?) ?? const [])
+            .map((b) => BoardItem(b['code'] as String, b['name'] as String))
+            .toList(),
+      );
 
   final String name;
   final List<BoardItem> boards;
@@ -99,14 +104,14 @@ class Comment {
   });
 
   factory Comment.from(Map<String, dynamic> json) => Comment(
-    id: (json['id'] as num).toInt(),
-    reply: json['reply'] == true,
-    deleted: json['deleted'] == true,
-    hidden: json['hidden'] == true,
-    author: Author.from(json),
-    writtenAt: (json['writtenAt'] as String?) ?? '',
-    content: (json['content'] as String?) ?? '',
-  );
+        id: (json['id'] as num).toInt(),
+        reply: json['reply'] == true,
+        deleted: json['deleted'] == true,
+        hidden: json['hidden'] == true,
+        author: Author.from(json),
+        writtenAt: (json['writtenAt'] as String?) ?? '',
+        content: (json['content'] as String?) ?? '',
+      );
 
   final int id;
   final bool reply;
@@ -207,13 +212,13 @@ class ArticleVotes {
   });
 
   factory ArticleVotes.from(Map<String, dynamic> json) => ArticleVotes(
-    recommend: json['recommend'] == true,
-    disrecommend: json['disrecommend'] == true,
-    recommends: (json['recommends'] as num?)?.toInt() ?? 0,
-    disrecommends: (json['disrecommends'] as num?)?.toInt() ?? 0,
-    mine: json['mine'] as String?,
-    canVote: json['canVote'] == true,
-  );
+        recommend: json['recommend'] == true,
+        disrecommend: json['disrecommend'] == true,
+        recommends: (json['recommends'] as num?)?.toInt() ?? 0,
+        disrecommends: (json['disrecommends'] as num?)?.toInt() ?? 0,
+        mine: json['mine'] as String?,
+        canVote: json['canVote'] == true,
+      );
 
   /// 게시판이 쓰는 버튼: 추천, 비추천.
   final bool recommend;
@@ -233,9 +238,8 @@ String htmlToText(String html) {
   final withBreaks = html
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
       .replaceAll(
-        RegExp(r'</(p|div|h[1-6]|li|blockquote|pre)>', caseSensitive: false),
-        '\n',
-      );
+          RegExp(r'</(p|div|h[1-6]|li|blockquote|pre)>', caseSensitive: false),
+          '\n');
   final text = withBreaks
       .replaceAll(RegExp(r'<[^>]*>'), '')
       .replaceAll('&nbsp;', ' ')
@@ -252,10 +256,10 @@ class MyBio {
   const MyBio(this.content, this.open, this.maxLength);
 
   factory MyBio.from(Map<String, dynamic> json) => MyBio(
-    (json['content'] as String?) ?? '',
-    json['open'] == true,
-    (json['maxLength'] as num?)?.toInt() ?? 200,
-  );
+        (json['content'] as String?) ?? '',
+        json['open'] == true,
+        (json['maxLength'] as num?)?.toInt() ?? 200,
+      );
 
   final String content;
   final bool open;
@@ -273,11 +277,11 @@ class SignupConsent {
   });
 
   factory SignupConsent.from(Map<String, dynamic> json) => SignupConsent(
-    id: json['id'] as String,
-    title: (json['title'] as String?) ?? '',
-    required: json['required'] == true,
-    url: (json['url'] as String?) ?? '/policies/${json['id']}',
-  );
+        id: json['id'] as String,
+        title: (json['title'] as String?) ?? '',
+        required: json['required'] == true,
+        url: (json['url'] as String?) ?? '/policies/${json['id']}',
+      );
 
   final String id;
   final String title;
@@ -292,17 +296,14 @@ class SignupConsent {
 
 /// 마케팅 정보를 받을 방법 하나(이메일·SMS·알림·쪽지 중 관리자가 쓰는 것).
 class MarketingChannel {
-  const MarketingChannel({
-    required this.id,
-    required this.label,
-    this.chosen = false,
-  });
+  const MarketingChannel(
+      {required this.id, required this.label, this.chosen = false});
 
   factory MarketingChannel.from(Map<String, dynamic> json) => MarketingChannel(
-    id: json['id'] as String,
-    label: (json['label'] as String?) ?? '',
-    chosen: json['chosen'] == true,
-  );
+        id: json['id'] as String,
+        label: (json['label'] as String?) ?? '',
+        chosen: json['chosen'] == true,
+      );
 
   final String id;
   final String label;
@@ -343,21 +344,20 @@ class MyConsent {
 
 /// 가입 화면이 묻는 것(GET /api/v1/auth/register): 약관, 마케팅 받을 방법, 개인정보처리방침 주소.
 class SignupForm {
-  const SignupForm({
-    required this.consents,
-    required this.channels,
-    required this.privacyUrl,
-  });
+  const SignupForm(
+      {required this.consents,
+      required this.channels,
+      required this.privacyUrl});
 
   factory SignupForm.from(Map<String, dynamic> json) => SignupForm(
-    consents: ((json['consents'] as List?) ?? const [])
-        .map((c) => SignupConsent.from(c as Map<String, dynamic>))
-        .toList(),
-    channels: ((json['channels'] as List?) ?? const [])
-        .map((c) => MarketingChannel.from(c as Map<String, dynamic>))
-        .toList(),
-    privacyUrl: (json['privacyUrl'] as String?) ?? '/policies/privacy',
-  );
+        consents: ((json['consents'] as List?) ?? const [])
+            .map((c) => SignupConsent.from(c as Map<String, dynamic>))
+            .toList(),
+        channels: ((json['channels'] as List?) ?? const [])
+            .map((c) => MarketingChannel.from(c as Map<String, dynamic>))
+            .toList(),
+        privacyUrl: (json['privacyUrl'] as String?) ?? '/policies/privacy',
+      );
 
   final List<SignupConsent> consents;
   final List<MarketingChannel> channels;
@@ -369,10 +369,10 @@ class MiniGameInfo {
   MiniGameInfo({required this.key, required this.name, required this.summary});
 
   factory MiniGameInfo.from(Map<String, dynamic> json) => MiniGameInfo(
-    key: json['key'] as String,
-    name: json['name'] as String,
-    summary: (json['summary'] as String?) ?? '',
-  );
+        key: json['key'] as String,
+        name: json['name'] as String,
+        summary: (json['summary'] as String?) ?? '',
+      );
 
   final String key;
   final String name;
@@ -394,16 +394,16 @@ class SnailRules {
   });
 
   factory SnailRules.from(Map<String, dynamic> json) => SnailRules(
-    snails: json['snails'] as int,
-    minBet: json['minBet'] as int,
-    maxBet: json['maxBet'] as int,
-    firstTimes: json['firstTimes'] as int,
-    secondTimes: json['secondTimes'] as int,
-    thirdPoints: json['thirdPoints'] as int,
-    dailyPlays: json['dailyPlays'] as int,
-    pointsOn: json['pointsOn'] as bool,
-    left: json['left'] as int?,
-  );
+        snails: json['snails'] as int,
+        minBet: json['minBet'] as int,
+        maxBet: json['maxBet'] as int,
+        firstTimes: json['firstTimes'] as int,
+        secondTimes: json['secondTimes'] as int,
+        thirdPoints: json['thirdPoints'] as int,
+        dailyPlays: json['dailyPlays'] as int,
+        pointsOn: json['pointsOn'] as bool,
+        left: json['left'] as int?,
+      );
 
   final int snails;
   final int minBet;
@@ -418,16 +418,16 @@ class SnailRules {
   bool get canPlay => pointsOn && left != null && left! > 0;
 
   SnailRules withLeft(int left) => SnailRules(
-    snails: snails,
-    minBet: minBet,
-    maxBet: maxBet,
-    firstTimes: firstTimes,
-    secondTimes: secondTimes,
-    thirdPoints: thirdPoints,
-    dailyPlays: dailyPlays,
-    pointsOn: pointsOn,
-    left: left,
-  );
+        snails: snails,
+        minBet: minBet,
+        maxBet: maxBet,
+        firstTimes: firstTimes,
+        secondTimes: secondTimes,
+        thirdPoints: thirdPoints,
+        dailyPlays: dailyPlays,
+        pointsOn: pointsOn,
+        left: left,
+      );
 }
 
 /// 한 판의 결과(POST /api/v1/games/snail): 서버가 정한 순위(1등부터)와 받은 포인트.
@@ -443,14 +443,14 @@ class SnailRace {
   });
 
   factory SnailRace.from(Map<String, dynamic> json) => SnailRace(
-    pick: json['pick'] as int,
-    bet: json['bet'] as int,
-    order: (json['order'] as List).cast<int>(),
-    place: json['place'] as int,
-    payout: json['payout'] as int,
-    balance: json['balance'] as int,
-    left: json['left'] as int,
-  );
+        pick: json['pick'] as int,
+        bet: json['bet'] as int,
+        order: (json['order'] as List).cast<int>(),
+        place: json['place'] as int,
+        payout: json['payout'] as int,
+        balance: json['balance'] as int,
+        left: json['left'] as int,
+      );
 
   final int pick;
   final int bet;
