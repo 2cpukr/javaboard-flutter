@@ -17,6 +17,9 @@ class Session extends ChangeNotifier {
   /// 값이 없거나 불러오지 못하면 켜짐.
   bool get passwordReveal => _appInfo?['passwordReveal'] != false;
 
+  /// 켜진 미니 게임이 있는지(GET /api/v1/app의 miniGames). 있으면 첫 화면에 게임 버튼.
+  bool get miniGames => _appInfo?['miniGames'] == true;
+
   /// 회원가입(POST /api/v1/auth/register). 성공하면 바로 로그인 상태가 되고,
   /// 인증 메일을 보냈는지 돌려줍니다.
   Future<bool> register(Map<String, dynamic> form) async {
