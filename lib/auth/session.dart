@@ -51,7 +51,8 @@ class Session extends ChangeNotifier {
     try {
       _member = await api.get('/api/v1/me') as Map<String, dynamic>;
     } on ApiException {
-      await api.tokens.clear();
+      // 로그인 유지 토큰이 거절되면(401) ApiClient가 토큰을 지웁니다. 서버 오류·점검이면
+      // 토큰은 두고 다음에 다시 시도합니다.
       _member = null;
     } catch (_) {
       // 네트워크 오류: 토큰은 두고 다음에 다시.
