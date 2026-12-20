@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/icon_editor.dart';
+import 'consents_screen.dart';
 import 'sign_in_history_screen.dart';
 
 /// 내 정보: 닉네임, 닉네임 아이콘 올리기·지우기, 프로필 글(공개 여부) 편집, 로그아웃.
@@ -21,6 +22,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   ApiClient get _api => widget.session.api;
 
   Map<String, dynamic>? _profile;
+  List<MyConsent> _consents = const [];
   MyBio? _bio;
   bool _bioEnabled = true;
   final _content = TextEditingController();
@@ -55,6 +57,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       }
       setState(() {
         _profile = profile['profile'] as Map<String, dynamic>?;
+        _consents = ((profile['consents'] as List?) ?? const [])
+            .map((c) => MyConsent.from(c as Map<String, dynamic>))
+            .toList();
         _bio = bio;
         _bioEnabled = enabled;
         if (bio != null) {
@@ -140,6 +145,25 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       FilledButton(
                         onPressed: _saving ? null : _save,
                         child: const Text('프로필 저장'),
+                      ),
+                    ],
+                    if (_consents.isNotEmpty) ...[
+                      const Divider(height: 40),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('선택 동의'),
+                        subtitle: Text(_consents
+                            .map((c) =>
+                                '${c.title}: ${c.agreed ? '동의함' : '동의 안 함'}')
+                            .join(', ')),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => ConsentsScreen(
+                                  session: widget.session,
+                                  consents: _consents)));
+                          _load();
+                        },
                       ),
                     ],
                     RecentSignIns(api: _api),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import 'register_screen.dart';
 
 /// 아이디 로그인. SNS 로그인은 다음 단계에서 위쪽에 버튼으로 붙입니다.
 class LoginScreen extends StatefulWidget {
@@ -84,6 +85,21 @@ class _LoginScreenState extends State<LoginScreen> {
           FilledButton(
             onPressed: _busy ? null : _submit,
             child: const Text('로그인'),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () async {
+                    final joined = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                RegisterScreen(session: widget.session)));
+                    if (joined == true && context.mounted) {
+                      Navigator.of(context).pop(true);
+                    }
+                  },
+            child: const Text('회원가입'),
           ),
         ],
       ),

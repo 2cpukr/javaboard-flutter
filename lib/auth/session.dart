@@ -17,6 +17,17 @@ class Session extends ChangeNotifier {
   /// 값이 없거나 불러오지 못하면 켜짐.
   bool get passwordReveal => _appInfo?['passwordReveal'] != false;
 
+  /// 회원가입(POST /api/v1/auth/register). 성공하면 바로 로그인 상태가 되고,
+  /// 인증 메일을 보냈는지 돌려줍니다.
+  Future<bool> register(Map<String, dynamic> form) async {
+    final res =
+        await api.post('/api/v1/auth/register', form) as Map<String, dynamic>;
+    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
+    _member = res['member'] as Map<String, dynamic>;
+    notifyListeners();
+    return res['emailVerification'] == true;
+  }
+
   /// 앱 설정(GET /api/v1/app)을 불러옵니다. 실패해도 기본값으로 계속합니다.
   Future<void> loadAppInfo() async {
     try {
