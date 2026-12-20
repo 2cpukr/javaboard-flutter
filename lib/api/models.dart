@@ -225,3 +225,101 @@ class MyBio {
   final bool open;
   final int maxLength;
 }
+
+/// 가입 때 묻는 약관 하나(GET /api/v1/app의 signupConsents).
+/// [required]가 아니면 선택 동의(관리자가 켠 것)입니다.
+class SignupConsent {
+  const SignupConsent({
+    required this.id,
+    required this.title,
+    required this.required,
+    required this.url,
+  });
+
+  factory SignupConsent.from(Map<String, dynamic> json) => SignupConsent(
+        id: json['id'] as String,
+        title: (json['title'] as String?) ?? '',
+        required: json['required'] == true,
+        url: (json['url'] as String?) ?? '/policies/${json['id']}',
+      );
+
+  final String id;
+  final String title;
+  final bool required;
+
+  /// 약관 웹 주소(사이트 기준 경로).
+  final String url;
+
+  /// 마케팅 정보 수신 동의: 동의하면 받을 방법을 하나 이상 고릅니다.
+  bool get marketing => id == 'marketing';
+}
+
+/// 마케팅 정보를 받을 방법 하나(이메일·SMS·알림·쪽지 중 관리자가 쓰는 것).
+class MarketingChannel {
+  const MarketingChannel(
+      {required this.id, required this.label, this.chosen = false});
+
+  factory MarketingChannel.from(Map<String, dynamic> json) => MarketingChannel(
+        id: json['id'] as String,
+        label: (json['label'] as String?) ?? '',
+        chosen: json['chosen'] == true,
+      );
+
+  final String id;
+  final String label;
+  final bool chosen;
+}
+
+/// 내 정보의 선택 동의 하나(GET /api/v1/me/profile의 consents).
+class MyConsent {
+  const MyConsent({
+    required this.id,
+    required this.title,
+    required this.agreed,
+    this.agreedAt,
+    this.channels = const [],
+  });
+
+  factory MyConsent.from(Map<String, dynamic> json) {
+    final document = json['document'] as Map<String, dynamic>;
+    return MyConsent(
+      id: document['id'] as String,
+      title: (document['title'] as String?) ?? '',
+      agreed: json['agreed'] == true,
+      agreedAt: json['agreedAt'] as String?,
+      channels: ((json['channels'] as List?) ?? const [])
+          .map((c) => MarketingChannel.from(c as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  final String id;
+  final String title;
+  final bool agreed;
+  final String? agreedAt;
+  final List<MarketingChannel> channels;
+
+  bool get marketing => id == 'marketing';
+}
+
+/// 가입 화면이 묻는 것(GET /api/v1/auth/register): 약관, 마케팅 받을 방법, 개인정보처리방침 주소.
+class SignupForm {
+  const SignupForm(
+      {required this.consents,
+      required this.channels,
+      required this.privacyUrl});
+
+  factory SignupForm.from(Map<String, dynamic> json) => SignupForm(
+        consents: ((json['consents'] as List?) ?? const [])
+            .map((c) => SignupConsent.from(c as Map<String, dynamic>))
+            .toList(),
+        channels: ((json['channels'] as List?) ?? const [])
+            .map((c) => MarketingChannel.from(c as Map<String, dynamic>))
+            .toList(),
+        privacyUrl: (json['privacyUrl'] as String?) ?? '/policies/privacy',
+      );
+
+  final List<SignupConsent> consents;
+  final List<MarketingChannel> channels;
+  final String privacyUrl;
+}
