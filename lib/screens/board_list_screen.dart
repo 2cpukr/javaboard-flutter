@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
+import '../widgets/home_sections.dart';
 import 'article_list_screen.dart';
+import 'attendance_screen.dart';
 import 'games_screen.dart';
 import 'login_screen.dart';
 import 'my_profile_screen.dart';
 import 'notifications_screen.dart';
+import 'search_screen.dart';
 
-/// 첫 화면: 게시판 목록(그룹별).
+/// 첫 화면: 바로가기(출석체크·미니 게임), 인기글·최근 글, 게시판 목록(그룹별).
 class BoardListScreen extends StatefulWidget {
   const BoardListScreen({
     super.key,
@@ -32,7 +35,25 @@ class _BoardListScreenState extends State<BoardListScreen> {
     return json.map((g) => BoardGroup.from(g as Map<String, dynamic>)).toList();
   }
 
-  void _reload() => setState(() => _boards = _load());
+  /// 최근 글·인기글. 못 불러와도 게시판 목록은 그대로 보입니다.
+  late Future<Map<String, dynamic>?> _home = _loadHome();
+
+  Future<Map<String, dynamic>?> _loadHome() async {
+    try {
+      return await widget.session.api.get('/api/v1/home')
+          as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _reload() => setState(() {
+        _boards = _load();
+        _home = _loadHome();
+      });
+
+  void _push(WidgetBuilder builder) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: builder));
 
   int _unread = 0;
 
@@ -76,17 +97,10 @@ class _BoardListScreenState extends State<BoardListScreen> {
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (context) => menu.builder(context, session))),
             ),
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => session.miniGames
-                ? IconButton(
-                    tooltip: '미니 게임',
-                    icon: const Icon(Icons.sports_esports),
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) => GamesScreen(session: session))),
-                  )
-                : const SizedBox.shrink(),
+          IconButton(
+            tooltip: '검색',
+            icon: const Icon(Icons.search),
+            onPressed: () => _push((_) => SearchScreen(session: session)),
           ),
           ListenableBuilder(
             listenable: session,
@@ -153,6 +167,42 @@ class _BoardListScreenState extends State<BoardListScreen> {
             }
             return ListView(
               children: [
+                ListenableBuilder(
+                  listenable: session,
+                  builder: (context, _) =>
+                      session.attendance || session.miniGames
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                              child: Row(children: [
+                                if (session.attendance)
+                                  Expanded(
+                                    child: FilledButton.tonalIcon(
+                                      icon: const Icon(Icons.event_available),
+                                      label: const Text('출석체크'),
+                                      onPressed: () => _push((_) =>
+                                          AttendanceScreen(session: session)),
+                                    ),
+                                  ),
+                                if (session.attendance && session.miniGames)
+                                  const SizedBox(width: 12),
+                                if (session.miniGames)
+                                  Expanded(
+                                    child: FilledButton.tonalIcon(
+                                      icon: const Icon(Icons.sports_esports),
+                                      label: const Text('미니 게임'),
+                                      onPressed: () => _push(
+                                          (_) => GamesScreen(session: session)),
+                                    ),
+                                  ),
+                              ]),
+                            )
+                          : const SizedBox.shrink(),
+                ),
+                FutureBuilder<Map<String, dynamic>?>(
+                  future: _home,
+                  builder: (context, home) =>
+                      HomeSections(session: session, home: home.data),
+                ),
                 for (final group in snap.data!) ...[
                   if (group.name.isNotEmpty)
                     Padding(

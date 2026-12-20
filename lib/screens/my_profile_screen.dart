@@ -6,6 +6,7 @@ import '../auth/session.dart';
 import '../widgets/icon_editor.dart';
 import 'account_screen.dart';
 import 'blocks_screen.dart';
+import 'my_reports_screen.dart';
 import 'messages_screen.dart';
 import 'my_activity_screen.dart';
 import 'points_screen.dart';
@@ -158,6 +159,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         Icons.block,
                         '차단한 회원',
                         (_) => BlocksScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.flag_outlined,
+                        '신고 내역',
+                        (_) => MyReportsScreen(session: widget.session)
                       ),
                     ])
                       ListTile(
