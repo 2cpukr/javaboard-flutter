@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../config.dart';
 import 'article_list_screen.dart';
 import 'login_screen.dart';
 import 'my_profile_screen.dart';
 
 /// 첫 화면: 게시판 목록(그룹별).
 class BoardListScreen extends StatefulWidget {
-  const BoardListScreen({super.key, required this.session});
+  const BoardListScreen({
+    super.key,
+    required this.session,
+    this.config = const JavaboardConfig(),
+  });
 
   final Session session;
+  final JavaboardConfig config;
 
   @override
   State<BoardListScreen> createState() => _BoardListScreenState();
@@ -31,8 +37,15 @@ class _BoardListScreenState extends State<BoardListScreen> {
     final session = widget.session;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('javaboard'),
+        title: Text(widget.config.appName),
         actions: [
+          for (final menu in widget.config.menus)
+            IconButton(
+              tooltip: menu.label,
+              icon: Icon(menu.icon),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (context) => menu.builder(context, session))),
+            ),
           ListenableBuilder(
             listenable: session,
             builder: (context, _) => session.signedIn

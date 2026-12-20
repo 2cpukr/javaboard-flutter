@@ -4,15 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:javaboard_app/api/api_client.dart';
-import 'package:javaboard_app/api/models.dart';
-import 'package:javaboard_app/auth/session.dart';
-import 'package:javaboard_app/main.dart';
+import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
 import 'package:javaboard_app/screens/my_profile_screen.dart';
 import 'package:javaboard_app/screens/sign_in_history_screen.dart';
-import 'package:javaboard_app/widgets/member_name.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),
@@ -62,6 +58,28 @@ void main() {
     final session = _session((_) async => _json([]));
     await tester.pumpWidget(JavaboardApp(session: session));
     expect(find.text('javaboard'), findsOneWidget);
+  });
+
+  testWidgets('사이트 앱 설정: 이름과 메뉴를 바꿀 수 있다', (tester) async {
+    final session = _session((_) async => _json([]));
+    await tester.pumpWidget(JavaboardApp(
+      session: session,
+      config: JavaboardConfig(
+        appName: '2CPU',
+        menus: [
+          JavaboardMenu(
+            label: '사이트 메뉴',
+            icon: Icons.star,
+            builder: (_, __) => const Scaffold(body: Text('사이트 화면')),
+          ),
+        ],
+      ),
+    ));
+    expect(find.text('2CPU'), findsOneWidget);
+    expect(find.text('javaboard'), findsNothing);
+    await tester.tap(find.byTooltip('사이트 메뉴'));
+    await tester.pumpAndSettle();
+    expect(find.text('사이트 화면'), findsOneWidget);
   });
 
   testWidgets('아이콘이 없으면 닉네임, 있으면 높이 20 그림', (tester) async {

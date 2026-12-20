@@ -1,0 +1,64 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import 'api/api_client.dart';
+import 'api/token_store.dart';
+import 'auth/session.dart';
+import 'config.dart';
+import 'screens/board_list_screen.dart';
+
+/// 서버 주소에 문제가 있으면 그 이유, 괜찮으면 null.
+String? serverAddressProblem(String url, {required bool release}) {
+  final uri = Uri.tryParse(url);
+  if (url.isEmpty || uri == null || !uri.hasScheme || uri.host.isEmpty) {
+    return '서버 주소가 없습니다. --dart-define=API_BASE_URL=https://... 로 빌드해 주세요.';
+  }
+  if (uri.scheme == 'https') return null;
+  if (uri.scheme == 'http' && !release) return null;
+  return '출시 빌드는 https 서버 주소만 쓸 수 있습니다. (지금: $url)';
+}
+
+/// 앱을 띄웁니다. 기본 앱과 사이트 앱의 main()이 모두 이것을 부릅니다.
+Future<void> runJavaboard(
+    [JavaboardConfig config = const JavaboardConfig()]) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final problem =
+      serverAddressProblem(config.apiBaseUrl, release: kReleaseMode);
+  if (problem != null) {
+    runApp(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(problem, textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    ));
+    return;
+  }
+  final session = Session(
+      ApiClient(baseUrl: config.apiBaseUrl, tokens: SecureTokenStore()));
+  await Future.wait([session.loadAppInfo(), session.restore()]);
+  runApp(JavaboardApp(session: session, config: config));
+}
+
+class JavaboardApp extends StatelessWidget {
+  const JavaboardApp({
+    super.key,
+    required this.session,
+    this.config = const JavaboardConfig(),
+  });
+
+  final Session session;
+  final JavaboardConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: config.appName,
+      theme: config.themeOrDefault,
+      home: BoardListScreen(session: session, config: config),
+    );
+  }
+}
