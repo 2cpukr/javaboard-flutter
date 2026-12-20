@@ -158,10 +158,8 @@ void main() {
   testWidgets('로그인하지 않은 방문자는 눌러도 팝업 없음', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: MemberName(
-            const Author(name: '회원1', key: 'key1', profile: true),
-            api: ApiClient(baseUrl: 'http://server'),
-            signedIn: false),
+        body: MemberName(const Author(name: '회원1', key: 'key1', profile: true),
+            api: ApiClient(baseUrl: 'http://server'), signedIn: false),
       ),
     ));
     await tester.tap(find.text('회원1'));
@@ -314,5 +312,14 @@ void main() {
     expect(asked, contains('page=2'));
     expect(find.byType(SignInTile), findsWidgets);
     expect(find.text('더 보기'), findsNothing);
+  });
+
+  test('서버 주소: 출시 빌드는 https만, 개발 빌드는 http도', () {
+    expect(serverAddressProblem('https://a.com', release: true), isNull);
+    expect(
+        serverAddressProblem('http://10.0.2.2:8080', release: false), isNull);
+    expect(serverAddressProblem('http://a.com', release: true), isNotNull);
+    expect(serverAddressProblem('', release: true), isNotNull);
+    expect(serverAddressProblem('ftp://a.com', release: false), isNotNull);
   });
 }

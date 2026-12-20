@@ -13,7 +13,10 @@ dart run flutter_launcher_icons   # 앱 아이콘({ java board }) 적용
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 ```
 
-`API_BASE_URL`을 빼면 안드로이드 에뮬레이터 기준 PC의 `localhost:8080`을 씁니다.
+`API_BASE_URL`을 빼면 안드로이드 에뮬레이터 기준 PC의 `localhost:8080`을 씁니다(개발 빌드만).
+출시 빌드(`flutter build ... --release`)는 `API_BASE_URL`에 https 주소를 꼭 넣어야 하며, http나 빈 주소면 앱이 안내 화면만 보여 줍니다.
+
+패키지 버전은 `pubspec.lock`으로 고정하고, Dependabot이 매주 확인합니다(`.github/dependabot.yml`).
 
 ## 정해진 것
 

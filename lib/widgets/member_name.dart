@@ -9,7 +9,8 @@ import 'profile_dialog.dart';
 /// 로그인한 사람이 프로필을 볼 수 있는 글쓴이를 누르면 프로필 팝업이 뜹니다.
 /// 로그인하지 않은 방문자에게는 누를 것이 없습니다(웹과 같음, 사용자 결정 2026-12-19).
 class MemberName extends StatelessWidget {
-  const MemberName(this.author, {super.key, required this.api, required this.signedIn, this.style});
+  const MemberName(this.author,
+      {super.key, required this.api, required this.signedIn, this.style});
 
   static const iconHeight = 20.0;
 
