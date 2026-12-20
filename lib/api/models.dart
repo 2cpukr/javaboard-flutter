@@ -1,6 +1,8 @@
 /// 서버 JSON에서 앱이 쓰는 값만 꺼낸 모델.
 library;
 
+import 'api_client.dart';
+
 /// 글쓴이: 닉네임, 공개 ID(authorKey), 닉네임 아이콘 주소, 프로필 보기 가능 여부.
 class Author {
   const Author({
@@ -61,6 +63,52 @@ class BoardGroup {
   final List<BoardItem> boards;
 }
 
+/// 게시판 정보와 내 권한(GET /api/v1/boards/{code}).
+class BoardInfo {
+  const BoardInfo({
+    this.canWrite = false,
+    this.canReply = false,
+    this.canComment = false,
+    this.secretChoice = false,
+    this.secretComments = false,
+  });
+
+  factory BoardInfo.from(Map<String, dynamic> json) {
+    final board = (json['board'] as Map?) ?? const {};
+    final permissions = (json['permissions'] as Map?) ?? const {};
+    final postForm = json['postForm'] == true;
+    return BoardInfo(
+      canWrite: postForm && permissions['write'] == true,
+      canReply: postForm && permissions['reply'] == true,
+      canComment: permissions['comment'] == true,
+      secretChoice: board['secretMode'] == 'OPTIONAL',
+      secretComments: board['secretMode'] == 'OPTIONAL' &&
+          board['listScope'] == 'ALL',
+    );
+  }
+
+  /// 글쓰기 버튼을 보일지(권한이 있고 앱에서 쓸 수 있는 게시판).
+  final bool canWrite;
+  final bool canReply;
+  final bool canComment;
+
+  /// 글쓴이가 비밀글을 고를 수 있는 게시판.
+  final bool secretChoice;
+
+  /// 댓글 쓴 사람이 비밀 댓글을 고를 수 있는 게시판.
+  final bool secretComments;
+
+  /// 게시판 정보를 불러옵니다. 실패하면 아무 권한 없는 값(버튼을 숨김).
+  static Future<BoardInfo> load(ApiClient api, String code) async {
+    try {
+      return BoardInfo.from(
+          await api.get('/api/v1/boards/$code') as Map<String, dynamic>);
+    } catch (_) {
+      return const BoardInfo();
+    }
+  }
+}
+
 class ArticleRow {
   const ArticleRow({
     required this.id,
@@ -101,6 +149,10 @@ class Comment {
     required this.author,
     required this.writtenAt,
     required this.content,
+    this.mine = false,
+    this.canReply = false,
+    this.secret = false,
+    this.edited = false,
   });
 
   factory Comment.from(Map<String, dynamic> json) => Comment(
@@ -111,6 +163,10 @@ class Comment {
         author: Author.from(json),
         writtenAt: (json['writtenAt'] as String?) ?? '',
         content: (json['content'] as String?) ?? '',
+        mine: json['mine'] == true,
+        canReply: json['canReply'] == true,
+        secret: json['secret'] == true,
+        edited: json['edited'] == true,
       );
 
   final int id;
@@ -120,6 +176,14 @@ class Comment {
   final Author author;
   final String writtenAt;
   final String content;
+
+  /// 내가 쓴 댓글(수정·삭제 메뉴).
+  final bool mine;
+
+  /// 답글을 달 수 있는 댓글(서버가 정함: 권한, 답글 수 한도).
+  final bool canReply;
+  final bool secret;
+  final bool edited;
 }
 
 /// 댓글 한 페이지: 답글 아닌 댓글 N개와 그 답글.
@@ -146,6 +210,35 @@ class CommentPage {
   bool get hasMore => current < total;
 }
 
+/// 첨부 파일 하나(주소는 /api/v1/..., 토큰으로 받음).
+class Attachment {
+  const Attachment({
+    required this.id,
+    required this.name,
+    required this.size,
+    this.imageUrl,
+    this.downloadUrl,
+  });
+
+  factory Attachment.from(Map<String, dynamic> json) => Attachment(
+        id: (json['id'] as num).toInt(),
+        name: (json['name'] as String?) ?? '',
+        size: (json['size'] as String?) ?? '',
+        imageUrl: json['imageUrl'] as String?,
+        downloadUrl: json['downloadUrl'] as String?,
+      );
+
+  static List<Attachment> listFrom(Object? json) => json is List
+      ? json.map((e) => Attachment.from(e as Map<String, dynamic>)).toList()
+      : const [];
+
+  final int id;
+  final String name;
+  final String size;
+  final String? imageUrl;
+  final String? downloadUrl;
+}
+
 class ArticleDetail {
   const ArticleDetail({
     required this.id,
@@ -157,17 +250,30 @@ class ArticleDetail {
     required this.authorBio,
     required this.comments,
     this.votes,
+    this.html,
+    this.mine = false,
+    this.canReply = false,
+    this.canComment = false,
+    this.secret = false,
+    this.edited = false,
+    this.files = const [],
+    this.images = const [],
+    this.imagesBelow = false,
+    this.canDownload = false,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
     final article = json['article'] as Map<String, dynamic>;
     final html = article['contentHtml'] as String?;
+    final permissions = (json['permissions'] as Map?) ?? const {};
+    final attachments = (json['attachments'] as Map?) ?? const {};
     return ArticleDetail(
       id: (article['id'] as num).toInt(),
       title: (article['title'] as String?) ?? '',
       body: html != null
           ? htmlToText(html)
           : (article['content'] as String?) ?? '',
+      html: html,
       author: Author.from(article),
       writtenAt: (article['writtenAt'] as String?) ?? '',
       views: (article['views'] as num?)?.toInt() ?? 0,
@@ -180,14 +286,26 @@ class ArticleDetail {
       votes: json['votes'] == null
           ? null
           : ArticleVotes.from(json['votes'] as Map<String, dynamic>),
+      mine: article['mine'] == true,
+      canReply: article['canReply'] == true,
+      canComment: permissions['comment'] == true,
+      secret: article['secret'] == true,
+      edited: article['editedAt'] != null,
+      files: Attachment.listFrom(attachments['files']),
+      images: Attachment.listFrom(attachments['images']),
+      imagesBelow: attachments['imagePosition'] == 'BOTTOM',
+      canDownload: attachments['canDownload'] == true,
     );
   }
 
   final int id;
   final String title;
 
-  /// 본문 글자(편집기 글은 지금은 글자만 보여 줌).
+  /// 본문 글자(일반 글의 본문, 편집기 글은 서식을 뺀 글자: 수정 화면에서 씀).
   final String body;
+
+  /// 편집기로 쓴 글의 본문(서식·사진 포함). 일반 글이면 null.
+  final String? html;
   final Author author;
   final String writtenAt;
   final int views;
@@ -198,6 +316,21 @@ class ArticleDetail {
 
   /// 추천·비추천 버튼. 게시판이 추천을 쓰지 않으면 null.
   final ArticleVotes? votes;
+
+  /// 내가 쓴 글(수정·삭제 메뉴).
+  final bool mine;
+  final bool canReply;
+  final bool canComment;
+  final bool secret;
+  final bool edited;
+
+  /// 첨부 파일(사진 아닌 것)과 첨부 사진.
+  final List<Attachment> files;
+  final List<Attachment> images;
+
+  /// 첨부 사진을 본문 아래에 둘지(게시판 설정, 아니면 위).
+  final bool imagesBelow;
+  final bool canDownload;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).
@@ -461,4 +594,57 @@ class SnailRace {
   final int left;
 
   int get net => payout - bet;
+}
+
+/// 알림 한 줄(GET /api/v1/notifications).
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.label,
+    required this.actor,
+    required this.sentence,
+    required this.post,
+    required this.summary,
+    required this.read,
+    required this.createdAt,
+  });
+
+  factory AppNotification.from(Map<String, dynamic> json) => AppNotification(
+        id: (json['id'] as num).toInt(),
+        label: (json['label'] as String?) ?? '',
+        actor: (json['actor'] as String?) ?? '',
+        sentence: (json['sentence'] as String?) ?? '',
+        post: (json['post'] as String?) ?? '',
+        summary: (json['summary'] as String?) ?? '',
+        read: json['read'] == true,
+        createdAt: (json['createdAt'] as String?) ?? '',
+      );
+
+  final int id;
+
+  /// 알림 종류 이름(댓글, 쪽지 등).
+  final String label;
+
+  /// 누가(닉네임) 무엇을 했는지(sentence), 어느 글에(post) 또는 어떤 내용인지(summary).
+  final String actor;
+  final String sentence;
+  final String post;
+  final String summary;
+  final bool read;
+  final String createdAt;
+}
+
+/// 앱에서 쓸 수 있는 SNS(GET /api/v1/app의 socialProviders).
+class SocialProvider {
+  const SocialProvider(this.id, this.label, this.startPath);
+
+  factory SocialProvider.from(Map<String, dynamic> json) => SocialProvider(
+        (json['id'] as String?) ?? '',
+        (json['label'] as String?) ?? '',
+        (json['startPath'] as String?) ?? '',
+      );
+
+  final String id;
+  final String label;
+  final String startPath;
 }

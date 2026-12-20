@@ -7,6 +7,7 @@ import 'article_list_screen.dart';
 import 'games_screen.dart';
 import 'login_screen.dart';
 import 'my_profile_screen.dart';
+import 'notifications_screen.dart';
 
 /// 첫 화면: 게시판 목록(그룹별).
 class BoardListScreen extends StatefulWidget {
@@ -32,6 +33,34 @@ class _BoardListScreenState extends State<BoardListScreen> {
   }
 
   void _reload() => setState(() => _boards = _load());
+
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_loadUnread);
+    _loadUnread();
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_loadUnread);
+    super.dispose();
+  }
+
+  /// 안 읽은 알림 수(종 아이콘의 숫자). 로그인 상태가 바뀌거나 새로 고칠 때 다시 셉니다.
+  Future<void> _loadUnread() async {
+    var unread = 0;
+    if (widget.session.signedIn) {
+      try {
+        final json = await widget.session.api
+            .get('/api/v1/notifications/unread-count') as Map<String, dynamic>;
+        unread = (json['unread'] as num?)?.toInt() ?? 0;
+      } catch (_) {}
+    }
+    if (mounted && unread != _unread) setState(() => _unread = unread);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +92,25 @@ class _BoardListScreenState extends State<BoardListScreen> {
             listenable: session,
             builder: (context, _) => session.signedIn
                 ? IconButton(
+                    tooltip: _unread > 0 ? '알림 (안 읽음 $_unread)' : '알림',
+                    icon: Badge(
+                      isLabelVisible: _unread > 0,
+                      label: Text(_unread > 99 ? '99+' : '$_unread'),
+                      child: const Icon(Icons.notifications_outlined),
+                    ),
+                    onPressed: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              NotificationsScreen(session: session)));
+                      _loadUnread();
+                    },
+                  )
+                : const SizedBox.shrink(),
+          ),
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => session.signedIn
+                ? IconButton(
                     tooltip: '내 정보',
                     icon: const Icon(Icons.account_circle),
                     onPressed: () async {
@@ -84,7 +132,10 @@ class _BoardListScreenState extends State<BoardListScreen> {
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => _reload(),
+        onRefresh: () async {
+          _reload();
+          _loadUnread();
+        },
         child: FutureBuilder<List<BoardGroup>>(
           future: _boards,
           builder: (context, snap) {
