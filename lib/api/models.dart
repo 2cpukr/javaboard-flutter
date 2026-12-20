@@ -156,6 +156,7 @@ class ArticleDetail {
     required this.views,
     required this.authorBio,
     required this.comments,
+    this.votes,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -176,6 +177,9 @@ class ArticleDetail {
       comments: json['comments'] == null
           ? const CommentPage([], 0, 1, 1)
           : CommentPage.from(json['comments'] as Map<String, dynamic>),
+      votes: json['votes'] == null
+          ? null
+          : ArticleVotes.from(json['votes'] as Map<String, dynamic>),
     );
   }
 
@@ -191,6 +195,42 @@ class ArticleDetail {
   /// 글 아래 공개 프로필. 비공개·빈 프로필·프로필 기능이 꺼져 있으면 null(숨김).
   final List<TextPart>? authorBio;
   final CommentPage comments;
+
+  /// 추천·비추천 버튼. 게시판이 추천을 쓰지 않으면 null.
+  final ArticleVotes? votes;
+}
+
+/// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).
+class ArticleVotes {
+  const ArticleVotes({
+    required this.recommend,
+    required this.disrecommend,
+    required this.recommends,
+    required this.disrecommends,
+    required this.mine,
+    required this.canVote,
+  });
+
+  factory ArticleVotes.from(Map<String, dynamic> json) => ArticleVotes(
+        recommend: json['recommend'] == true,
+        disrecommend: json['disrecommend'] == true,
+        recommends: (json['recommends'] as num?)?.toInt() ?? 0,
+        disrecommends: (json['disrecommends'] as num?)?.toInt() ?? 0,
+        mine: json['mine'] as String?,
+        canVote: json['canVote'] == true,
+      );
+
+  /// 게시판이 쓰는 버튼: 추천, 비추천.
+  final bool recommend;
+  final bool disrecommend;
+  final int recommends;
+  final int disrecommends;
+
+  /// 내가 누른 것: 'UP', 'DOWN', 없으면 null.
+  final String? mine;
+
+  /// 누를 수 있는지(로그인한 회원이고 내 글이 아님).
+  final bool canVote;
 }
 
 /// 편집기(RICH) 글의 HTML을 글자만 남깁니다. 서식 보기는 다음 단계에서.

@@ -4,8 +4,10 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
+import '../widgets/vote_buttons.dart';
 
-/// 글 보기: 본문, 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기).
+/// 글 보기: 본문, 추천·비추천(게시판이 쓸 때), 글쓴이 공개 프로필(있을 때만),
+/// 댓글(스크롤하면 더 불러오기).
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
     super.key,
@@ -102,6 +104,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         ..._header(context, article),
+                        if (article.votes != null) ...[
+                          VoteButtons(
+                              api: widget.session.api,
+                              articlePath: _path,
+                              votes: article.votes!),
+                          const SizedBox(height: 16),
+                        ],
                         if (article.authorBio != null &&
                             article.authorBio!.isNotEmpty)
                           AuthorBio(
