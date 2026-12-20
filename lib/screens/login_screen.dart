@@ -83,8 +83,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _find(bool password) => Navigator.of(context).push(
       MaterialPageRoute(
-          builder: (_) => FindAccountScreen(
-              session: widget.session, password: password)));
+          builder: (_) =>
+              FindAccountScreen(session: widget.session, password: password)));
 
   @override
   void dispose() {

@@ -26,6 +26,33 @@ class Session extends ChangeNotifier {
       (_appInfo?['maxContentLength'] as num?)?.toInt() ?? 0;
   int get maxCommentLength =>
       (_appInfo?['maxCommentLength'] as num?)?.toInt() ?? 0;
+  int get maxMessageLength =>
+      (_appInfo?['maxMessageLength'] as num?)?.toInt() ?? 0;
+
+  /// 검색어 낱말마다 최소 글자 수(관리자 설정, 보통 3).
+  int get minSearchWordLength =>
+      (_appInfo?['minSearchWordLength'] as num?)?.toInt() ?? 3;
+
+  /// 공유할 글 주소(사이트 주소 + 공유 경로). 서버가 사이트 주소를 주지 않으면 접속한 서버 주소.
+  String shareUrl(String boardCode, int articleId) {
+    final site = (_appInfo?['siteUrl'] as String?) ?? api.baseUrl;
+    final path = (_appInfo?['sharePath'] as String?) ?? '/boards/{code}/{id}';
+    return site +
+        path.replaceAll('{code}', boardCode).replaceAll('{id}', '$articleId');
+  }
+
+  /// 로그인 정보가 바뀌었을 때(닉네임 등) 다시 넣습니다.
+  void updateMember(Map<String, dynamic> member) {
+    _member = {...?_member, ...member};
+    notifyListeners();
+  }
+
+  /// 탈퇴 등으로 이 기기의 로그인을 지웁니다(서버에는 묻지 않음).
+  Future<void> forget() async {
+    await api.tokens.clear();
+    _member = null;
+    notifyListeners();
+  }
 
   /// 아이디·비밀번호 찾기를 쓸 수 있는지(서버에 메일이 설정됨).
   bool get accountRecovery => _appInfo?['accountRecovery'] == true;

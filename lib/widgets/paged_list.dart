@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+
+/// 서버가 준 한 페이지: 줄 목록과 지금·전체 페이지.
+typedef PageData<T> = ({List<T> items, int page, int totalPages});
+
+/// 아래로 스크롤하면 다음 페이지를 불러오는 목록. 당기면 새로 고칩니다.
+/// 쪽지함·내 글·포인트 내역처럼 "새것부터, 더 불러오기" 화면이 함께 씁니다.
+class PagedList<T> extends StatefulWidget {
+  const PagedList({
+    super.key,
+    required this.load,
+    required this.itemBuilder,
+    required this.emptyText,
+    this.header,
+  });
+
+  /// [page](1부터)를 불러옵니다.
+  final Future<PageData<T>> Function(int page) load;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+  final String emptyText;
+
+  /// 목록 맨 위에 두는 것(잔액, 안내 등).
+  final Widget? header;
+
+  @override
+  State<PagedList<T>> createState() => PagedListState<T>();
+}
+
+class PagedListState<T> extends State<PagedList<T>> {
+  final _items = <T>[];
+  int _page = 0;
+  int _totalPages = 1;
+  bool _loading = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _more();
+  }
+
+  Future<void> _more() async {
+    if (_loading || _page >= _totalPages) return;
+    setState(() => _loading = true);
+    try {
+      final data = await widget.load(_page + 1);
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(data.items);
+        _page = data.page;
+        _totalPages = data.totalPages;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// 처음부터 다시 불러옵니다.
+  Future<void> refresh() async {
+    setState(() {
+      _items.clear();
+      _page = 0;
+      _totalPages = 1;
+    });
+    await _more();
+  }
+
+  /// 서버에 다시 묻지 않고 한 줄을 뺍니다(지운 뒤).
+  void remove(T item) => setState(() => _items.remove(item));
+
+  @override
+  Widget build(BuildContext context) {
+    final header = widget.header;
+    final offset = header == null ? 0 : 1;
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.metrics.extentAfter < 400) _more();
+          return false;
+        },
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          itemCount: _items.length + 1 + offset,
+          separatorBuilder: (_, i) =>
+              i < offset ? const SizedBox.shrink() : const Divider(height: 1),
+          itemBuilder: (context, i) {
+            if (i < offset) return header!;
+            final index = i - offset;
+            if (index < _items.length) {
+              return widget.itemBuilder(context, _items[index]);
+            }
+            if (_loading) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final text = _error != null
+                ? '$_error'
+                : _items.isEmpty
+                    ? widget.emptyText
+                    : null;
+            return text == null
+                ? const SizedBox(height: 24)
+                : Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(text, textAlign: TextAlign.center),
+                  );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// 서버 JSON(rows, page, totalPages)을 한 페이지로 읽습니다.
+PageData<Map<String, dynamic>> pageOf(Object? json, {String rows = 'rows'}) {
+  final map = (json as Map?) ?? const {};
+  final page = (map['page'] as num?)?.toInt() ?? 1;
+  return (
+    items: ((map[rows] as List?) ?? const []).cast<Map<String, dynamic>>(),
+    page: page,
+    totalPages: (map['totalPages'] as num?)?.toInt() ?? page,
+  );
+}
+
+/// 화면 아래에 짧은 안내를 띄웁니다.
+void toast(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// 예/아니오를 묻습니다. [action]은 확인 버튼 글자.
+Future<bool> confirm(BuildContext context, String question,
+        {String action = '삭제'}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(question),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('취소')),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(action)),
+        ],
+      ),
+    ) ==
+    true;

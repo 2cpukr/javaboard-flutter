@@ -5,8 +5,12 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/attachment_list.dart';
 import '../widgets/comment_box.dart';
+import '../widgets/giveaway_panel.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
+import '../widgets/paged_list.dart' show toast;
+import '../widgets/poll_panel.dart';
+import '../widgets/report_dialog.dart';
 import '../widgets/vote_buttons.dart';
 import 'article_write_screen.dart';
 
@@ -60,8 +64,24 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  void _toast(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  void _toast(String text) => toast(context, text);
+
+  bool? _scrapped;
+
+  Future<void> _scrap() async {
+    final on = _scrapped != true;
+    try {
+      final api = widget.session.api;
+      await (on ? api.put('$_path/scrap') : api.delete('$_path/scrap'));
+      if (!mounted) return;
+      setState(() => _scrapped = on);
+      _toast(on ? '스크랩했습니다.' : '스크랩을 지웠습니다.');
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  bool get _canReport => widget.session.signedIn && (_board?.reports ?? false);
 
   Future<void> _write({int? replyTo, ArticleDetail? editing}) async {
     final id = await Navigator.of(context).push<int>(MaterialPageRoute(
@@ -152,6 +172,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       final article = ArticleDetail.from(json);
       setState(() {
         _article = article;
+        _scrapped = article.scrapped;
         _comments
           ..clear()
           ..addAll(article.comments.items);
@@ -190,14 +211,23 @@ class _ArticleScreenState extends State<ArticleScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (article != null && widget.session.signedIn && _scrapped != null)
+            IconButton(
+              tooltip: _scrapped! ? '스크랩 지우기' : '스크랩',
+              icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),
+              onPressed: _scrap,
+            ),
           if (article != null &&
               ((article.canReply && (_board?.canReply ?? false)) ||
-                  article.mine))
+                  article.mine ||
+                  _canReport))
             PopupMenuButton<String>(
               tooltip: '글 메뉴',
               onSelected: (value) => switch (value) {
                 'reply' => _write(replyTo: article.id),
                 'edit' => _write(editing: article),
+                'report' => showReportDialog(
+                    context, widget.session.api, '$_path/report'),
                 _ => _deleteArticle(),
               },
               itemBuilder: (_) => [
@@ -207,6 +237,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   PopupMenuItem(value: 'edit', child: Text('수정')),
                   PopupMenuItem(value: 'delete', child: Text('삭제')),
                 ],
+                if (!article.mine && _canReport)
+                  const PopupMenuItem(value: 'report', child: Text('신고')),
               ],
             ),
         ],
@@ -254,6 +286,20 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               files: article.files,
                               api: widget.session.api,
                               canDownload: article.canDownload),
+                          const SizedBox(height: 16),
+                        ],
+                        if (article.poll != null) ...[
+                          PollPanel(
+                              api: widget.session.api,
+                              articlePath: _path,
+                              poll: article.poll!),
+                          const SizedBox(height: 16),
+                        ],
+                        if (article.giveaway != null) ...[
+                          GiveawayPanel(
+                              api: widget.session.api,
+                              articlePath: _path,
+                              giveaway: article.giveaway!),
                           const SizedBox(height: 16),
                         ],
                         if (article.votes != null) ...[
@@ -315,6 +361,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             child: MemberName(article.author,
                 api: widget.session.api,
                 signedIn: widget.session.signedIn,
+                session: widget.session,
                 style: small)),
         Text(
             ' · ${article.writtenAt}${article.edited ? ' (수정됨)' : ''}'
@@ -354,6 +401,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     child: MemberName(c.author,
                         api: widget.session.api,
                         signedIn: widget.session.signedIn,
+                        session: widget.session,
                         style: small?.copyWith(fontWeight: FontWeight.w600)),
                   ),
                   Text(' · ${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
@@ -378,6 +426,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 ),
                 _CommentAction(label: '삭제', onTap: () => _deleteComment(c)),
               ],
+              if (!c.mine && !c.hidden && _canReport)
+                _CommentAction(
+                  label: '신고',
+                  onTap: () => showReportDialog(context, widget.session.api,
+                      '$_path/comments/${c.id}/report'),
+                ),
             ]),
           const SizedBox(height: 4),
           Text(

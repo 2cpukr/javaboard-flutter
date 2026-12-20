@@ -9,10 +9,13 @@ import 'article_write_screen.dart';
 /// 게시판의 글 목록. 아래로 스크롤하면 다음 페이지를 불러옵니다.
 class ArticleListScreen extends StatefulWidget {
   const ArticleListScreen(
-      {super.key, required this.session, required this.board});
+      {super.key, required this.session, required this.board, this.author});
 
   final Session session;
   final BoardItem board;
+
+  /// 주면 이 회원이 이 게시판에 쓴 글만 보입니다(회원 메뉴의 "쓴 글 보기").
+  final Author? author;
 
   @override
   State<ArticleListScreen> createState() => _ArticleListScreenState();
@@ -26,6 +29,39 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   Object? _error;
   BoardInfo _info = const BoardInfo();
 
+  /// 검색: 검색 칸을 열었는지, 지금 찾는 말과 찾는 곳.
+  final _search = TextEditingController();
+  bool _searching = false;
+  String _q = '';
+  String _field = 'TITLE_CONTENT';
+  static const _fields = [
+    ('TITLE_CONTENT', '제목+내용'),
+    ('TITLE', '제목'),
+    ('CONTENT', '내용'),
+    ('COMMENT', '댓글'),
+    ('AUTHOR', '글쓴이'),
+  ];
+
+  void _find() {
+    final q = _search.text.trim();
+    final min = widget.session.minSearchWordLength;
+    if (q.isNotEmpty && q.split(RegExp(r'\s+')).any((w) => w.length < min)) {
+      setState(() => _error = '검색어는 낱말마다 $min글자 이상 입력해 주세요.');
+      return;
+    }
+    _q = q;
+    _refresh();
+  }
+
+  void _closeSearch() {
+    _search.clear();
+    setState(() => _searching = false);
+    if (_q.isNotEmpty) {
+      _q = '';
+      _refresh();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +73,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   @override
   void dispose() {
     widget.session.removeListener(_loadInfo);
+    _search.dispose();
     super.dispose();
   }
 
@@ -46,13 +83,14 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (mounted) setState(() => _info = info);
   }
 
-  Future<void> _open(int id) async {
+  Future<void> _open(int id, [String? boardCode]) async {
     final deleted = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => ArticleScreen(
           session: widget.session,
-          boardCode: widget.board.code,
+          boardCode: boardCode ?? widget.board.code,
           articleId: id,
-          board: _info),
+          // 다른 게시판의 공지는 그 게시판 정보를 글 화면이 불러옵니다.
+          board: boardCode == null ? _info : null),
     ));
     if (deleted == true && mounted) await _refresh();
   }
@@ -60,9 +98,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   Future<void> _write() async {
     final id = await Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (_) => ArticleWriteScreen(
-          session: widget.session,
-          boardCode: widget.board.code,
-          board: _info),
+          session: widget.session, boardCode: widget.board.code, board: _info),
     ));
     if (id == null || !mounted) return;
     await _refresh();
@@ -73,11 +109,19 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (_loading || _page >= _totalPages) return;
     setState(() => _loading = true);
     try {
-      final json = await widget.session.api.get(
-              '/api/v1/boards/${widget.board.code}/articles?page=${_page + 1}')
-          as Map<String, dynamic>;
+      final json = await widget.session.api.get(Uri(
+          path: '/api/v1/boards/${widget.board.code}/articles',
+          queryParameters: {
+            'page': '${_page + 1}',
+            if (widget.author?.key != null) 'author': widget.author!.key!,
+            if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
+          }).toString()) as Map<String, dynamic>;
       setState(() {
         if (_page == 0) {
+          // 전체·그룹 공지(다른 게시판의 글)를 맨 위에.
+          _rows.addAll(((json['globalNotices'] as List?) ?? const []).map((n) =>
+              ArticleRow.from((n as Map)['article'] as Map<String, dynamic>,
+                  notice: true, boardCode: n['boardCode'] as String?)));
           _rows.addAll(((json['notices'] as List?) ?? const []).map(
               (r) => ArticleRow.from(r as Map<String, dynamic>, notice: true)));
         }
@@ -108,14 +152,64 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final api = widget.session.api;
     final small = Theme.of(context).textTheme.bodySmall;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.board.name)),
-      floatingActionButton: widget.session.signedIn && _info.canWrite
-          ? FloatingActionButton(
-              tooltip: '글쓰기',
-              onPressed: _write,
-              child: const Icon(Icons.edit),
-            )
-          : null,
+      appBar: AppBar(
+        title: Text(widget.author == null
+            ? widget.board.name
+            : '${widget.author!.name}님의 글'),
+        actions: [
+          if (widget.author == null)
+            IconButton(
+              tooltip: _searching ? '검색 닫기' : '검색',
+              icon: Icon(_searching ? Icons.search_off : Icons.search),
+              onPressed: () => _searching
+                  ? _closeSearch()
+                  : setState(() => _searching = true),
+            ),
+        ],
+        bottom: !_searching
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                  child: Row(children: [
+                    DropdownButton<String>(
+                      value: _field,
+                      underline: const SizedBox.shrink(),
+                      items: [
+                        for (final field in _fields)
+                          DropdownMenuItem(
+                              value: field.$1, child: Text(field.$2)),
+                      ],
+                      onChanged: (v) => setState(() => _field = v ?? _field),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _search,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        decoration: const InputDecoration(
+                            hintText: '검색어', isDense: true),
+                        onSubmitted: (_) => _find(),
+                      ),
+                    ),
+                    IconButton(
+                        tooltip: '찾기',
+                        icon: const Icon(Icons.search),
+                        onPressed: _find),
+                  ]),
+                ),
+              ),
+      ),
+      floatingActionButton:
+          widget.session.signedIn && _info.canWrite && widget.author == null
+              ? FloatingActionButton(
+                  tooltip: '글쓰기',
+                  onPressed: _write,
+                  child: const Icon(Icons.edit),
+                )
+              : null,
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: NotificationListener<ScrollNotification>(
@@ -165,10 +259,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       child: MemberName(row.author,
                           api: api,
                           signedIn: widget.session.signedIn,
+                          session: widget.session,
+                          board: widget.board,
                           style: small)),
                   Text(' · ${row.date}', style: small),
                 ]),
-                onTap: () => _open(row.id),
+                onTap: () => _open(row.id, row.boardCode),
               );
             },
           ),

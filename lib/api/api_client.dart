@@ -47,13 +47,17 @@ class ApiClient {
   Future<dynamic> put(String path, [Object? body]) =>
       _send('PUT', path, body: body);
 
-  Future<dynamic> delete(String path) => _send('DELETE', path);
+  Future<dynamic> delete(String path, [Object? body]) =>
+      _send('DELETE', path, body: body);
 
   /// 파일 하나를 multipart로 올립니다(칸 이름 [field]).
   Future<dynamic> upload(
           String path, String field, List<int> bytes, String filename) =>
-      _multipart('POST', path,
-          () => [http.MultipartFile.fromBytes(field, bytes, filename: filename)]);
+      _multipart(
+          'POST',
+          path,
+          () =>
+              [http.MultipartFile.fromBytes(field, bytes, filename: filename)]);
 
   /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개(files)를 함께 보냅니다.
   Future<dynamic> sendWithFiles(String method, String path, String part,
@@ -69,8 +73,8 @@ class ApiClient {
                       filename: file.name),
               ]);
 
-  Future<dynamic> _multipart(String method, String path,
-      List<http.MultipartFile> Function() parts,
+  Future<dynamic> _multipart(
+      String method, String path, List<http.MultipartFile> Function() parts,
       {bool retried = false}) async {
     final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';

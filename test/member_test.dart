@@ -1,0 +1,459 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/account_screen.dart';
+import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/blocks_screen.dart';
+import 'package:javaboard_app/screens/message_screen.dart';
+import 'package:javaboard_app/screens/message_write_screen.dart';
+import 'package:javaboard_app/screens/messages_screen.dart';
+import 'package:javaboard_app/screens/my_activity_screen.dart';
+import 'package:javaboard_app/screens/points_screen.dart';
+import 'package:javaboard_app/screens/rankings_screen.dart';
+
+http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
+      body == null ? const [] : utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+/// 로그인한 세션. 요청은 "METHOD 경로?쿼리 본문"으로 [log]에 남깁니다.
+Future<Session> _signedIn(
+    List<String> log, Future<http.Response> Function(http.Request) handler,
+    {Map<String, dynamic> info = const {}}) async {
+  final session = Session(ApiClient(
+      baseUrl: 'http://server',
+      client: MockClient((req) async {
+        if (req.url.path == '/api/v1/auth/login') {
+          return _json({
+            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
+            'member': {'nickname': '나'}
+          });
+        }
+        if (req.url.path == '/api/v1/app') return _json(info);
+        log.add('${req.method} ${req.url.path}'
+            '${req.url.hasQuery ? '?${req.url.query}' : ''}'
+            '${req.body.isEmpty ? '' : ' ${req.body}'}');
+        return handler(req);
+      })));
+  await session.loadAppInfo();
+  await session.login('me', 'pw');
+  return session;
+}
+
+Map<String, dynamic> _page(List<Map<String, dynamic>> rows) =>
+    {'rows': rows, 'page': 1, 'totalPages': 1, 'total': rows.length};
+
+const _boardJson = {
+  'board': {'secretMode': 'OFF', 'listScope': 'ALL', 'reports': true},
+  'permissions': {'write': true, 'reply': true, 'comment': true},
+  'postForm': true,
+};
+
+Map<String, dynamic> _article({Map<String, dynamic>? poll, bool? scrapped}) => {
+      'article': {
+        'id': 12,
+        'title': '제목',
+        'content': '본문',
+        'author': '글쓴이',
+        'authorKey': 'writer',
+        'writtenAt': '12-20',
+        'views': 1,
+      },
+      'permissions': {'comment': true},
+      'scrapped': scrapped,
+      'poll': poll,
+      'comments': {
+        'items': [
+          {'id': 3, 'author': '남', 'authorKey': 'other', 'content': '댓글'}
+        ],
+        'count': 1,
+        'pages': {'current': 1, 'total': 1},
+      },
+    };
+
+void main() {
+  testWidgets('쪽지함: 받은·보낸·보관함 탭, 안 읽은 쪽지는 굵게, 누르면 읽기', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.url.path == '/api/v1/messages') {
+        return _json(_page([
+          {
+            'id': 7,
+            'counterpart': '철수',
+            'title': '안녕하세요',
+            'sentAt': '12-20',
+            'readAt': null,
+            'received': true,
+          }
+        ]));
+      }
+      return _json({
+        'id': 7,
+        'box': 'inbox',
+        'counterpart': '철수',
+        'counterpartNickname': '철수',
+        'title': '안녕하세요',
+        'content': '쪽지 내용',
+        'sentAt': '12-20',
+        'canAnswer': true,
+      });
+    });
+    await tester
+        .pumpWidget(MaterialApp(home: MessagesScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('받은 쪽지'), findsOneWidget);
+    expect(find.text('보관함'), findsOneWidget);
+    expect(log, contains('GET /api/v1/messages?box=inbox&page=1'));
+    final title = tester.widget<Text>(find.text('안녕하세요'));
+    expect(title.style!.fontWeight, FontWeight.w600);
+    await tester.tap(find.text('안녕하세요'));
+    await tester.pumpAndSettle();
+    expect(find.text('쪽지 내용'), findsOneWidget);
+    expect(find.text('답장'), findsOneWidget);
+  });
+
+  testWidgets('쪽지 읽기: 보관, 차단, 삭제', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.method == 'GET') {
+        return _json({
+          'id': 7,
+          'box': 'inbox',
+          'counterpart': '철수',
+          'counterpartNickname': '철수',
+          'title': '제목',
+          'content': '내용',
+          'canAnswer': true,
+        });
+      }
+      return req.url.path.endsWith('/blocks') ? _json([]) : _json({'count': 1});
+    });
+    await tester
+        .pumpWidget(MaterialApp(home: MessageScreen(session: session, id: 7)));
+    await tester.pumpAndSettle();
+    for (final (item, button, expected) in [
+      ('보관하기', null, 'POST /api/v1/messages/keep {"ids":[7],"keep":true}'),
+      ('이 회원 차단', '차단', 'POST /api/v1/messages/blocks {"nickname":"철수"}'),
+      ('삭제', '삭제', 'DELETE /api/v1/messages/7'),
+    ]) {
+      await tester.tap(find.byTooltip('쪽지 메뉴'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      if (button != null) {
+        await tester.tap(find.widgetWithText(FilledButton, button));
+        await tester.pumpAndSettle();
+      }
+      expect(log, contains(expected));
+    }
+  });
+
+  testWidgets('쪽지 쓰기: 받는 사람을 쉼표로 나눠 보내고 안내 문구를 보여 준다', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.method == 'GET') {
+        return _json({
+          'recipients': ['철수'],
+          'title': '',
+          'maxRecipients': 10,
+          'notice': '민감한 정보는 쓰지 마세요.',
+        });
+      }
+      return _json({'sent': 2});
+    });
+    await tester.pumpWidget(
+        MaterialApp(home: MessageWriteScreen(session: session, toKey: 'key1')));
+    await tester.pumpAndSettle();
+    expect(log.first, 'GET /api/v1/messages/compose?toKey=key1');
+    expect(find.text('민감한 정보는 쓰지 마세요.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '철수, 영희');
+    await tester.enterText(find.byType(TextField).at(1), '제목');
+    await tester.enterText(find.byType(TextField).at(2), '내용');
+    await tester.tap(find.text('보내기'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(log.last.substring('POST /api/v1/messages '.length)), {
+      'recipients': ['철수', '영희'],
+      'title': '제목',
+      'content': '내용',
+    });
+  });
+
+  testWidgets('차단한 회원: 닉네임으로 차단하고 푼다', (tester) async {
+    final log = <String>[];
+    var blocks = [
+      {'key': 'k1', 'name': '도배꾼', 'since': '12-19'}
+    ];
+    final session = await _signedIn(log, (req) async {
+      if (req.method == 'DELETE') {
+        blocks = [];
+        return _json(null, 204);
+      }
+      return _json(blocks);
+    });
+    await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('도배꾼'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '광고쟁이');
+    await tester.tap(find.widgetWithText(TextButton, '차단'));
+    await tester.pumpAndSettle();
+    expect(log, contains('POST /api/v1/messages/blocks {"nickname":"광고쟁이"}'));
+    await tester.tap(find.text('차단 풀기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '차단 풀기'));
+    await tester.pumpAndSettle();
+    expect(log, contains('DELETE /api/v1/messages/blocks/k1'));
+    expect(find.text('차단한 회원이 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('글 보기: 스크랩, 신고(기타는 사유 필수), 투표', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      final path = req.url.path;
+      if (path.endsWith('/report') && req.method == 'GET') {
+        return _json({
+          'summary': '제목',
+          'reasons': ['광고', '욕설'],
+          'reported': false,
+          'refused': false,
+        });
+      }
+      if (path.endsWith('/poll/vote')) {
+        return _json({
+          'message': '투표했습니다.',
+          'state': {
+            'title': '점심',
+            'canVote': false,
+            'resultsShown': true,
+            'voters': 1,
+            'options': [
+              {
+                'id': 1,
+                'label': '짜장',
+                'votes': 1,
+                'percent': 100,
+                'mine': true
+              },
+              {'id': 2, 'label': '짬뽕', 'votes': 0, 'percent': 0, 'mine': false},
+            ],
+          }
+        });
+      }
+      if (req.method != 'GET') return _json({'scrapped': true});
+      return _json(_article(scrapped: false, poll: {
+        'title': '점심',
+        'canVote': true,
+        'maxChoices': 1,
+        'voters': 0,
+        'options': [
+          {'id': 1, 'label': '짜장'},
+          {'id': 2, 'label': '짬뽕'},
+        ],
+      }));
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: ArticleScreen(
+          session: session,
+          boardCode: 'free',
+          articleId: 12,
+          board: BoardInfo.from(_boardJson)),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('스크랩'));
+    await tester.pumpAndSettle();
+    expect(log, contains('PUT /api/v1/boards/free/articles/12/scrap'));
+    expect(find.byTooltip('스크랩 지우기'), findsOneWidget);
+
+    await tester.tap(find.text('짜장'));
+    await tester.tap(find.text('짬뽕'));
+    await tester.pump();
+    await tester.tap(find.text('투표하기'));
+    await tester.pumpAndSettle();
+    expect(log.last, contains('/poll/vote {"options":[2]}'));
+    expect(find.text('1표 (100%)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('글 메뉴'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, '신고'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('기타'));
+    await tester.tap(find.text('신고하기'));
+    await tester.pump();
+    expect(find.text('기타는 사유를 적어 주세요.'), findsOneWidget);
+    await tester.tap(find.text('욕설'));
+    await tester.tap(find.text('신고하기'));
+    await tester.pumpAndSettle();
+    expect(
+        log,
+        contains(
+            'POST /api/v1/boards/free/articles/12/report {"reason":"욕설"}'));
+  });
+
+  testWidgets('닉네임을 누르면 회원 메뉴: 쪽지 보내기, 쓴 글 보기, 차단', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
+      return _json({
+        'rows': [
+          {'id': 1, 'title': '첫 글', 'author': '철수', 'authorKey': 'k1'}
+        ],
+        'page': 1,
+        'totalPages': 1,
+      });
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('철수'));
+    await tester.pumpAndSettle();
+    expect(find.text('쪽지 보내기'), findsOneWidget);
+    expect(find.text('차단하기'), findsOneWidget);
+    await tester.tap(find.text('쓴 글 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('철수님의 글'), findsOneWidget);
+    expect(log, contains('GET /api/v1/boards/free/articles?page=1&author=k1'));
+  });
+
+  testWidgets('글 목록: 검색어가 짧으면 알리고, 맞으면 찾는다. 전체 공지는 그 게시판으로 연다', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
+      if (req.url.path.contains('/articles/')) return _json(_article());
+      return _json({
+        'globalNotices': [
+          {
+            'boardCode': 'notice',
+            'article': {'id': 99, 'title': '전체 공지', 'author': '운영자'}
+          }
+        ],
+        'rows': [],
+        'page': 1,
+        'totalPages': 1,
+      });
+    }, info: {'minSearchWordLength': 3});
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '램');
+    await tester.tap(find.byTooltip('찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('검색어는 낱말마다 3글자 이상 입력해 주세요.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '메모리');
+    await tester.tap(find.byTooltip('찾기'));
+    await tester.pumpAndSettle();
+    expect(log.last, contains('field=TITLE_CONTENT&q='));
+    await tester.tap(find.text('전체 공지'));
+    await tester.pumpAndSettle();
+    expect(log, contains('GET /api/v1/boards/notice/articles/99'));
+  });
+
+  testWidgets('계정 정보: 저장하면 새 토큰을 넣고, 서명이 꺼져 있으면 칸을 숨긴다', (tester) async {
+    final log = <String>[];
+    Map<String, dynamic> view(String nickname) => {
+          'profile': {
+            'username': 'me',
+            'nickname': nickname,
+            'email': 'me@a.com',
+            'joinedAt': '2026-12-01',
+            'hasPassword': true,
+          },
+          'emailVerificationPending': true,
+          'social': [
+            {'provider': 'kakao', 'label': '카카오', 'linked': true}
+          ],
+        };
+    final session = await _signedIn(log, (req) async {
+      if (req.url.path == '/api/v1/me/signature') return _json({}, 404);
+      if (req.method == 'PUT') {
+        return _json({
+          'profile': view('새이름'),
+          'tokens': {'accessToken': 'new', 'refreshToken': 'r2'}
+        });
+      }
+      return _json(view('나'));
+    });
+    tester.view.physicalSize = const Size(800, 4000);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('이메일 인증을 기다리고 있습니다.'), findsOneWidget);
+    expect(find.text('서명'), findsNothing);
+    expect(find.text('연동 풀기'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '새이름');
+    await tester.tap(find.widgetWithText(FilledButton, '저장'));
+    await tester.pumpAndSettle();
+    expect(log.last, startsWith('PUT /api/v1/me/profile'));
+    expect(await session.api.tokens.accessToken(), 'new');
+    expect(session.nickname, '새이름');
+  });
+
+  testWidgets('내 활동·포인트·순위 화면이 서버 값을 보여 준다', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      switch (req.url.path) {
+        case '/api/v1/me/points':
+          return _json({
+            ..._page([
+              {'description': '출석체크', 'time': '12-20', 'delta': 10}
+            ]),
+            'balance': 120,
+            'expiringSoon': 5,
+            'soonDays': 30,
+          });
+        case '/api/v1/rankings':
+          return _json({
+            'from': '2026-12-07',
+            'to': '2026-12-13',
+            'boards': [
+              {
+                'label': '포인트',
+                'unit': '점',
+                'places': [
+                  {'rank': 1, 'name': '철수', 'key': 'k1', 'score': 300}
+                ]
+              }
+            ],
+          });
+      }
+      return _json(_page([
+        {
+          'boardCode': 'free',
+          'boardName': '자유',
+          'articleId': 12,
+          'title': '내가 쓴 글',
+          'date': '12-20',
+          'comments': 2,
+        }
+      ]));
+    });
+    await tester
+        .pumpWidget(MaterialApp(home: MyActivityScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('내가 쓴 글'), findsOneWidget);
+    expect(log, contains('GET /api/v1/me/articles?page=1'));
+
+    await tester.pumpWidget(MaterialApp(home: PointsScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('120점'), findsOneWidget);
+    expect(find.text('+10'), findsOneWidget);
+    expect(find.text('30일 안에 5점이 사라집니다.'), findsOneWidget);
+
+    await tester
+        .pumpWidget(MaterialApp(home: RankingsScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('300점'), findsOneWidget);
+    await tester.tap(find.text('지난달'));
+    await tester.pumpAndSettle();
+    expect(log.last, 'GET /api/v1/rankings?period=month');
+  });
+}

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../auth/session.dart';
+import 'member_menu.dart';
 import 'profile_dialog.dart';
 
 /// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을 보여 줍니다(웹과 같음).
@@ -10,7 +12,12 @@ import 'profile_dialog.dart';
 /// 로그인하지 않은 방문자에게는 누를 것이 없습니다(웹과 같음, 사용자 결정 2026-12-19).
 class MemberName extends StatelessWidget {
   const MemberName(this.author,
-      {super.key, required this.api, required this.signedIn, this.style});
+      {super.key,
+      required this.api,
+      required this.signedIn,
+      this.style,
+      this.session,
+      this.board});
 
   static const iconHeight = 20.0;
 
@@ -18,6 +25,13 @@ class MemberName extends StatelessWidget {
   final ApiClient api;
   final bool signedIn;
   final TextStyle? style;
+
+  /// 주면 누를 때 회원 메뉴(프로필 보기, 쪽지 보내기, 쓴 글 보기, 차단)가 뜹니다.
+  /// 없으면 프로필 팝업만 뜹니다.
+  final Session? session;
+
+  /// 지금 보는 게시판(회원 메뉴의 "쓴 글 보기"가 이 게시판에서 찾음).
+  final BoardItem? board;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +54,16 @@ class MemberName extends StatelessWidget {
               ),
             ),
           );
-    if (!signedIn || !author.profile || author.key == null) return label;
+    if (!signedIn || author.key == null) return label;
+    final session = this.session;
+    if (session != null) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => showMemberMenu(context, session, author, board: board),
+        child: Semantics(button: true, hint: '회원 메뉴', child: label),
+      );
+    }
+    if (!author.profile) return label;
     return InkWell(
       borderRadius: BorderRadius.circular(4),
       onTap: () => showProfileDialog(context, api, author),

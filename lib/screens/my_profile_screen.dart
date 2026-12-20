@@ -4,6 +4,12 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/icon_editor.dart';
+import 'account_screen.dart';
+import 'blocks_screen.dart';
+import 'messages_screen.dart';
+import 'my_activity_screen.dart';
+import 'points_screen.dart';
+import 'rankings_screen.dart';
 import 'consents_screen.dart';
 import 'sign_in_history_screen.dart';
 
@@ -120,6 +126,51 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       api: _api,
                       nickname: (profile['nickname'] as String?) ?? '',
                     ),
+                    const SizedBox(height: 8),
+                    for (final (icon, label, open)
+                        in <(IconData, String, WidgetBuilder)>[
+                      (
+                        Icons.manage_accounts_outlined,
+                        '계정 정보',
+                        (_) => AccountScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.mail_outline,
+                        '쪽지',
+                        (_) => MessagesScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.article_outlined,
+                        '내 글·댓글·스크랩',
+                        (_) => MyActivityScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.toll_outlined,
+                        '포인트',
+                        (_) => PointsScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.emoji_events_outlined,
+                        '회원 순위',
+                        (_) => RankingsScreen(session: widget.session)
+                      ),
+                      (
+                        Icons.block,
+                        '차단한 회원',
+                        (_) => BlocksScreen(session: widget.session)
+                      ),
+                    ])
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(icon),
+                        title: Text(label),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          await Navigator.of(context)
+                              .push(MaterialPageRoute(builder: open));
+                          _load();
+                        },
+                      ),
                     if (_bioEnabled && _bio != null) ...[
                       const Divider(height: 40),
                       Text('프로필', style: theme.textTheme.titleMedium),
