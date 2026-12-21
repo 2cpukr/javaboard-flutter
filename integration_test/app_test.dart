@@ -102,18 +102,18 @@ extension on WidgetTester {
     await pump(const Duration(milliseconds: 600));
   }
 
-  /// 보일 때까지. [scroll]이면 목록을 아래로 내려 가며 찾습니다.
+  /// 보일 때까지. [scroll]이면 누를 수 있는 자리에 올 때까지 목록을 내립니다. 그사이 위 칸이
+  /// 늦게 채워져(예: 로그인 기록) 다시 밀려나면 또 내립니다.
   Future<void> see(Finder finder, {bool scroll = false}) async {
-    await _wait(() => finder.evaluate().isNotEmpty, '없음: $finder', () async {
-      final list = find.byType(ListView);
-      if (scroll && list.evaluate().isNotEmpty) {
-        await drag(list.last, const Offset(0, -200));
-      }
-    });
-    if (scroll) {
-      await ensureVisible(finder.first);
-      await pump(const Duration(milliseconds: 300));
-    }
+    final target = scroll ? finder.hitTestable() : finder;
+    do {
+      await _wait(() => target.evaluate().isNotEmpty, '없음: $finder', () async {
+        final list = find.byType(ListView);
+        if (scroll && list.evaluate().isNotEmpty) {
+          await drag(list.last, const Offset(0, -200), warnIfMissed: false);
+        }
+      });
+    } while (target.evaluate().isEmpty);
   }
 
   Future<void> gone(Finder finder) =>
