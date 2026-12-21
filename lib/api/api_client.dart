@@ -60,8 +60,10 @@ class ApiClient {
               [http.MultipartFile.fromBytes(field, bytes, filename: filename)]);
 
   /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개(files)를 함께 보냅니다.
+  /// [onProgress]를 주면 보낸 크기와 전체 크기(바이트)를 올리는 동안 알려 줍니다.
   Future<dynamic> sendWithFiles(String method, String path, String part,
-          Map<String, dynamic> json, List<UploadFile> files) =>
+          Map<String, dynamic> json, List<UploadFile> files,
+          {UploadProgress? onProgress}) =>
       _multipart(
           method,
           path,
@@ -69,23 +71,36 @@ class ApiClient {
                 http.MultipartFile.fromString(part, jsonEncode(json),
                     contentType: MediaType('application', 'json')),
                 for (final file in files)
-                  http.MultipartFile.fromBytes('files', file.bytes,
+                  http.MultipartFile(
+                      'files', _chunks(file.bytes), file.bytes.length,
                       filename: file.name),
-              ]);
+              ],
+          onProgress: onProgress);
+
+  /// 진행 표시가 한 번에 0에서 100으로 뛰지 않게 파일을 작은 조각으로 나눠 보냅니다.
+  static Stream<List<int>> _chunks(List<int> bytes) async* {
+    const size = 64 * 1024;
+    for (var start = 0; start < bytes.length; start += size) {
+      final end = start + size < bytes.length ? start + size : bytes.length;
+      yield bytes.sublist(start, end);
+    }
+  }
 
   Future<dynamic> _multipart(
       String method, String path, List<http.MultipartFile> Function() parts,
-      {bool retried = false}) async {
+      {bool retried = false, UploadProgress? onProgress}) async {
     final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers['X-App-Version'] = appVersion;
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     request.files.addAll(parts());
-    final res = await http.Response.fromStream(await _client.send(request));
+    final res = await http.Response.fromStream(await _client.send(
+        onProgress == null ? request : _ProgressRequest(request, onProgress)));
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
-        return _multipart(method, path, parts, retried: true);
+        return _multipart(method, path, parts,
+            retried: true, onProgress: onProgress);
       }
     }
     final text = utf8.decode(res.bodyBytes);
@@ -210,4 +225,31 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// 올리는 동안 보낸 크기와 전체 크기(바이트)를 받습니다.
+typedef UploadProgress = void Function(int sent, int total);
+
+/// multipart 요청을 그대로 보내면서 보낸 크기를 셉니다.
+class _ProgressRequest extends http.BaseRequest {
+  _ProgressRequest(this._inner, this._onProgress)
+      : super(_inner.method, _inner.url);
+
+  final http.MultipartRequest _inner;
+  final UploadProgress _onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final total = _inner.contentLength;
+    final body = _inner.finalize();
+    headers.addAll(_inner.headers);
+    contentLength = total;
+    super.finalize();
+    var sent = 0;
+    return http.ByteStream(body.map((chunk) {
+      sent += chunk.length;
+      _onProgress(sent, total);
+      return chunk;
+    }));
+  }
 }

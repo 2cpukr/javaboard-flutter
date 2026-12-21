@@ -72,6 +72,9 @@ class BoardInfo {
     this.secretChoice = false,
     this.secretComments = false,
     this.reports = false,
+    this.skin = '',
+    this.fields = const [],
+    this.canWriteLine = false,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -86,6 +89,10 @@ class BoardInfo {
       secretComments:
           board['secretMode'] == 'OPTIONAL' && board['listScope'] == 'ALL',
       reports: board['reports'] == true,
+      skin: (json['skin'] as String?) ?? '',
+      fields:
+          ((json['fields'] as List?) ?? const []).cast<Map<String, dynamic>>(),
+      canWriteLine: json['skin'] == 'oneline' && permissions['write'] == true,
     );
   }
 
@@ -102,6 +109,18 @@ class BoardInfo {
 
   /// 신고를 쓰는 게시판.
   final bool reports;
+
+  /// 게시판 스킨(basic, gallery, qna, market, jobs, oneline 등). 모르면 빈 문자열.
+  final String skin;
+
+  /// 글쓰기 때 스킨이 받는 칸(name, label, kind, required, choices …). 글쓰기 요청의 extras에 넣습니다.
+  final List<Map<String, dynamic>> fields;
+
+  /// 한줄 게시판에 쓸 수 있는지(글 화면 없이 목록에서 한 줄씩 씀).
+  final bool canWriteLine;
+
+  /// 글 화면이 없는 한줄 게시판.
+  bool get oneLine => skin == 'oneline';
 
   /// 게시판 정보를 불러옵니다. 실패하면 아무 권한 없는 값(버튼을 숨김).
   static Future<BoardInfo> load(ApiClient api, String code) async {
@@ -124,10 +143,12 @@ class ArticleRow {
     required this.depth,
     required this.notice,
     this.boardCode,
+    this.mine = false,
+    this.badge,
   });
 
   factory ArticleRow.from(Map<String, dynamic> json,
-          {bool notice = false, String? boardCode}) =>
+          {bool notice = false, String? boardCode, Object? badges}) =>
       ArticleRow(
         id: (json['id'] as num).toInt(),
         title: (json['title'] as String?) ?? '',
@@ -137,6 +158,10 @@ class ArticleRow {
         depth: (json['depth'] as num?)?.toInt() ?? 0,
         notice: notice,
         boardCode: boardCode,
+        mine: json['mine'] == true,
+        badge: badges is Map
+            ? badges['${json['id']}'] as Map<String, dynamic>?
+            : null,
       );
 
   final int id;
@@ -149,6 +174,12 @@ class ArticleRow {
 
   /// 다른 게시판의 글(전체·그룹 공지)이면 그 게시판 코드.
   final String? boardCode;
+
+  /// 내가 쓴 글(한줄 게시판에서 고치고 지울 수 있음).
+  final bool mine;
+
+  /// 스킨이 붙인 표시(text, done): 채택, 거래 상태, 마감.
+  final Map<String, dynamic>? badge;
 }
 
 class Comment {
@@ -274,6 +305,9 @@ class ArticleDetail {
     this.scrapped,
     this.poll,
     this.giveaway,
+    this.skin = const {},
+    this.extras = const [],
+    this.manage = false,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -312,6 +346,10 @@ class ArticleDetail {
       scrapped: json['scrapped'] as bool?,
       poll: json['poll'] as Map<String, dynamic>?,
       giveaway: json['giveaway'] as Map<String, dynamic>?,
+      skin: (json['skin'] as Map<String, dynamic>?) ?? const {},
+      extras: (((json['article'] as Map?)?['extras'] as List?) ?? const [])
+          .cast<Map<String, dynamic>>(),
+      manage: (json['permissions'] as Map?)?['manage'] == true,
     );
   }
 
@@ -355,6 +393,15 @@ class ArticleDetail {
   /// 투표·나눔(서버 JSON 그대로, 없으면 null).
   final Map<String, dynamic>? poll;
   final Map<String, dynamic>? giveaway;
+
+  /// 스킨이 글에 두는 상태(question, trade, job). 없으면 빈 값.
+  final Map<String, dynamic> skin;
+
+  /// 스킨 칸의 값(label, value): 가격, 마감일 등.
+  final List<Map<String, dynamic>> extras;
+
+  /// 내가 이 게시판을 관리할 수 있는지.
+  final bool manage;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

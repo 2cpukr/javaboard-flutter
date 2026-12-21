@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/member_name.dart';
+import '../widgets/paged_list.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
 
@@ -74,6 +75,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   void dispose() {
     widget.session.removeListener(_loadInfo);
     _search.dispose();
+    _line.dispose();
     super.dispose();
   }
 
@@ -93,6 +95,60 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           board: boardCode == null ? _info : null),
     ));
     if (deleted == true && mounted) await _refresh();
+  }
+
+  final _line = TextEditingController();
+
+  String get _lines => '/api/v1/boards/${widget.board.code}/lines';
+
+  /// 한줄 게시판: 아래 입력 칸의 한 줄을 씁니다.
+  Future<void> _writeLine() async {
+    final text = _line.text.trim();
+    if (text.isEmpty) return;
+    try {
+      await widget.session.api.post(_lines, {'text': text});
+      _line.clear();
+      if (mounted) await _refresh();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  Future<void> _editLine(ArticleRow row) async {
+    final input = TextEditingController(text: row.title);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('한 줄 고치기'),
+        content: TextField(controller: input, maxLength: 100, autofocus: true),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('취소')),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(input.text.trim()),
+              child: const Text('저장')),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty || !mounted) return;
+    try {
+      await widget.session.api.put('$_lines/${row.id}', {'text': text});
+      if (mounted) await _refresh();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  Future<void> _deleteLine(ArticleRow row) async {
+    if (!await confirm(context, '이 글을 지울까요?')) return;
+    try {
+      await widget.session.api
+          .delete('/api/v1/boards/${widget.board.code}/articles/${row.id}');
+      if (mounted) await _refresh();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
   }
 
   Future<void> _write() async {
@@ -125,8 +181,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           _rows.addAll(((json['notices'] as List?) ?? const []).map(
               (r) => ArticleRow.from(r as Map<String, dynamic>, notice: true)));
         }
-        _rows.addAll(((json['rows'] as List?) ?? const [])
-            .map((r) => ArticleRow.from(r as Map<String, dynamic>)));
+        _rows.addAll(((json['rows'] as List?) ?? const []).map((r) =>
+            ArticleRow.from(r as Map<String, dynamic>,
+                badges: json['badges'])));
         _page = (json['page'] as num?)?.toInt() ?? _page + 1;
         _totalPages = (json['totalPages'] as num?)?.toInt() ?? _page;
         _error = null;
@@ -202,12 +259,42 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 ),
               ),
       ),
-      floatingActionButton:
-          widget.session.signedIn && _info.canWrite && widget.author == null
-              ? FloatingActionButton(
-                  tooltip: '글쓰기',
-                  onPressed: _write,
-                  child: const Icon(Icons.edit),
+      floatingActionButton: widget.session.signedIn &&
+              _info.canWrite &&
+              !_info.oneLine &&
+              widget.author == null
+          ? FloatingActionButton(
+              tooltip: '글쓰기',
+              onPressed: _write,
+              child: const Icon(Icons.edit),
+            )
+          : null,
+      bottomNavigationBar:
+          widget.session.signedIn && _info.canWriteLine && widget.author == null
+              ? SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        16, 8, 8, 8 + MediaQuery.viewInsetsOf(context).bottom),
+                    child: Row(children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _line,
+                          maxLength: 100,
+                          textInputAction: TextInputAction.send,
+                          decoration: const InputDecoration(
+                              hintText: '한 줄 쓰기',
+                              counterText: '',
+                              isDense: true,
+                              border: OutlineInputBorder()),
+                          onSubmitted: (_) => _writeLine(),
+                        ),
+                      ),
+                      IconButton(
+                          tooltip: '쓰기',
+                          icon: const Icon(Icons.send),
+                          onPressed: _writeLine),
+                    ]),
+                  ),
                 )
               : null,
       body: RefreshIndicator(
@@ -264,7 +351,33 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                           style: small)),
                   Text(' · ${row.date}', style: small),
                 ]),
-                onTap: () => _open(row.id, row.boardCode),
+                trailing: _info.oneLine && row.mine && row.boardCode == null
+                    ? PopupMenuButton<String>(
+                        tooltip: '내 글',
+                        onSelected: (v) =>
+                            v == 'edit' ? _editLine(row) : _deleteLine(row),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('수정')),
+                          PopupMenuItem(value: 'delete', child: Text('삭제')),
+                        ],
+                      )
+                    : row.badge == null
+                        ? null
+                        : Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('${row.badge!['text']}'),
+                            backgroundColor: row.badge!['done'] == true
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .tertiaryContainer,
+                          ),
+                // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
+                onTap: _info.oneLine && row.boardCode == null
+                    ? null
+                    : () => _open(row.id, row.boardCode),
               );
             },
           ),

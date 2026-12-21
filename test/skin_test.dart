@@ -1,0 +1,306 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/article_write_screen.dart';
+import 'package:javaboard_app/widgets/upload_toast.dart';
+
+http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
+      body == null ? const [] : utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+
+/// 로그인한 세션. GET이 아닌 요청은 "METHOD 경로 본문"으로 [sent]에 남깁니다.
+Future<Session> _session(
+    List<String> sent, Object? Function(http.Request) get) async {
+  final session = Session(ApiClient(
+      baseUrl: 'http://server',
+      client: MockClient((req) async {
+        if (req.url.path == '/api/v1/auth/login') {
+          return _json({
+            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
+            'member': {'nickname': '나'}
+          });
+        }
+        if (req.method != 'GET') {
+          sent.add('${req.method} ${req.url.path} ${req.body}');
+          return req.method == 'POST'
+              ? _json({'id': 9}, 201)
+              : _json(null, 204);
+        }
+        return _json(get(req));
+      })));
+  await session.login('me', 'pw');
+  return session;
+}
+
+void _tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Map<String, dynamic> _article(Map<String, dynamic> skin,
+        {List<Map<String, dynamic>> comments = const []}) =>
+    {
+      'article': {
+        'id': 12,
+        'title': '제목',
+        'content': '본문',
+        'author': '나',
+        'writtenAt': '2026-12-21',
+        'views': 3,
+        'mine': true,
+        'canReply': true,
+        'secret': false,
+      },
+      'permissions': {'comment': true, 'reply': true},
+      'skin': skin,
+      'comments': {
+        'items': comments,
+        'count': comments.length,
+        'pages': {'current': 1, 'total': 1},
+      },
+    };
+
+Map<String, dynamic> _board(String skin, [List<Object> fields = const []]) => {
+      'board': {'secretMode': 'NONE', 'listScope': 'ALL'},
+      'permissions': {'write': true, 'reply': true, 'comment': true},
+      'postForm': true,
+      'skin': skin,
+      'fields': fields,
+    };
+
+void main() {
+  testWidgets('질문답변: 질문한 회원이 답변을 채택한다', (tester) async {
+    _tall(tester);
+    final sent = <String>[];
+    final session = await _session(
+        sent,
+        (_) => _article({
+              'question': {'reward': 100, 'chosenId': null, 'asker': true}
+            }, comments: [
+              {
+                'id': 5,
+                'author': '남',
+                'writtenAt': '12-21',
+                'content': '답변입니다',
+                'canReply': true
+              }
+            ]));
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'qna', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('100점'), findsOneWidget);
+    await tester.tap(find.text('채택'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '채택'));
+    await tester.pumpAndSettle();
+    expect(
+        sent, ['POST /api/v1/boards/qna/articles/12/answer {"commentId":5}']);
+  });
+
+  testWidgets('장터: 판 회원이 거래 상태를 바꾸고, 끝내는 상태는 한 번 더 묻는다', (tester) async {
+    _tall(tester);
+    final sent = <String>[];
+    final session = await _session(
+        sent,
+        (_) => _article({
+              'trade': {'status': 'SELLING', 'seller': true}
+            }));
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            session: session, boardCode: 'market', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('판매중'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, '보류'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, '완료'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('되돌릴 수 없습니다'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '완료'));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      'PUT /api/v1/boards/market/articles/12/market-status {"status":"HOLD"}',
+      'PUT /api/v1/boards/market/articles/12/market-status {"status":"SOLD"}',
+    ]);
+  });
+
+  testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {
+    _tall(tester);
+    final sent = <String>[];
+    var poster = true;
+    final session = await _session(
+        sent,
+        (_) => _article({
+              'job': {
+                'deadline': '2026-12-31',
+                'closed': false,
+                'expired': false,
+                'poster': poster
+              }
+            }));
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'jobs', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('모집 중'), findsOneWidget);
+    await tester.tap(find.text('마감하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '마감'));
+    await tester.pumpAndSettle();
+    expect(sent, ['POST /api/v1/boards/jobs/articles/12/close ']);
+
+    poster = false;
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            key: UniqueKey(),
+            session: session,
+            boardCode: 'jobs',
+            articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('마감하기'), findsNothing);
+  });
+
+  testWidgets('목록: 스킨 딱지를 보이고, 한줄 게시판은 아래 칸으로 바로 쓴다', (tester) async {
+    final sent = <String>[];
+    var skin = 'market';
+    final session = await _session(
+        sent,
+        (req) => req.url.path.endsWith('/articles')
+            ? {
+                'rows': [
+                  {'id': 1, 'title': '램 팝니다', 'author': '남', 'date': '12-21'},
+                  {
+                    'id': 2,
+                    'title': '내 한 줄',
+                    'author': '나',
+                    'date': '12-21',
+                    'mine': true
+                  },
+                ],
+                'badges': {
+                  '1': {'text': '완료', 'done': true}
+                },
+                'page': 1,
+                'totalPages': 1,
+              }
+            : _board(skin));
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('free', '게시판'))));
+    await tester.pumpAndSettle();
+    expect(find.text('완료'), findsOneWidget);
+    expect(find.byTooltip('내 글'), findsNothing);
+
+    skin = 'oneline';
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            key: UniqueKey(),
+            session: session,
+            board: const BoardItem('free', '게시판'))));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('글쓰기'), findsNothing);
+    expect(find.byTooltip('내 글'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '오늘도 좋은 하루');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    if (sent.isEmpty) {
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pumpAndSettle();
+    }
+    expect(sent, ['POST /api/v1/boards/free/lines {"text":"오늘도 좋은 하루"}']);
+  });
+
+  testWidgets('글쓰기: 스킨이 받는 칸을 보이고 extras로 보낸다', (tester) async {
+    _tall(tester);
+    final sent = <String>[];
+    final session = await _session(sent, (_) => null);
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleWriteScreen(
+            session: session,
+            boardCode: 'jobs',
+            board: BoardInfo.from(_board('jobs', [
+              {
+                'name': 'place',
+                'label': '근무지',
+                'kind': 'TEXT',
+                'required': false,
+                'choices': []
+              },
+              {
+                'name': 'type',
+                'label': '고용 형태',
+                'kind': 'TEXT',
+                'required': true,
+                'choices': ['정규직', '계약직']
+              },
+            ])))));
+    await tester.pumpAndSettle();
+    expect(find.text('고용 형태 *'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, '제목'), '구합니다');
+    await tester.enterText(find.widgetWithText(TextField, '내용'), '서버 관리자');
+    await tester.enterText(find.widgetWithText(TextField, '근무지'), '서울');
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    expect(sent.single, startsWith('POST /api/v1/boards/jobs/articles '));
+    expect(jsonDecode(sent.single.split(' ').skip(2).join(' '))['extras'],
+        {'place': '서울'});
+  });
+
+  test('파일 올리기: 보낸 크기를 조각마다 알리고 끝에는 전체 크기와 같다', () async {
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient.streaming((req, body) async {
+          await body.drain<void>();
+          return http.StreamedResponse(
+              Stream.value(utf8.encode('{"id":3}')), 201);
+        }));
+    final seen = <(int, int)>[];
+    final res = await api.sendWithFiles(
+        'POST',
+        '/api/v1/boards/free/articles',
+        'article',
+        {'title': '제목'},
+        [UploadFile('a.bin', List.filled(200 * 1024, 7))],
+        onProgress: (sent, total) => seen.add((sent, total)));
+    expect(res, {'id': 3});
+    expect(seen.length, greaterThan(3));
+    expect(seen.last.$1, seen.last.$2);
+    expect(seen.last.$2, greaterThan(200 * 1024));
+    expect(
+        UploadToast.label(5662310, 12582912), '파일 올리는 중 45% · 5.4MB / 12.0MB');
+    expect(UploadToast.label(0, 0), '파일 올리는 중');
+  });
+
+  testWidgets('진행 표시 토스트: 파일 버튼 가까이에 뜨고 닫으면 사라진다', (tester) async {
+    final near = GlobalKey();
+    late BuildContext context;
+    await tester
+        .pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) {
+      context = c;
+      return Align(
+          alignment: Alignment.topLeft,
+          child: OutlinedButton(
+              key: near, onPressed: () {}, child: const Text('사진·파일')));
+    }))));
+    final toast = UploadToast.show(context, near: near)..update(50, 100);
+    await tester.pump();
+    final text = find.text('파일 올리는 중 50% · 0.0MB / 0.0MB');
+    expect(text, findsOneWidget);
+    final gap =
+        tester.getTopLeft(text).dy - tester.getBottomLeft(find.byKey(near)).dy;
+    expect(gap, inInclusiveRange(0, 40));
+    toast.close();
+    await tester.pump();
+    expect(text, findsNothing);
+  });
+}
