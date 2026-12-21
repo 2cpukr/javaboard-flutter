@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api/api_client.dart';
+import 'api/app_version.dart';
 import 'api/token_store.dart';
 import 'auth/session.dart';
 import 'config.dart';
@@ -38,8 +39,10 @@ Future<void> runJavaboard(
     ));
     return;
   }
-  final session = Session(
-      ApiClient(baseUrl: config.apiBaseUrl, tokens: SecureTokenStore()));
+  final session = Session(ApiClient(
+      baseUrl: config.apiBaseUrl,
+      tokens: SecureTokenStore(),
+      appHeaders: await appVersionHeaders()));
   await Future.wait([session.loadAppInfo(), session.restore()]);
   runApp(JavaboardApp(session: session, config: config));
 }

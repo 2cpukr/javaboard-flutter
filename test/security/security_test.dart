@@ -37,15 +37,18 @@ void main() {
     expect(serverAddressProblem('ftp://a.com', release: false), isNotNull);
   });
 
-  test('사진을 받을 때 토큰은 우리 서버에만 보낸다', () async {
+  test('사진을 받을 때 토큰과 앱 버전은 우리 서버에만 보낸다', () async {
     final seen = <String, String?>{};
+    final versions = <String, String?>{};
     final tokens = MemoryTokenStore();
     await tokens.save(_tokens);
     final api = ApiClient(
         baseUrl: 'http://server',
         tokens: tokens,
+        appHeaders: const {'X-App-Version': '1.0.0'},
         client: MockClient((req) async {
           seen[req.url.host] = req.headers['Authorization'];
+          versions[req.url.host] = req.headers['X-App-Version'];
           return http.Response.bytes([1], 200);
         }));
     await api.getBytes('/api/v1/boards/free/images/1');
@@ -54,6 +57,8 @@ void main() {
     expect(seen['server'], 'Bearer a');
     expect(seen['server.evil.com'], isNull);
     expect(seen['other.com'], isNull);
+    expect(versions,
+        {'server': '1.0.0', 'server.evil.com': null, 'other.com': null});
   });
 
   test('SNS 로그인 확인 값: 43자, challenge는 verifier의 SHA-256', () {

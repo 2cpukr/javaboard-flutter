@@ -7,6 +7,7 @@
 library;
 
 export 'api/api_client.dart';
+export 'api/app_version.dart';
 export 'api/models.dart';
 export 'app.dart';
 export 'auth/session.dart';
