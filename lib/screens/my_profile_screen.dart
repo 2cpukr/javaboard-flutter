@@ -62,6 +62,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         if (!e.notFound) rethrow;
         enabled = false;
       }
+      if (!mounted) return;
       setState(() {
         _profile = profile['profile'] as Map<String, dynamic>?;
         _consents = ((profile['consents'] as List?) ?? const [])
@@ -76,7 +77,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         _error = null;
       });
     } catch (e) {
-      setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
     }
   }
 
@@ -87,15 +88,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         'content': _content.text,
         'open': _open,
       }) as Map<String, dynamic>);
+      if (!mounted) return;
       setState(() {
         _bio = saved;
         _content.text = saved.content;
         _open = saved.open;
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('프로필을 저장했습니다.')));
-      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('프로필을 저장했습니다.')));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

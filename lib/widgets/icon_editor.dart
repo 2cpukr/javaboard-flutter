@@ -31,11 +31,11 @@ class _IconEditorState extends State<IconEditor> {
   Future<void> _load() async {
     try {
       final json = await widget.api.get(_path) as Map<String, dynamic>;
-      setState(() => _icon = json);
+      if (mounted) setState(() => _icon = json);
     } on ApiException catch (e) {
-      if (e.notFound) setState(() => _hidden = true);
+      if (e.notFound && mounted) setState(() => _hidden = true);
     } catch (_) {
-      setState(() => _hidden = true);
+      if (mounted) setState(() => _hidden = true);
     }
   }
 
@@ -43,7 +43,9 @@ class _IconEditorState extends State<IconEditor> {
     setState(() => _busy = true);
     try {
       final json = await action();
-      if (json is Map<String, dynamic>) setState(() => _icon = json);
+      if (mounted && json is Map<String, dynamic>) {
+        setState(() => _icon = json);
+      }
     } catch (e) {
       // 서버의 거절 문구(형식, 크기 등)를 그대로 보여 줍니다.
       if (mounted) {
@@ -62,6 +64,7 @@ class _IconEditorState extends State<IconEditor> {
     );
     if (file == null) return;
     final bytes = await file.readAsBytes();
+    if (!mounted) return;
     await _run(() => widget.api.upload(_path, 'file', bytes, file.name));
   }
 

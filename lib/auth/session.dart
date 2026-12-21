@@ -58,9 +58,18 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 로그인·가입 답의 토큰과 회원을 넣습니다.
+  Future<void> _signedIn(Map<String, dynamic> res) async {
+    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
+    api.forgetPhotos();
+    _member = res['member'] as Map<String, dynamic>;
+    notifyListeners();
+  }
+
   /// 탈퇴 등으로 이 기기의 로그인을 지웁니다(서버에는 묻지 않음).
   Future<void> forget() async {
     await api.tokens.clear();
+    api.forgetPhotos();
     _member = null;
     notifyListeners();
   }
@@ -111,9 +120,7 @@ class Session extends ChangeNotifier {
       'code': code,
       'verifier': verifier,
     }) as Map<String, dynamic>;
-    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
-    _member = res['member'] as Map<String, dynamic>;
-    notifyListeners();
+    await _signedIn(res);
   }
 
   /// 회원가입(POST /api/v1/auth/register). 성공하면 바로 로그인 상태가 되고,
@@ -121,9 +128,7 @@ class Session extends ChangeNotifier {
   Future<bool> register(Map<String, dynamic> form) async {
     final res =
         await api.post('/api/v1/auth/register', form) as Map<String, dynamic>;
-    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
-    _member = res['member'] as Map<String, dynamic>;
-    notifyListeners();
+    await _signedIn(res);
     return res['emailVerification'] == true;
   }
 
@@ -161,18 +166,14 @@ class Session extends ChangeNotifier {
       'username': username,
       'password': password,
     }) as Map<String, dynamic>;
-    await api.tokens.save(res['tokens'] as Map<String, dynamic>);
-    _member = res['member'] as Map<String, dynamic>;
-    notifyListeners();
+    await _signedIn(res);
   }
 
   Future<void> logout() async {
     try {
       await api.post('/api/v1/auth/logout');
     } catch (_) {}
-    await api.tokens.clear();
-    _member = null;
-    notifyListeners();
+    await forget();
   }
 }
 

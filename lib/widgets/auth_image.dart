@@ -20,19 +20,33 @@ class AuthImage extends StatefulWidget {
 }
 
 class _AuthImageState extends State<AuthImage> {
-  late Future<Uint8List> _bytes = widget.api.getBytes(widget.url);
+  Uint8List? _ready;
+  Future<Uint8List>? _loading;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// 받아 둔 사진이 있으면 바로 쓰고(스크롤로 벗어났다 돌아올 때), 없을 때만 서버에 묻습니다.
+  void _load() {
+    _ready = widget.api.photo(widget.url);
+    _loading = _ready == null ? widget.api.loadPhoto(widget.url) : null;
+  }
 
   @override
   void didUpdateWidget(AuthImage old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) _bytes = widget.api.getBytes(widget.url);
+    if (old.url != widget.url) _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return FutureBuilder<Uint8List>(
-      future: _bytes,
+      future: _loading,
+      initialData: _ready,
       builder: (context, snap) {
         if (snap.hasError) return _failed(theme);
         if (!snap.hasData) {

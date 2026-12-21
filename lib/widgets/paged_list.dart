@@ -31,6 +31,9 @@ class PagedListState<T> extends State<PagedList<T>> {
   int _page = 0;
   int _totalPages = 1;
   bool _loading = false;
+
+  /// 처음부터 다시 불러올 때마다 1씩 늘립니다. 그 전에 물은 답은 버립니다.
+  int _turn = 0;
   Object? _error;
 
   @override
@@ -41,10 +44,12 @@ class PagedListState<T> extends State<PagedList<T>> {
 
   Future<void> _more() async {
     if (_loading || _page >= _totalPages) return;
+    final turn = _turn;
+    bool current() => mounted && turn == _turn;
     setState(() => _loading = true);
     try {
       final data = await widget.load(_page + 1);
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         _items.addAll(data.items);
         _page = data.page;
@@ -52,15 +57,18 @@ class PagedListState<T> extends State<PagedList<T>> {
         _error = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (current()) setState(() => _error = e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (current()) setState(() => _loading = false);
     }
   }
 
   /// 처음부터 다시 불러옵니다.
   Future<void> refresh() async {
     setState(() {
+      _turn++;
+      _loading = false;
+      _error = null;
       _items.clear();
       _page = 0;
       _totalPages = 1;

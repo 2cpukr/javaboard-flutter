@@ -71,17 +71,16 @@ class _ConsentsScreenState extends State<ConsentsScreen> {
       final saved = ((res['consents'] as List?) ?? const [])
           .map((c) => MyConsent.from(c as Map<String, dynamic>))
           .toList();
+      if (!mounted) return;
       setState(() {
         _consents = saved;
         _agreed = _agreedOf(saved);
         _chosen = _chosenOf(saved);
       });
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('선택 동의를 저장했습니다.')));
-      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('선택 동의를 저장했습니다.')));
     } catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

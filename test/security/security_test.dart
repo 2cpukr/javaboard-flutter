@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +61,31 @@ void main() {
     expect(seen['other.com'], isNull);
     expect(versions,
         {'server': '1.0.0', 'server.evil.com': null, 'other.com': null});
+  });
+
+  test('로그인이 바뀌면 받아 둔 사진을 버리고, 받던 사진도 남기지 않는다', () async {
+    final server = FakeServer();
+    final photo = Completer<void>();
+    final session = Session(ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          if (req.url.path == '/slow.png') await photo.future;
+          return req.url.path.endsWith('.png')
+              ? http.Response.bytes([1], 200)
+              : server.handle(req);
+        })));
+    await session.login('me', 'pw');
+    await session.api.loadPhoto('/a.png');
+    expect(session.api.photo('/a.png'), isNotNull);
+    final slow = session.api.loadPhoto('/slow.png');
+    await session.logout();
+    photo.complete();
+    await slow;
+    expect(session.api.photo('/a.png'), isNull);
+    expect(session.api.photo('/slow.png'), isNull);
+    await session.api.loadPhoto('/a.png');
+    await session.login('other', 'pw');
+    expect(session.api.photo('/a.png'), isNull);
   });
 
   test('SNS 로그인 확인 값: 43자, challenge는 verifier의 SHA-256', () {
