@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
+import 'point_gift_screen.dart';
 
-/// 내 포인트: 잔액, 곧 사라질 포인트, 내역(새것부터). 위 버튼으로 포인트 정책을 봅니다.
+/// 내 포인트: 잔액, 곧 사라질 포인트, 내역(새것부터). 위 버튼으로 포인트 정책을 보고,
+/// 포인트 선물하기가 켜졌으면 잔액 옆 버튼으로 선물합니다.
 class PointsScreen extends StatefulWidget {
   const PointsScreen({super.key, required this.session});
 
@@ -15,6 +18,13 @@ class PointsScreen extends StatefulWidget {
 
 class _PointsScreenState extends State<PointsScreen> {
   Map<String, dynamic>? _summary;
+  var _reloads = 0;
+
+  Future<void> _gift() async {
+    final given = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => PointGiftScreen(session: widget.session)));
+    if (given == true && mounted) setState(() => _reloads++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +43,7 @@ class _PointsScreenState extends State<PointsScreen> {
         ],
       ),
       body: PagedList<Map<String, dynamic>>(
+        key: ValueKey(_reloads),
         emptyText: '포인트 내역이 없습니다.',
         header: summary == null
             ? null
@@ -42,8 +53,19 @@ class _PointsScreenState extends State<PointsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('내 포인트', style: theme.textTheme.labelMedium),
-                    Text('${summary['balance'] ?? 0}점',
-                        style: theme.textTheme.headlineMedium),
+                    Row(children: [
+                      Expanded(
+                        child: Text(
+                            '${commas((summary['balance'] as num?) ?? 0)}점',
+                            style: theme.textTheme.headlineMedium),
+                      ),
+                      if (widget.session.pointGift)
+                        OutlinedButton.icon(
+                          onPressed: _gift,
+                          icon: const Icon(Icons.redeem_outlined),
+                          label: const Text('선물하기'),
+                        ),
+                    ]),
                     if (soon > 0)
                       Text('${summary['soonDays']}일 안에 $soon점이 사라집니다.',
                           style: theme.textTheme.bodySmall

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
 import 'message_write_screen.dart';
 
-/// 쪽지 한 통 읽기. 답장, 보관, 삭제, 보낸 회원 차단을 할 수 있습니다.
+/// 쪽지 한 통 읽기. 답장, 보관, 삭제, 보낸 회원 차단(차단 조건을 채울 때만)을 할 수 있습니다.
 class MessageScreen extends StatefulWidget {
   const MessageScreen({super.key, required this.session, required this.id});
 
@@ -60,12 +61,9 @@ class _MessageScreenState extends State<MessageScreen> {
           await api.delete('/api/v1/messages/${widget.id}');
           if (mounted) Navigator.of(context).pop();
         case 'block':
-          if (name == null ||
-              !await confirm(
-                  context, '$name님을 차단할까요? 이 회원의 쪽지를 받지 않고 글·댓글 내용이 가려집니다.',
-                  action: '차단')) {
-            return;
-          }
+          if (name == null) return;
+          final cost = (await BlockCheck.load(widget.session)).cost;
+          if (!mounted || !await confirmBlock(context, name, cost)) return;
           await api.post('/api/v1/messages/blocks', {'nickname': name});
           await _load();
           if (mounted) toast(context, '차단했습니다.');
@@ -94,11 +92,7 @@ class _MessageScreenState extends State<MessageScreen> {
                     value: 'keep',
                     child: Text(message['kept'] == true ? '보관 풀기' : '보관하기')),
                 const PopupMenuItem(value: 'delete', child: Text('삭제')),
-                if (received &&
-                    !site &&
-                    message['toSelf'] != true &&
-                    message['counterpartNickname'] != null &&
-                    message['counterpartBlocked'] != true)
+                if (message['blockable'] == true)
                   const PopupMenuItem(value: 'block', child: Text('이 회원 차단')),
               ],
             ),

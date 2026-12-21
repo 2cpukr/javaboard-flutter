@@ -4,15 +4,22 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../screens/article_list_screen.dart';
 import '../screens/message_write_screen.dart';
+import '../screens/point_gift_screen.dart';
+import 'member_blocks.dart';
 import 'paged_list.dart';
 import 'profile_dialog.dart';
 
 /// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 보내기,
-/// 이 게시판에서 쓴 글 보기, 차단. 나 자신에게는 쪽지·차단이 없습니다.
+/// 포인트 선물하기(켜졌을 때), 이 게시판에서 쓴 글 보기, 차단하기. 나 자신에게는
+/// 쪽지·선물·차단이 없고, 차단하기는 지금 차단 조건을 채울 때만 보입니다.
 Future<void> showMemberMenu(
     BuildContext context, Session session, Author author,
     {BoardItem? board}) async {
   final me = author.name == session.nickname;
+  final blockCheck = me || author.key == null
+      ? Future.value(BlockCheck.off)
+      : BlockCheck.load(session, member: author.key);
+  var cost = 0;
   final action = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -34,18 +41,31 @@ Future<void> showMemberMenu(
             title: const Text('쪽지 보내기'),
             onTap: () => Navigator.of(context).pop('message'),
           ),
+        if (!me && session.pointGift)
+          ListTile(
+            leading: const Icon(Icons.redeem_outlined),
+            title: const Text('포인트 선물하기'),
+            onTap: () => Navigator.of(context).pop('gift'),
+          ),
         if (board != null)
           ListTile(
             leading: const Icon(Icons.article_outlined),
             title: const Text('쓴 글 보기'),
             onTap: () => Navigator.of(context).pop('posts'),
           ),
-        if (!me)
-          ListTile(
-            leading: const Icon(Icons.block),
-            title: const Text('차단하기'),
-            onTap: () => Navigator.of(context).pop('block'),
-          ),
+        FutureBuilder<BlockCheck>(
+          future: blockCheck,
+          builder: (context, snap) {
+            final check = snap.data;
+            if (check == null || !check.allowed) return const SizedBox.shrink();
+            cost = check.cost;
+            return ListTile(
+              leading: const Icon(Icons.block),
+              title: const Text('차단하기'),
+              onTap: () => Navigator.of(context).pop('block'),
+            );
+          },
+        ),
       ]),
     ),
   );
@@ -57,16 +77,15 @@ Future<void> showMemberMenu(
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) =>
               MessageWriteScreen(session: session, toKey: author.key)));
+    case 'gift':
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PointGiftScreen(session: session, to: author.name)));
     case 'posts':
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => ArticleListScreen(
               session: session, board: board!, author: author)));
     case 'block':
-      if (!await confirm(
-          context, '${author.name}님을 차단할까요? 이 회원의 쪽지를 받지 않고 글·댓글 내용이 가려집니다.',
-          action: '차단')) {
-        return;
-      }
+      if (!await confirmBlock(context, author.name, cost)) return;
       try {
         await session.api
             .post('/api/v1/messages/blocks', {'nickname': author.name});
