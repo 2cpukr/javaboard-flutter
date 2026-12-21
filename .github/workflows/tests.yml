@@ -41,8 +41,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # 새 Flutter가 나와도 갑자기 실패하지 않게 고정합니다. 올릴 때는 여기만 바꿉니다.
-  FLUTTER_VERSION: 3.50.4
+  # 새 Flutter가 나와도 갑자기 실패하지 않게 고정합니다. 올릴 때는 여기만 바꿉니다(Flutter SDK 목록에 있는 버전).
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   analyze:
