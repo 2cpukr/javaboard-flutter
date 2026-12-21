@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/required_mark.dart';
 
 /// 계정 정보: 닉네임·이메일·비밀번호 바꾸기, 이메일 인증, 서명, SNS 연동, 탈퇴.
 class AccountScreen extends StatefulWidget {
@@ -240,7 +241,7 @@ class _AccountScreenState extends State<AccountScreen>
                     TextField(
                       controller: _nickname,
                       decoration: InputDecoration(
-                        labelText: '닉네임',
+                        label: const RequiredLabel('닉네임'),
                         helperText: profile['nicknameChangeableAt'] == null
                             ? null
                             : '${profile['nicknameChangeableAt']}부터 바꿀 수 있습니다.',
@@ -251,7 +252,8 @@ class _AccountScreenState extends State<AccountScreen>
                       TextField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(labelText: '이메일'),
+                        decoration:
+                            const InputDecoration(label: RequiredLabel('이메일')),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -288,7 +290,8 @@ class _AccountScreenState extends State<AccountScreen>
                         child: Text(_formError!,
                             style: TextStyle(color: theme.colorScheme.error)),
                       ),
-                    const SizedBox(height: 16),
+                    const RequiredNote(
+                        padding: EdgeInsets.only(top: 16, bottom: 8)),
                     FilledButton(
                         onPressed: _busy ? null : _save,
                         child: const Text('저장')),

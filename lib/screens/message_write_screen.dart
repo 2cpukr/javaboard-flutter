@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/required_mark.dart';
 
 /// 쪽지 쓰기. 받는 사람은 닉네임으로 적습니다(여러 명은 쉼표로).
 /// 닉네임 메뉴에서 오면 [toKey](회원 공개 ID), 답장이면 [replyTo](쪽지 번호)를 줍니다.
@@ -114,7 +115,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
           TextField(
             controller: _to,
             decoration: InputDecoration(
-              labelText: '받는 사람 (닉네임)',
+              label: const RequiredLabel('받는 사람 (닉네임)'),
               helperText: '여러 명은 쉼표로 나눕니다. 최대 $_maxRecipients명',
             ),
             textInputAction: TextInputAction.next,
@@ -131,7 +132,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
             minLines: 8,
             maxLines: null,
             decoration: InputDecoration(
-              labelText: '내용',
+              label: const RequiredLabel('내용'),
               alignLabelWithHint: true,
               border: const OutlineInputBorder(),
               counterText: max > 0 ? '$length / $max' : null,
@@ -145,6 +146,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(_notice, style: theme.textTheme.bodySmall),
             ),
+          const RequiredNote(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
+import '../widgets/required_mark.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
 /// 앱은 만 14세 이상 확인을 더 묻습니다. 검사는 서버가 하고, 서버 문구를 그대로 보입니다.
@@ -145,7 +146,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final api = widget.session.api;
     final reveal = widget.session.passwordReveal;
     InputDecoration password(String label) => InputDecoration(
-          labelText: label,
+          label: RequiredLabel(label),
           suffixIcon: reveal
               ? IconButton(
                   tooltip: _showPassword ? '비밀번호 숨기기' : '비밀번호 보기',
@@ -177,7 +178,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           TextField(
             controller: _username,
-            decoration: const InputDecoration(labelText: '아이디'),
+            decoration: const InputDecoration(label: RequiredLabel('아이디')),
             autofillHints: const [AutofillHints.newUsername],
             textInputAction: TextInputAction.next,
           ),
@@ -199,13 +200,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: _nickname,
-            decoration: const InputDecoration(labelText: '닉네임'),
+            decoration: const InputDecoration(label: RequiredLabel('닉네임')),
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _email,
-            decoration: const InputDecoration(labelText: '이메일'),
+            decoration: const InputDecoration(label: RequiredLabel('이메일')),
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
           ),
@@ -274,7 +275,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Text(_error!,
                   style: TextStyle(color: theme.colorScheme.error)),
             ),
-          const SizedBox(height: 24),
+          const RequiredNote(padding: EdgeInsets.only(top: 24, bottom: 8)),
           FilledButton(
             onPressed: _busy ? null : _submit,
             child: const Text('가입하기'),
