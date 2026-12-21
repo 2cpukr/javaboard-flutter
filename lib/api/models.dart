@@ -75,6 +75,8 @@ class BoardInfo {
     this.skin = '',
     this.fields = const [],
     this.canWriteLine = false,
+    this.commentPhotos = false,
+    this.commentVideos = false,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -93,6 +95,8 @@ class BoardInfo {
       fields:
           ((json['fields'] as List?) ?? const []).cast<Map<String, dynamic>>(),
       canWriteLine: json['skin'] == 'oneline' && permissions['write'] == true,
+      commentPhotos: board['commentPhotos'] == true,
+      commentVideos: board['commentVideos'] == true,
     );
   }
 
@@ -118,6 +122,12 @@ class BoardInfo {
 
   /// 한줄 게시판에 쓸 수 있는지(글 화면 없이 목록에서 한 줄씩 씀).
   final bool canWriteLine;
+
+  /// 새 댓글에 사진 한 장을 넣을 수 있는 게시판.
+  final bool commentPhotos;
+
+  /// 새 댓글에 동영상 링크 하나를 넣을 수 있는 게시판.
+  final bool commentVideos;
 
   /// 글 화면이 없는 한줄 게시판.
   bool get oneLine => skin == 'oneline';
@@ -206,6 +216,8 @@ class Comment {
     this.canReply = false,
     this.secret = false,
     this.edited = false,
+    this.imageId,
+    this.video,
   });
 
   factory Comment.from(Map<String, dynamic> json) => Comment(
@@ -220,6 +232,10 @@ class Comment {
         canReply: json['canReply'] == true,
         secret: json['secret'] == true,
         edited: json['edited'] == true,
+        imageId: (json['imageId'] as num?)?.toInt(),
+        video: json['video'] is Map
+            ? CommentVideo.from(json['video'] as Map<String, dynamic>)
+            : null,
       );
 
   final int id;
@@ -237,6 +253,41 @@ class Comment {
   final bool canReply;
   final bool secret;
   final bool edited;
+
+  /// 댓글 사진(글의 댓글 사진 주소로 받음). 없으면 null.
+  final int? imageId;
+
+  /// 댓글의 동영상 링크. 없으면 null.
+  final CommentVideo? video;
+}
+
+/// 댓글에 넣은 유튜브(쇼츠)·틱톡·인스타그램 릴스 동영상.
+class CommentVideo {
+  const CommentVideo({
+    required this.url,
+    required this.embedUrl,
+    required this.linkText,
+    this.vertical = false,
+  });
+
+  factory CommentVideo.from(Map<String, dynamic> json) => CommentVideo(
+        url: (json['url'] as String?) ?? '',
+        embedUrl: (json['embedUrl'] as String?) ?? '',
+        linkText: (json['linkText'] as String?) ?? '원래 주소에서 보기',
+        vertical: json['vertical'] == true,
+      );
+
+  /// 그 사이트의 동영상 주소(아래 링크).
+  final String url;
+
+  /// 댓글 안에서 재생하는 그 사이트의 플레이어 주소.
+  final String embedUrl;
+
+  /// "유튜브에서 보기" 같은 링크 글자.
+  final String linkText;
+
+  /// 세로 동영상(쇼츠·틱톡·릴스).
+  final bool vertical;
 }
 
 /// 댓글 한 페이지: 답글 아닌 댓글 N개와 그 답글.
