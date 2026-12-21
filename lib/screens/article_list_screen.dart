@@ -334,10 +334,24 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 contentPadding: EdgeInsets.only(
                     left: 16.0 + 12 * row.depth.clamp(0, 4), right: 16),
                 leading: row.notice ? const Icon(Icons.campaign) : null,
-                title: Text(
-                  row.comments > 0
-                      ? '${row.title} [${row.comments}]'
-                      : row.title,
+                title: Text.rich(
+                  TextSpan(children: [
+                    if (row.secret)
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Icon(Icons.lock_outline,
+                              size: 16,
+                              semanticLabel: '비밀글',
+                              color: Theme.of(context).hintColor),
+                        ),
+                      ),
+                    TextSpan(
+                        text: row.comments > 0
+                            ? '${row.title} [${row.comments}]'
+                            : row.title),
+                  ]),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -349,7 +363,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                           session: widget.session,
                           board: widget.board,
                           style: small)),
-                  Text(' · ${row.date}', style: small),
+                  Text(
+                      ' · ${row.date}'
+                      '${_info.oneLine ? '' : ' · 조회 ${row.views}'}'
+                      '${row.recommends > 0 ? ' · 추천 ${row.recommends}' : ''}',
+                      style: small),
                 ]),
                 trailing: _info.oneLine && row.mine && row.boardCode == null
                     ? PopupMenuButton<String>(

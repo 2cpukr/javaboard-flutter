@@ -145,6 +145,9 @@ class ArticleRow {
     this.boardCode,
     this.mine = false,
     this.badge,
+    this.views = 0,
+    this.recommends = 0,
+    this.secret = false,
   });
 
   factory ArticleRow.from(Map<String, dynamic> json,
@@ -159,6 +162,9 @@ class ArticleRow {
         notice: notice,
         boardCode: boardCode,
         mine: json['mine'] == true,
+        views: (json['views'] as num?)?.toInt() ?? 0,
+        recommends: (json['recommends'] as num?)?.toInt() ?? 0,
+        secret: json['secret'] == true,
         badge: badges is Map
             ? badges['${json['id']}'] as Map<String, dynamic>?
             : null,
@@ -180,6 +186,11 @@ class ArticleRow {
 
   /// 스킨이 붙인 표시(text, done): 채택, 거래 상태, 마감.
   final Map<String, dynamic>? badge;
+
+  /// 조회수, 추천수(0이면 목록에 보이지 않음), 비밀글.
+  final int views;
+  final int recommends;
+  final bool secret;
 }
 
 class Comment {
@@ -290,6 +301,7 @@ class ArticleDetail {
     required this.writtenAt,
     required this.views,
     required this.authorBio,
+    this.signature = const [],
     required this.comments,
     this.votes,
     this.html,
@@ -325,6 +337,9 @@ class ArticleDetail {
       author: Author.from(article),
       writtenAt: (article['writtenAt'] as String?) ?? '',
       views: (article['views'] as num?)?.toInt() ?? 0,
+      signature: article['authorSignature'] == null
+          ? const []
+          : TextPart.listFrom(article['authorSignature']),
       authorBio: article['authorBio'] == null
           ? null
           : TextPart.listFrom(article['authorBio']),
@@ -367,6 +382,9 @@ class ArticleDetail {
 
   /// 글 아래 공개 프로필. 비공개·빈 프로필·프로필 기능이 꺼져 있으면 null(숨김).
   final List<TextPart>? authorBio;
+
+  /// 글 아래에 보이는 글쓴이 서명(없으면 빈 목록).
+  final List<TextPart> signature;
   final CommentPage comments;
 
   /// 추천·비추천 버튼. 게시판이 추천을 쓰지 않으면 null.

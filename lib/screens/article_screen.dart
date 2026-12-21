@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
@@ -226,6 +227,17 @@ class _ArticleScreenState extends State<ArticleScreen> {
     return Scaffold(
       appBar: AppBar(
         actions: [
+          if (article != null && !article.secret)
+            IconButton(
+              tooltip: '주소 복사',
+              icon: const Icon(Icons.link),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(
+                    text: widget.session
+                        .shareUrl(widget.boardCode, widget.articleId)));
+                if (mounted) _toast('글 주소를 복사했습니다.');
+              },
+            ),
           if (article != null && widget.session.signedIn && _scrapped != null)
             IconButton(
               tooltip: _scrapped! ? '스크랩 지우기' : '스크랩',
@@ -341,6 +353,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               api: widget.session.api,
                               articlePath: _path,
                               votes: article.votes!),
+                          const SizedBox(height: 16),
+                        ],
+                        if (article.signature.isNotEmpty) ...[
+                          const Divider(height: 24),
+                          LinkedText(article.signature,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                      color: Theme.of(context).hintColor)),
                           const SizedBox(height: 16),
                         ],
                         if (article.authorBio != null &&

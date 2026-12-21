@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -302,5 +303,85 @@ void main() {
     toast.close();
     await tester.pump();
     expect(text, findsNothing);
+  });
+
+  testWidgets('목록: 조회수·추천수와 비밀글 자물쇠를 보인다', (tester) async {
+    final session = await _session(
+        [],
+        (req) => req.url.path.endsWith('/articles')
+            ? {
+                'rows': [
+                  {
+                    'id': 1,
+                    'title': '추천 받은 글',
+                    'author': '남',
+                    'date': '12-21',
+                    'views': 456,
+                    'recommends': 9
+                  },
+                  {
+                    'id': 2,
+                    'title': '비밀글',
+                    'author': '남',
+                    'date': '12-21',
+                    'views': 3,
+                    'secret': true
+                  },
+                ],
+                'page': 1,
+                'totalPages': 1,
+              }
+            : _board(''));
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('free', '게시판'))));
+    await tester.pumpAndSettle();
+    expect(find.text(' · 12-21 · 조회 456 · 추천 9'), findsOneWidget);
+    expect(find.text(' · 12-21 · 조회 3'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+  });
+
+  testWidgets('글 보기: 서명을 보이고, 주소 복사는 비밀글이 아닐 때만', (tester) async {
+    _tall(tester);
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add('${(call.arguments as Map)['text']}');
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    var secret = false;
+    final session = await _session([], (_) {
+      final json = _article({});
+      (json['article'] as Map<String, dynamic>)
+        ..['secret'] = secret
+        ..['authorSignature'] = [
+          {'text': '내 서명 '},
+          {'text': 'https://example.com', 'href': 'https://example.com'}
+        ];
+      return json;
+    });
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'free', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('내 서명', findRichText: true), findsOneWidget);
+    await tester.tap(find.byTooltip('주소 복사'));
+    await tester.pumpAndSettle();
+    expect(copied, ['http://server/boards/free/12']);
+    expect(find.text('글 주소를 복사했습니다.'), findsOneWidget);
+
+    secret = true;
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            key: UniqueKey(),
+            session: session,
+            boardCode: 'free',
+            articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('주소 복사'), findsNothing);
   });
 }
