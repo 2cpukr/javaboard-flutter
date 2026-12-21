@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/site_banners.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
 
@@ -306,9 +307,18 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: _rows.length + 1,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemCount: _rows.length + 2,
+            separatorBuilder: (_, i) =>
+                i == 0 ? const SizedBox.shrink() : const Divider(height: 1),
             itemBuilder: (context, i) {
+              // 맨 위는 게시판 상단 배너(없으면 빈 칸).
+              if (i == 0) {
+                return SiteBanners(
+                    session: widget.session,
+                    slot: 'BOARD_TOP',
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4));
+              }
+              i -= 1;
               if (i == _rows.length) {
                 if (_error != null) {
                   return Padding(

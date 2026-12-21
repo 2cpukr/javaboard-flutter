@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+
+import '../auth/session.dart';
+import 'article_body.dart';
+import 'auth_image.dart';
+
+/// 웹 관리자가 올린 이미지 배너를 한 위치([slot]: HOME_TOP, BOARD_TOP, COMMENTS_BOTTOM)에 보입니다.
+/// 배너가 없거나 불러오지 못하면 아무것도 그리지 않습니다. 보인 배너는 서버에 한 번 알려
+/// 웹과 같은 통계에 세고, 누르면 서버를 거쳐(클릭 수) 배너의 링크를 바깥 브라우저로 엽니다.
+class SiteBanners extends StatefulWidget {
+  const SiteBanners(
+      {super.key,
+      required this.session,
+      required this.slot,
+      this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0)});
+
+  final Session session;
+  final String slot;
+  final EdgeInsets padding;
+
+  @override
+  State<SiteBanners> createState() => _SiteBannersState();
+}
+
+class _SiteBannersState extends State<SiteBanners> {
+  List<Map<String, dynamic>> _banners = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = widget.session.api;
+    try {
+      final json = await api.get('/api/v1/banners?slot=${widget.slot}')
+          as Map<String, dynamic>;
+      final banners =
+          ((json['banners'] as List?) ?? const []).cast<Map<String, dynamic>>();
+      if (!mounted || banners.isEmpty) return;
+      setState(() => _banners = banners);
+      final seen = json['seenPath'] as String?;
+      if (seen != null) {
+        await api.post('$seen?i=${banners.map((b) => b['id']).join(',')}');
+      }
+    } catch (_) {
+      // 배너는 없어도 되는 것이라 실패해도 화면을 막지 않습니다.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_banners.isEmpty) return const SizedBox.shrink();
+    final api = widget.session.api;
+    return Padding(
+      padding: widget.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final banner in _banners)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  onTap: banner['clickUrl'] == null
+                      ? null
+                      : () => openLink(api, '${banner['clickUrl']}'),
+                  child: AuthImage('${banner['imageUrl']}',
+                      api: api, label: '${banner['alt'] ?? ''}'),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
