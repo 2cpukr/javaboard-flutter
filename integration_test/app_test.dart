@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/main.dart' as app;
 
 /// 가상 안드로이드 폰에서 진짜 javaboard 서버(tool/test_server.sh)에 붙어 주요 화면을 눌러 봅니다:
@@ -14,6 +15,12 @@ void main() {
     final username = 'app$id';
     final password = 'App-$id-1234';
     final title = '가상 폰에서 쓴 글 $id';
+
+    // 설치된 앱의 버전(pubspec.yaml)과 플랫폼을 서버에 알립니다.
+    expect(await appVersionHeaders(), {
+      'X-App-Version': matches(r'^\d+\.\d+\.\d+$'),
+      'X-App-Platform': 'android',
+    });
 
     await app.main();
     await tester.see(find.text('javaboard'));

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
+import 'app_version.dart';
 import 'token_store.dart';
 
 /// javaboard 서버(/api/v1)와 통신하는 곳.
@@ -15,14 +16,16 @@ class ApiClient {
     required this.baseUrl,
     http.Client? client,
     TokenStore? tokens,
+    this.appHeaders = const {},
   })  : _client = client ?? http.Client(),
         tokens = tokens ?? MemoryTokenStore();
-
-  static const appVersion = '0.1.0';
 
   final String baseUrl;
   final http.Client _client;
   final TokenStore tokens;
+
+  /// 우리 서버에 보내는 모든 요청에 붙는 앱 버전·플랫폼([appVersionHeaders]).
+  final Map<String, String> appHeaders;
 
   /// 서버가 준 주소(상대 주소일 수 있음)를 앱에서 열 수 있는 주소로 바꿉니다.
   String resolve(String url) {
@@ -91,7 +94,7 @@ class ApiClient {
       {bool retried = false, UploadProgress? onProgress}) async {
     final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
-    request.headers['X-App-Version'] = appVersion;
+    request.headers.addAll(appHeaders);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     request.files.addAll(parts());
@@ -111,10 +114,10 @@ class ApiClient {
   /// 사진·파일을 토큰과 함께 받습니다(회원만 보는 게시판의 사진도 보이게).
   Future<Uint8List> getBytes(String path, {bool retried = false}) async {
     final request = http.Request('GET', Uri.parse(resolve(path)));
-    request.headers['X-App-Version'] = appVersion;
     final access = await tokens.accessToken();
-    // 토큰은 우리 서버에만 보냅니다(본문에 들어 있는 다른 사이트 사진에는 보내지 않음).
+    // 토큰과 앱 버전은 우리 서버에만 보냅니다(본문에 들어 있는 다른 사이트 사진에는 보내지 않음).
     final ours = isOurs(path);
+    if (ours) request.headers.addAll(appHeaders);
     if (access != null && ours) {
       request.headers['Authorization'] = 'Bearer $access';
     }
@@ -132,7 +135,7 @@ class ApiClient {
       {Object? body, bool retried = false}) async {
     final request = http.Request(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
-    request.headers['X-App-Version'] = appVersion;
+    request.headers.addAll(appHeaders);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (body != null) {
@@ -172,7 +175,7 @@ class ApiClient {
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json; charset=utf-8',
-        'X-App-Version': appVersion,
+        ...appHeaders,
       },
       body: jsonEncode({'refreshToken': refresh}),
     );
