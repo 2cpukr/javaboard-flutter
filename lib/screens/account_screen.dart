@@ -142,35 +142,48 @@ class _AccountScreenState extends State<AccountScreen>
 
   Future<void> _link(Map<String, dynamic> social) async {
     final provider = '${social['provider']}';
-    if (social['linked'] == true) {
-      if (!await confirm(context, '${social['label']} 연동을 풀까요?',
-          action: '연동 풀기')) {
-        return;
-      }
+    final linked = social['linked'] == true;
+    // 연동된 SNS로는 바로 로그인되므로, 로그인된 폰을 잠깐 손에 넣은 사람이 바꾸지 못하게 비밀번호를 묻습니다.
+    final password = await _askPassword(
+      title: linked ? '${social['label']} 연동 풀기' : '${social['label']} 연동하기',
+      text: linked
+          ? '연동을 풀면 ${social['label']} 계정으로 로그인할 수 없습니다.'
+          : '연동하면 ${social['label']} 계정으로도 로그인할 수 있습니다.',
+      action: linked ? '연동 풀기' : '연동하기',
+    );
+    if (password == null || !mounted) return;
+    if (linked) {
       await _run(() async {
-        await _api.delete('/api/v1/me/social/$provider');
+        await _api
+            .delete('/api/v1/me/social/$provider', {'password': password});
         await _reload();
       }, '연동을 풀었습니다.');
     } else {
       await _run(() async {
-        final json = await _api.post('/api/v1/me/social/$provider/link')
+        final json = await _api.post(
+                '/api/v1/me/social/$provider/link', {'password': password})
             as Map<String, dynamic>;
         await openLink(_api, '${json['path']}');
       }, '브라우저에서 연동을 마치고 돌아와 주세요.');
     }
   }
 
-  Future<void> _withdraw() async {
+  /// 비밀번호를 한 번 더 묻습니다. 취소하면 null.
+  Future<String?> _askPassword({
+    required String title,
+    required String text,
+    required String action,
+  }) async {
     final password = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('회원 탈퇴'),
+        title: Text(title),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('탈퇴하면 모든 기기에서 로그아웃되고, 되돌릴 수 없습니다. 쓴 글과 댓글은 남습니다.'),
+            Text(text),
             const SizedBox(height: 12),
             TextField(
               controller: password,
@@ -185,13 +198,22 @@ class _AccountScreenState extends State<AccountScreen>
               child: const Text('취소')),
           FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('탈퇴하기')),
+              child: Text(action)),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    return ok == true ? password.text : null;
+  }
+
+  Future<void> _withdraw() async {
+    final password = await _askPassword(
+      title: '회원 탈퇴',
+      text: '탈퇴하면 모든 기기에서 로그아웃되고, 되돌릴 수 없습니다. 쓴 글과 댓글은 남습니다.',
+      action: '탈퇴하기',
+    );
+    if (password == null || !mounted) return;
     try {
-      await _api.delete('/api/v1/me', {'password': password.text});
+      await _api.delete('/api/v1/me', {'password': password});
       await widget.session.forget();
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
@@ -281,7 +303,7 @@ class _AccountScreenState extends State<AccountScreen>
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                            'SNS로 가입해 비밀번호가 없는 계정입니다. 이메일 바꾸기, 비밀번호 정하기, 탈퇴는 웹의 내 정보에서 해 주세요.',
+                            'SNS로 가입해 비밀번호가 없는 계정입니다. 이메일 바꾸기, 비밀번호 정하기, SNS 연동, 탈퇴는 웹의 내 정보에서 해 주세요.',
                             style: theme.textTheme.bodySmall),
                       ),
                     if (_formError != null)
@@ -331,16 +353,20 @@ class _AccountScreenState extends State<AccountScreen>
                           subtitle: Text(social['linked'] == true
                               ? '연동됨 · ${social['connectedAt'] ?? ''}'
                               : '연동하지 않음'),
-                          trailing: social['linked'] == true
-                              ? TextButton(
-                                  onPressed: _busy ? null : () => _link(social),
-                                  child: const Text('연동 풀기'))
-                              : social['available'] == true
-                                  ? OutlinedButton(
+                          trailing: !hasPassword
+                              ? null
+                              : social['linked'] == true
+                                  ? TextButton(
                                       onPressed:
                                           _busy ? null : () => _link(social),
-                                      child: const Text('연동하기'))
-                                  : null,
+                                      child: const Text('연동 풀기'))
+                                  : social['available'] == true
+                                      ? OutlinedButton(
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _link(social),
+                                          child: const Text('연동하기'))
+                                      : null,
                         ),
                     ],
                     if (hasPassword) ...[
