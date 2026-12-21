@@ -413,6 +413,70 @@ void main() {
     expect(session.nickname, '새이름');
   });
 
+  /// 카카오만 연동된 회원의 계정 정보 화면. 요청은 [log]에 남깁니다.
+  Future<void> openSocial(WidgetTester tester, List<String> log,
+      {required bool hasPassword}) async {
+    final session = await _signedIn(log, (req) async {
+      if (req.url.path == '/api/v1/me/signature') return _json({}, 404);
+      if (req.method != 'GET') return _json({'message': '비밀번호가 틀렸습니다.'}, 400);
+      return _json({
+        'profile': {
+          'username': 'me',
+          'nickname': '나',
+          'email': 'me@a.com',
+          'joinedAt': '2026-12-01',
+          'hasPassword': hasPassword,
+        },
+        'social': [
+          {
+            'provider': 'naver',
+            'label': '네이버',
+            'linked': false,
+            'available': true
+          },
+          {'provider': 'kakao', 'label': '카카오', 'linked': true}
+        ],
+      });
+    });
+    tester.view.physicalSize = const Size(1080, 4000);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MaterialApp(home: AccountScreen(session: session)));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('보안: SNS 연동과 풀기는 비밀번호를 물어 함께 보낸다', (tester) async {
+    final log = <String>[];
+    await openSocial(tester, log, hasPassword: true);
+    await tester.tap(find.text('연동하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(log.where((line) => !line.startsWith('GET')), isEmpty);
+
+    for (final (button, request) in [
+      ('연동하기', 'POST /api/v1/me/social/naver/link'),
+      ('연동 풀기', 'DELETE /api/v1/me/social/kakao'),
+    ]) {
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(AlertDialog), matching: find.byType(TextField)),
+          'typed');
+      await tester.tap(find.widgetWithText(FilledButton, button));
+      await tester.pumpAndSettle();
+      expect(log.last, '$request {"password":"typed"}');
+    }
+  });
+
+  testWidgets('보안: 비밀번호가 없는 계정은 앱에서 SNS 연동을 바꾸지 못한다', (tester) async {
+    await openSocial(tester, [], hasPassword: false);
+    expect(find.text('카카오'), findsOneWidget);
+    expect(find.text('연동하기'), findsNothing);
+    expect(find.text('연동 풀기'), findsNothing);
+    expect(find.textContaining('SNS 연동, 탈퇴는 웹의'), findsOneWidget);
+  });
+
   testWidgets('내 활동·포인트·순위 화면이 서버 값을 보여 준다', (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {
