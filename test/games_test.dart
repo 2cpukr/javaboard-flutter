@@ -55,7 +55,7 @@ void main() {
       await session.loadAppInfo();
       await tester.pumpWidget(JavaboardApp(key: UniqueKey(), session: session));
       await tester.pumpAndSettle();
-      expect(find.text('미니 게임'), on ? findsOneWidget : findsNothing);
+      expect(find.byTooltip('미니 게임'), on ? findsOneWidget : findsNothing);
     }
   });
 

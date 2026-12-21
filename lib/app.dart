@@ -6,7 +6,7 @@ import 'api/token_store.dart';
 import 'auth/session.dart';
 import 'config.dart';
 import 'screens/blocked_screen.dart';
-import 'screens/board_list_screen.dart';
+import 'screens/home_shell.dart';
 
 /// 서버 주소에 문제가 있으면 그 이유, 괜찮으면 null.
 String? serverAddressProblem(String url, {required bool release}) {
@@ -65,7 +65,7 @@ class JavaboardApp extends StatelessWidget {
         builder: (context, _) {
           final block = session.block;
           return block == null
-              ? BoardListScreen(session: session, config: config)
+              ? HomeShell(session: session, config: config)
               : BlockedScreen(
                   block: block,
                   appName: config.appName,
