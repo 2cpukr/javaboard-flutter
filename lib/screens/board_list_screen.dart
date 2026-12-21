@@ -4,6 +4,8 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
 import '../widgets/home_sections.dart';
+import '../widgets/site_banners.dart';
+import '../widgets/site_popups.dart';
 import 'article_list_screen.dart';
 import 'attendance_screen.dart';
 import 'games_screen.dart';
@@ -62,6 +64,9 @@ class _BoardListScreenState extends State<BoardListScreen> {
     super.initState();
     widget.session.addListener(_loadUnread);
     _loadUnread();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) SitePopups.show(context, widget.session, home: true);
+    });
   }
 
   @override
@@ -167,6 +172,7 @@ class _BoardListScreenState extends State<BoardListScreen> {
             }
             return ListView(
               children: [
+                SiteBanners(session: session, slot: 'HOME_TOP'),
                 ListenableBuilder(
                   listenable: session,
                   builder: (context, _) =>

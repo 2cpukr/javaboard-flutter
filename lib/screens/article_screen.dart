@@ -12,6 +12,7 @@ import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/poll_panel.dart';
 import '../widgets/report_dialog.dart';
+import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
 import 'article_write_screen.dart';
@@ -385,6 +386,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             onPressed: _moreComments,
                             child: const Text('댓글 더 보기'),
                           ),
+                        SiteBanners(
+                            session: widget.session,
+                            slot: 'COMMENTS_BOTTOM',
+                            padding: const EdgeInsets.only(top: 16)),
                       ],
                     ),
                   ),
