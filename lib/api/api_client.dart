@@ -59,11 +59,11 @@ class ApiClient {
           () =>
               [http.MultipartFile.fromBytes(field, bytes, filename: filename)]);
 
-  /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개(files)를 함께 보냅니다.
+  /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개([fileField], 기본 files)를 함께 보냅니다.
   /// [onProgress]를 주면 보낸 크기와 전체 크기(바이트)를 올리는 동안 알려 줍니다.
   Future<dynamic> sendWithFiles(String method, String path, String part,
           Map<String, dynamic> json, List<UploadFile> files,
-          {UploadProgress? onProgress}) =>
+          {UploadProgress? onProgress, String fileField = 'files'}) =>
       _multipart(
           method,
           path,
@@ -72,7 +72,7 @@ class ApiClient {
                     contentType: MediaType('application', 'json')),
                 for (final file in files)
                   http.MultipartFile(
-                      'files', _chunks(file.bytes), file.bytes.length,
+                      fileField, _chunks(file.bytes), file.bytes.length,
                       filename: file.name),
               ],
           onProgress: onProgress);

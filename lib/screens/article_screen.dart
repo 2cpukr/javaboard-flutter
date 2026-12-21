@@ -6,6 +6,7 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/attachment_list.dart';
 import '../widgets/comment_box.dart';
+import '../widgets/comment_media.dart';
 import '../widgets/giveaway_panel.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
@@ -149,18 +150,26 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   /// 댓글을 보냅니다(새 댓글, 답글, 수정). 실패하면 이유를 던집니다.
-  Future<void> _sendComment(String content, bool secret) async {
+  Future<void> _sendComment(
+      String content, bool secret, CommentMedia media) async {
     final api = widget.session.api;
     final editing = _editing;
     if (editing != null) {
       await api.put('$_path/comments/${editing.id}',
           {'content': content, 'secret': secret});
     } else {
-      await api.post('$_path/comments', {
+      final comment = {
         'content': content,
         'secret': secret,
         if (_replyTo != null) 'parentId': _replyTo!.id,
-      });
+        if (media.videoUrl != null) 'videoUrl': media.videoUrl,
+      };
+      final photo = media.photo;
+      await (photo == null
+          ? api.post('$_path/comments', comment)
+          : api.sendWithFiles(
+              'POST', '$_path/comments', 'comment', comment, [photo],
+              fileField: 'photo'));
     }
     setState(() {
       _replyTo = null;
@@ -281,6 +290,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       replyTo: _replyTo,
                       editing: _editing,
                       secretChoice: _board?.secretComments ?? false,
+                      photos: _board?.commentPhotos ?? false,
+                      videos: _board?.commentVideos ?? false,
                       maxLength: widget.session.maxCommentLength,
                       onCancel: () => setState(() {
                         _replyTo = null;
@@ -521,6 +532,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     ?.copyWith(color: theme.disabledColor)
                 : theme.textTheme.bodyMedium,
           ),
+          if (c.imageId != null && !c.deleted && !c.hidden)
+            CommentPhoto(
+                api: widget.session.api,
+                address: '/api/v1/boards/${widget.boardCode}/'
+                    '${widget.articleId}/comment-images/${c.imageId}'),
+          if (c.video != null && !c.deleted && !c.hidden)
+            CommentVideoView(api: widget.session.api, video: c.video!),
         ],
       ),
     );
