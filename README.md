@@ -2,16 +2,58 @@
 
 [javaboard](https://github.com/2cpukr/javaboard) 게시판의 모바일 앱(Flutter)입니다.
 
-## 처음 실행하기
+## 처음 실행하기 (윈도 11, 안드로이드)
 
-이 저장소에는 앱 코드(`lib/`)만 있습니다. 안드로이드/iOS 폴더는 처음 한 번 만들어 주세요.
+처음 한 번 1~3단계로 개발 도구를 깔고, 4단계부터 앱을 띄웁니다. 아이폰(iOS) 앱은 Mac이 있어야 만들 수 있습니다.
+명령은 PowerShell(시작 메뉴에서 "PowerShell")에 붙여 넣습니다. 자세한 설명은 Flutter 공식 문서([Flutter 설치](https://docs.flutter.dev/install/manual), [안드로이드 준비](https://docs.flutter.dev/platform-integration/android/install-android/install-android-from-windows))에 있습니다.
 
-```bash
+### 1단계: Git과 Flutter 깔기
+1. [Git for Windows](https://git-scm.com/downloads/win)를 받아 기본 설정 그대로 설치합니다.
+2. [Flutter SDK 목록](https://docs.flutter.dev/install/archive)의 Windows 탭에서 Stable 맨 위 zip(`flutter_windows_<버전>-stable.zip`)을 받습니다.
+3. `C:\Users\<내 이름>\develop` 폴더를 만들고 그 안에 풉니다(공백·한글이 있는 경로와 `C:\Program Files`는 피함).
+   ```powershell
+   mkdir $env:USERPROFILE\develop
+   Expand-Archive -Path "$env:USERPROFILE\Downloads\flutter_windows_<버전>-stable.zip" -DestinationPath "$env:USERPROFILE\develop"
+   ```
+   풀고 나서 `develop\flutter\bin\flutter.bat`이 없으면 백신이 막은 것이니 그 폴더를 예외로 두고 다시 풉니다.
+4. PATH에 더하기: `Windows`+`Pause`(또는 설정 > 시스템 > 정보) > **고급 시스템 설정** > **환경 변수** > 위쪽 **사용자 변수**의 **Path** 편집 > **새로 만들기**에 `%USERPROFILE%\develop\flutter\bin` 입력 > **위로 이동**으로 맨 위에 > **확인** 세 번.
+5. PowerShell을 모두 닫고 새로 열어 `flutter --version`이 버전을 보여 주면 됩니다.
+
+### 2단계: Android Studio로 안드로이드 SDK 깔기
+1. [Android Studio](https://developer.android.com/studio)를 받아 설치하고, 처음 켤 때 나오는 설정 마법사를 기본값(Standard)으로 끝냅니다.
+2. 첫 화면 **More Actions** > **SDK Manager**에서
+   - **SDK Platforms** 탭: 맨 위의 최신 Android(API) 하나를 체크.
+   - **SDK Tools** 탭: Android SDK Build-Tools, Android SDK Command-line Tools, Android Emulator, Android SDK Platform-Tools를 체크.
+   - **Apply** > **OK**, 다 받으면 **Finish**.
+3. 라이선스 동의: PowerShell에서 아래를 실행하고 물을 때마다 `y`를 누릅니다. 끝에 `All SDK package licenses accepted.`가 나오면 됩니다.
+   ```powershell
+   flutter doctor --android-licenses
+   ```
+4. 시험할 휴대폰 고르기(둘 중 하나)
+   - 에뮬레이터: 첫 화면 **More Actions** > **Virtual Device Manager** > **+** > Phone에서 기기 하나 > 시스템 이미지 받기(다운로드 아이콘) > **Finish**, 목록의 ▶로 켭니다.
+   - 내 안드로이드 폰: 설정 > 휴대전화 정보 > 소프트웨어 정보 > **빌드번호를 7번** 눌러 개발자 옵션을 켜고, 개발자 옵션에서 **USB 디버깅**을 켠 뒤 USB로 PC에 연결하고 폰에 뜨는 허용을 누릅니다.
+
+### 3단계: 확인
+```powershell
+flutter doctor
+flutter devices
+```
+`flutter doctor`에서 **Flutter**와 **Android toolchain**이 초록 체크(✓)면 됩니다(Visual Studio·Chrome 경고는 무시해도 됨). `flutter devices`에 에뮬레이터나 폰이 `android`로 보이면 준비 끝입니다.
+
+### 4단계: 앱 띄우기
+이 저장소를 받아 그 폴더에서 실행합니다. 안드로이드/iOS 폴더는 처음 한 번만 만듭니다.
+
+```powershell
+git clone https://github.com/2cpukr/javaboard-flutter.git
+cd javaboard-flutter
 flutter create --org com.javaboard --project-name javaboard_app .
 flutter pub get
 dart run flutter_launcher_icons   # 앱 아이콘({ java board }) 적용
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 ```
+
+- 에뮬레이터에서 `10.0.2.2`는 이 PC입니다. PC에서 javaboard 서버(8080)를 띄워 두면 됩니다.
+- 진짜 폰은 서버 주소를 PC나 시험 서버의 IP로 바꿉니다. 예: `--dart-define=API_BASE_URL=http://192.168.0.10:8080`(같은 와이파이, 개발 빌드만 http 가능).
 
 SNS 로그인을 쓰려면 브라우저가 앱으로 돌아올 주소(`javaboard://auth`, 서버 설정 `app.sign_in_callback`)를 만든 폴더에 등록합니다. 안드로이드는 `android/app/src/main/AndroidManifest.xml`의 `MainActivity`에 `javaboard` 스킴과 `auth` 호스트의 `intent-filter`(VIEW, DEFAULT·BROWSABLE)를, iOS는 `ios/Runner/Info.plist`의 `CFBundleURLTypes`에 `javaboard` 스킴을 더합니다. 사진 찍기는 iOS `Info.plist`에 `NSCameraUsageDescription`이 있어야 합니다.
 
