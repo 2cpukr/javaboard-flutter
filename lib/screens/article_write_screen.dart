@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/upload_toast.dart';
+import '../widgets/required_mark.dart';
 
 /// 글쓰기·답글·수정 화면. 본문은 글자로 쓰고(편집기 게시판은 서버가 문단으로 바꿈),
 /// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
@@ -104,13 +105,14 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   /// 스킨이 받는 칸 하나: 고르는 칸, 날짜, 숫자, 글자.
   Widget _fieldInput(Map<String, dynamic> field) {
     final controller = _extras['${field['name']}']!;
-    final label = '${field['label']}${field['required'] == true ? ' *' : ''}';
+    final name = '${field['label']}';
+    final label = field['required'] == true ? RequiredLabel(name) : Text(name);
     final choices = ((field['choices'] as List?) ?? const []).cast<String>();
     if (choices.isNotEmpty) {
       return DropdownButtonFormField<String>(
         initialValue:
             choices.contains(controller.text) ? controller.text : null,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(label: label),
         items: [
           for (final choice in choices)
             DropdownMenuItem(value: choice, child: Text(choice)),
@@ -123,7 +125,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         controller: controller,
         readOnly: true,
         decoration: InputDecoration(
-            labelText: label,
+            label: label,
             hintText: '날짜를 고르세요',
             suffixIcon: const Icon(Icons.calendar_today)),
         onTap: () async {
@@ -146,9 +148,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       keyboardType: number ? TextInputType.number : TextInputType.text,
       maxLength: number ? null : (field['maxLength'] as num?)?.toInt(),
       decoration: InputDecoration(
-          labelText: label,
-          counterText: '',
-          hintText: field['example'] as String?),
+          label: label, counterText: '', hintText: field['example'] as String?),
     );
   }
 
@@ -252,7 +252,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           TextField(
             controller: _title,
             maxLength: 200,
-            decoration: const InputDecoration(labelText: '제목', counterText: ''),
+            decoration: const InputDecoration(
+                label: RequiredLabel('제목'), counterText: ''),
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: 12),
@@ -261,7 +262,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             minLines: 10,
             maxLines: null,
             decoration: InputDecoration(
-              labelText: '내용',
+              label: const RequiredLabel('내용'),
               alignLabelWithHint: true,
               border: const OutlineInputBorder(),
               counterText: max > 0 ? '$length / $max' : null,
@@ -325,6 +326,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                 onPressed: () => setState(() => _files.remove(file)),
               ),
             ),
+          const RequiredNote(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

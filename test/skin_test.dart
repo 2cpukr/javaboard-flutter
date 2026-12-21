@@ -249,7 +249,8 @@ void main() {
               },
             ])))));
     await tester.pumpAndSettle();
-    expect(find.text('고용 형태 *'), findsOneWidget);
+    expect(find.bySemanticsLabel('고용 형태 (필수)'), findsOneWidget);
+    expect(find.text('* 표시는 필수 입력 항목입니다.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, '제목'), '구합니다');
     await tester.enterText(find.widgetWithText(TextField, '내용'), '서버 관리자');
     await tester.enterText(find.widgetWithText(TextField, '근무지'), '서울');
