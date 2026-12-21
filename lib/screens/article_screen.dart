@@ -172,6 +172,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               'POST', '$_path/comments', 'comment', comment, [photo],
               fileField: 'photo'));
     }
+    if (!mounted) return;
     setState(() {
       _replyTo = null;
       _editing = null;
@@ -182,6 +183,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Future<void> _load() async {
     try {
       final json = await widget.session.api.get(_path) as Map<String, dynamic>;
+      if (!mounted) return;
       final article = ArticleDetail.from(json);
       setState(() {
         _article = article;
@@ -194,7 +196,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
         _error = null;
       });
     } catch (e) {
-      setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
     }
   }
 
@@ -219,6 +221,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       final json = await widget.session.api
               .get('$_path/comments?page=${_commentPage + 1}')
           as Map<String, dynamic>;
+      if (!mounted) return;
       final page = CommentPage.from(json);
       setState(() {
         _comments.addAll(page.items);
@@ -228,7 +231,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     } catch (_) {
       // 다음 스크롤에 다시 시도합니다.
     } finally {
-      setState(() => _loadingComments = false);
+      if (mounted) setState(() => _loadingComments = false);
     }
   }
 

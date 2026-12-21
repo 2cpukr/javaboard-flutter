@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/api/photo_cache.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
@@ -79,5 +82,43 @@ void main() {
       await show(tester, Scaffold(body: AuthImage('/a.png', api: api)));
     }
     expect(asked, 1);
+  });
+
+  testWidgets('사진: 스크롤로 벗어났다 돌아와도 한 번만 받는다', (tester) async {
+    phone(tester);
+    var asked = 0;
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((_) async {
+          asked++;
+          return http.Response.bytes([1], 200);
+        }));
+    await show(
+        tester,
+        Scaffold(
+            body: ListView(children: [
+          AuthImage('/a.png', api: api),
+          const SizedBox(height: 5000),
+        ])));
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthImage), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthImage), findsOneWidget);
+    expect(asked, 1);
+  });
+
+  test('받아 둔 사진은 한도를 넘으면 오래 안 본 것부터 버린다', () {
+    final photos = PhotoCache(maxBytes: 10);
+    photos['a'] = Uint8List(4);
+    photos['b'] = Uint8List(4);
+    photos['a'];
+    photos['c'] = Uint8List(4);
+    expect(photos['a'], isNotNull);
+    expect(photos['b'], isNull);
+    expect(photos['c'], isNotNull);
+    photos['big'] = Uint8List(11);
+    expect(photos['big'], isNull);
   });
 }

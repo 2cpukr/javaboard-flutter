@@ -58,10 +58,12 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<PageData<Map<String, dynamic>>> _load(int page) async {
+    final asked = (_query, _board, _sort);
     final json = await widget.session.api.get('/api/v1/search?q='
         '${Uri.encodeQueryComponent(_query)}&sort=$_sort&page=$page'
         '${_board == null ? '' : '&board=$_board'}') as Map<String, dynamic>;
-    if (page == 1 && mounted) {
+    // 그사이 다른 말로 찾았으면 늦게 온 답으로 덮지 않습니다.
+    if (page == 1 && mounted && asked == (_query, _board, _sort)) {
       setState(() {
         _tabs =
             ((json['tabs'] as List?) ?? const []).cast<Map<String, dynamic>>();

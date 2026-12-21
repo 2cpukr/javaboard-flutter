@@ -96,7 +96,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       final photo = await ImagePicker().pickImage(source: ImageSource.camera);
       if (photo == null) return;
       final bytes = await photo.readAsBytes();
-      setState(() => _files.add(UploadFile(photo.name, bytes)));
+      if (mounted) {
+        setState(() => _files.add(UploadFile(photo.name, bytes)));
+      }
     } catch (_) {
       if (mounted) setState(() => _error = '카메라를 쓸 수 없습니다. 카메라 권한을 확인해 주세요.');
     }

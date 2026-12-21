@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.session.login(_username.text.trim(), _password.text);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

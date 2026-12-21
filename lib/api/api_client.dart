@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import 'app_version.dart';
+import 'photo_cache.dart';
 import 'token_store.dart';
 
 /// javaboard 서버(/api/v1)와 통신하는 곳.
@@ -111,6 +112,20 @@ class ApiClient {
     return text.isEmpty ? null : jsonDecode(text);
   }
 
+  /// 받아 둔 사진. 회원만 보는 사진이 있으므로 로그인이 바뀌면 [forgetPhotos]로 버립니다.
+  PhotoCache _photos = PhotoCache();
+
+  /// 이미 받아 둔 사진. 없으면 null.
+  Uint8List? photo(String url) => _photos[url];
+
+  /// 사진을 받아 둡니다. 받는 사이 로그인이 바뀌면 남기지 않습니다.
+  Future<Uint8List> loadPhoto(String url) async {
+    final photos = _photos;
+    return photos[url] = await getBytes(url);
+  }
+
+  void forgetPhotos() => _photos = PhotoCache();
+
   /// 사진·파일을 토큰과 함께 받습니다(회원만 보는 게시판의 사진도 보이게).
   Future<Uint8List> getBytes(String path, {bool retried = false}) async {
     final request = http.Request('GET', Uri.parse(resolve(path)));
@@ -184,6 +199,7 @@ class ApiClient {
       // 두고 다음에 다시, 그사이 다시 로그인해 토큰이 바뀌었어도 둡니다.
       if (res.statusCode == 401 && await tokens.refreshToken() == refresh) {
         await tokens.clear();
+        forgetPhotos();
       }
       return false;
     }

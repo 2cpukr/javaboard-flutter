@@ -164,6 +164,7 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
     setState(() => _loading = true);
     try {
       final page = await loadSignIns(widget.api, _page + 1);
+      if (!mounted) return;
       setState(() {
         _rows.addAll(page.rows);
         _page = page.page;
@@ -172,7 +173,7 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
         _error = null;
       });
     } catch (e) {
-      setState(() => _error = e);
+      if (mounted) setState(() => _error = e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }

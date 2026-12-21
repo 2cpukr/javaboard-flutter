@@ -41,6 +41,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   int _page = 0;
   int _totalPages = 1;
   bool _loading = false;
+
+  /// 처음부터 다시 불러올 때마다 1씩 늘립니다. 그 전에 물은 답은 버립니다.
+  int _turn = 0;
   Object? _error;
   BoardInfo _info = const BoardInfo();
 
@@ -189,6 +192,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
 
   Future<void> _more() async {
     if (_loading || _page >= _totalPages) return;
+    final turn = _turn;
+    bool current() => mounted && turn == _turn;
     setState(() => _loading = true);
     try {
       final json = await widget.session.api.get(Uri(
@@ -198,6 +203,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (widget.author?.key != null) 'author': widget.author!.key!,
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
+      if (!current()) return;
       setState(() {
         if (_page == 0) {
           // 전체·그룹 공지(다른 게시판의 글)를 맨 위에.
@@ -215,14 +221,17 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         _error = null;
       });
     } catch (e) {
-      setState(() => _error = e);
+      if (current()) setState(() => _error = e);
     } finally {
-      setState(() => _loading = false);
+      if (current()) setState(() => _loading = false);
     }
   }
 
   Future<void> _refresh() async {
     setState(() {
+      _turn++;
+      _loading = false;
+      _error = null;
       _rows.clear();
       _page = 0;
       _totalPages = 1;

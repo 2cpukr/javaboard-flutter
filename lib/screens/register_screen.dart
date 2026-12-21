@@ -43,12 +43,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final json = await widget.session.api.get('/api/v1/auth/register')
           as Map<String, dynamic>;
+      if (!mounted) return;
       setState(() {
         _form = SignupForm.from(json);
         _loadError = null;
       });
     } catch (e) {
-      setState(() => _loadError = e);
+      if (mounted) setState(() => _loadError = e);
     }
   }
 
@@ -134,7 +135,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               verification ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.' : '가입했습니다.')));
       Navigator.of(context).pop(true);
     } catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

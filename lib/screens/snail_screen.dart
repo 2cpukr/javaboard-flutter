@@ -57,13 +57,14 @@ class _SnailScreenState extends State<SnailScreen>
     try {
       final json = await widget.session.api.get('/api/v1/games/snail')
           as Map<String, dynamic>;
+      if (!mounted) return;
       setState(() {
         _rules = SnailRules.from(json);
         _loadError = null;
         if (_bet.text.isEmpty) _bet.text = '${_rules!.minBet}';
       });
     } catch (e) {
-      setState(() => _loadError = e);
+      if (mounted) setState(() => _loadError = e);
     }
   }
 
@@ -89,6 +90,7 @@ class _SnailScreenState extends State<SnailScreen>
       final json = await widget.session.api
               .post('/api/v1/games/snail', {'snail': _pick, 'bet': bet})
           as Map<String, dynamic>;
+      if (!mounted) return;
       final race = SnailRace.from(json);
       _start(race);
       setState(() {
@@ -96,7 +98,7 @@ class _SnailScreenState extends State<SnailScreen>
         _rules = rules.withLeft(race.left);
       });
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }

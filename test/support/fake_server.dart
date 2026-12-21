@@ -24,6 +24,9 @@ class FakeServer {
   final int comments;
   final asked = <String>[];
 
+  /// 주면 답을 이 일이 끝난 뒤에 보냅니다(느린 서버).
+  Future<void> Function(http.Request req)? wait;
+
   static const boards = [
     {
       'groupName': '커뮤니티',
@@ -69,6 +72,7 @@ class FakeServer {
   Future<http.Response> handle(http.Request req) async {
     asked.add('${req.method} ${req.url.path}'
         '${req.url.hasQuery ? '?${req.url.query}' : ''}');
+    await wait?.call(req);
     final path = req.url.path;
     switch (path) {
       case '/api/v1/app':
@@ -118,9 +122,14 @@ class FakeServer {
       case '/api/v1/boards/free/articles':
         final page = int.parse(req.url.queryParameters['page'] ?? '1');
         return json({
-          'rows': [for (var i = 1; i <= 20; i++) _row((page - 1) * 20 + i)],
+          'rows': [
+            if (req.url.queryParameters['q'] case final q?)
+              {..._row(900), 'title': '찾은 글 $q'}
+            else
+              for (var i = 1; i <= 20; i++) _row((page - 1) * 20 + i)
+          ],
           'page': page,
-          'totalPages': 5,
+          'totalPages': req.url.queryParameters['q'] == null ? 5 : 1,
         });
       case '/api/v1/notifications/unread-count':
       case '/api/v1/messages/unread-count':
