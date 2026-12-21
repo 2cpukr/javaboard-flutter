@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/upload_toast.dart';
 
 /// 글쓰기·답글·수정 화면. 본문은 글자로 쓰고(편집기 게시판은 서버가 문단으로 바꿈),
 /// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
@@ -33,12 +34,24 @@ class ArticleWriteScreen extends StatefulWidget {
 }
 
 class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
+  /// 스킨이 받는 칸(답글에는 두지 않음)과 그 입력값. 고칠 때는 글에 보이는 값으로 채웁니다.
+  late final List<Map<String, dynamic>> _fields =
+      widget.replyTo == null ? widget.board.fields : const [];
+  late final _extras = {
+    for (final field in _fields)
+      '${field['name']}': TextEditingController(
+          text:
+              '${widget.editing?.extras.where((e) => e['label'] == field['label']).firstOrNull?['value'] ?? ''}'),
+  };
+
   late final _title = TextEditingController(text: widget.editing?.title ?? '');
   late final _content = TextEditingController(text: widget.editing?.body ?? '');
   late bool _secret = widget.editing?.secret ?? false;
   final _files = <UploadFile>[];
   final _removed = <int>{};
   bool _busy = false;
+  bool _uploading = false;
+  final _fileButton = GlobalKey();
   String? _error;
 
   ArticleDetail? get _editing => widget.editing;
@@ -56,6 +69,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   void dispose() {
     _title.dispose();
     _content.dispose();
+    for (final extra in _extras.values) {
+      extra.dispose();
+    }
     super.dispose();
   }
 
@@ -85,6 +101,57 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     }
   }
 
+  /// 스킨이 받는 칸 하나: 고르는 칸, 날짜, 숫자, 글자.
+  Widget _fieldInput(Map<String, dynamic> field) {
+    final controller = _extras['${field['name']}']!;
+    final label = '${field['label']}${field['required'] == true ? ' *' : ''}';
+    final choices = ((field['choices'] as List?) ?? const []).cast<String>();
+    if (choices.isNotEmpty) {
+      return DropdownButtonFormField<String>(
+        initialValue:
+            choices.contains(controller.text) ? controller.text : null,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final choice in choices)
+            DropdownMenuItem(value: choice, child: Text(choice)),
+        ],
+        onChanged: (v) => controller.text = v ?? '',
+      );
+    }
+    if (field['kind'] == 'DATE') {
+      return TextField(
+        controller: controller,
+        readOnly: true,
+        decoration: InputDecoration(
+            labelText: label,
+            hintText: '날짜를 고르세요',
+            suffixIcon: const Icon(Icons.calendar_today)),
+        onTap: () async {
+          final now = DateTime.now();
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: DateTime.tryParse(controller.text) ?? now,
+            firstDate: DateTime(now.year - 1),
+            lastDate: DateTime(now.year + 5),
+          );
+          if (picked != null) {
+            controller.text = picked.toIso8601String().substring(0, 10);
+          }
+        },
+      );
+    }
+    final number = field['kind'] == 'NUMBER';
+    return TextField(
+      controller: controller,
+      keyboardType: number ? TextInputType.number : TextInputType.text,
+      maxLength: number ? null : (field['maxLength'] as num?)?.toInt(),
+      decoration: InputDecoration(
+          labelText: label,
+          counterText: '',
+          hintText: field['example'] as String?),
+    );
+  }
+
   Future<void> _submit() async {
     if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) {
       setState(() => _error = '제목과 내용을 입력해 주세요.');
@@ -99,6 +166,12 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       'title': _title.text.trim(),
       'content': _content.text,
       if (widget.board.secretChoice) 'secret': _secret,
+      if (_fields.isNotEmpty)
+        'extras': {
+          for (final entry in _extras.entries)
+            if (entry.value.text.trim().isNotEmpty)
+              entry.key: entry.value.text.trim(),
+        },
       if (_removed.isNotEmpty) 'removeFiles': _removed.toList(),
     };
     final base = '/api/v1/boards/${widget.boardCode}/articles';
@@ -109,18 +182,28 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             ? '$base/${widget.replyTo}/replies'
             : base;
     final method = editing != null ? 'PUT' : 'POST';
+    final toast =
+        _files.isEmpty ? null : UploadToast.show(context, near: _fileButton);
+    if (toast != null) setState(() => _uploading = true);
     try {
       final dynamic res = _files.isEmpty
           ? await (editing != null
               ? api.put(path, article)
               : api.post(path, article))
-          : await api.sendWithFiles(method, path, 'article', article, _files);
+          : await api.sendWithFiles(method, path, 'article', article, _files,
+              onProgress: toast!.update);
       final id = editing?.id ?? ((res as Map)['id'] as num).toInt();
       if (mounted) Navigator.of(context).pop(id);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      toast?.close();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _uploading = false;
+        });
+      }
     }
   }
 
@@ -141,7 +224,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
               onPressed: _busy ? null : _submit,
-              child: Text(_editing != null ? '저장' : '올리기'),
+              child: Text(_uploading
+                  ? '올리는 중…'
+                  : _editing != null
+                      ? '저장'
+                      : '올리기'),
             ),
           ),
         ],
@@ -183,6 +270,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                   : null,
             ),
           ),
+          for (final field in _fields) ...[
+            const SizedBox(height: 12),
+            _fieldInput(field),
+          ],
           if (widget.board.secretChoice)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -195,6 +286,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             OutlinedButton.icon(
+              key: _fileButton,
               onPressed: _busy ? null : _pickFiles,
               icon: const Icon(Icons.attach_file),
               label: const Text('사진·파일'),

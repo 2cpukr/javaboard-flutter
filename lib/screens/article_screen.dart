@@ -8,9 +8,10 @@ import '../widgets/comment_box.dart';
 import '../widgets/giveaway_panel.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
-import '../widgets/paged_list.dart' show toast;
+import '../widgets/paged_list.dart';
 import '../widgets/poll_panel.dart';
 import '../widgets/report_dialog.dart';
+import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
 import 'article_write_screen.dart';
 
@@ -185,6 +186,20 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  /// 질문답변: 이 댓글을 답변으로 채택합니다(한 번만).
+  Future<void> _choose(Comment c) async {
+    if (!await confirm(context, '이 답변을 채택할까요? 채택은 한 번만 할 수 있습니다.',
+        action: '채택')) {
+      return;
+    }
+    try {
+      await widget.session.api.post('$_path/answer', {'commentId': c.id});
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
   Future<void> _moreComments() async {
     if (_loadingComments || _commentPage >= _commentPages) return;
     setState(() => _loadingComments = true);
@@ -288,6 +303,25 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               canDownload: article.canDownload),
                           const SizedBox(height: 16),
                         ],
+                        if (article.extras.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: Wrap(spacing: 16, runSpacing: 4, children: [
+                              for (final extra in article.extras)
+                                Text('${extra['label']}: ${extra['value']}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                            fontWeight: FontWeight.w600)),
+                            ]),
+                          ),
+                        SkinPanel(
+                            api: widget.session.api,
+                            articlePath: _path,
+                            skin: article.skin,
+                            manage: article.manage,
+                            onChanged: _load),
                         if (article.poll != null) ...[
                           PollPanel(
                               api: widget.session.api,
@@ -408,6 +442,21 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       style: small),
                 ]),
               ),
+              if (SkinPanel.chosenId(_article?.skin ?? const {}) == c.id)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: const Icon(Icons.check_circle, size: 16),
+                    label: const Text('채택'),
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                  ),
+                ),
+              if (!c.mine &&
+                  !c.hidden &&
+                  !c.deleted &&
+                  SkinPanel.canChoose(_article?.skin ?? const {}))
+                _CommentAction(label: '채택', onTap: () => _choose(c)),
               if (canReply)
                 _CommentAction(
                   label: '답글',
