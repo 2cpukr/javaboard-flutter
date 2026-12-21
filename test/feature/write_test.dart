@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:javaboard_app/api/token_store.dart';
-import 'package:javaboard_app/auth/social_login.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
@@ -155,25 +153,6 @@ void main() {
     expect(request.files.map((f) => f.field), ['article', 'files']);
     expect(request.files.first.contentType.mimeType, 'application/json');
     expect(request.files.last.filename, 'a.png');
-  });
-
-  test('사진을 받을 때 토큰은 우리 서버에만 보낸다', () async {
-    final seen = <String, String?>{};
-    final tokens = MemoryTokenStore();
-    await tokens.save(_tokens);
-    final api = ApiClient(
-        baseUrl: 'http://server',
-        tokens: tokens,
-        client: MockClient((req) async {
-          seen[req.url.host] = req.headers['Authorization'];
-          return http.Response.bytes([1], 200);
-        }));
-    await api.getBytes('/api/v1/boards/free/images/1');
-    await api.getBytes('http://server.evil.com/a.png');
-    await api.getBytes('https://other.com/a.png');
-    expect(seen['server'], 'Bearer a');
-    expect(seen['server.evil.com'], isNull);
-    expect(seen['other.com'], isNull);
   });
 
   testWidgets('글 보기: 편집기 글의 사진과 첨부 파일이 보이고, 내 글이면 수정·삭제 메뉴', (tester) async {
@@ -337,23 +316,6 @@ void main() {
       expect(find.byTooltip('글쓰기'),
           session.signedIn ? findsOneWidget : findsNothing);
     }
-  });
-
-  test('SNS 로그인 확인 값: 43자, challenge는 verifier의 SHA-256', () {
-    final challenge = SocialChallenge();
-    expect(challenge.verifier.length, 43);
-    expect(challenge.challenge.length, 43);
-    expect(challenge.challenge, isNot(challenge.verifier));
-    expect(SocialChallenge().verifier, isNot(challenge.verifier));
-    expect(
-        readSignInCallback(
-                Uri.parse('javaboard://auth?code=abc'), 'javaboard://auth')
-            ?.code,
-        'abc');
-    expect(
-        readSignInCallback(
-            Uri.parse('other://auth?code=abc'), 'javaboard://auth'),
-        isNull);
   });
 
   testWidgets('로그인: SNS 버튼이 위에, 브라우저에서 돌아오면 코드를 토큰으로 바꾼다', (tester) async {

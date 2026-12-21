@@ -207,7 +207,13 @@ class ApiException implements Exception {
     try {
       final json = jsonDecode(body);
       if (json is Map) {
-        final errors = json['errors'];
+        // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
+        var errors = json['errors'];
+        if (errors is Map) {
+          errors = [
+            for (final e in errors.values) ...(e is List ? e : [e])
+          ];
+        }
         if (errors is List && errors.isNotEmpty) {
           message = errors.join('\n');
         } else {
