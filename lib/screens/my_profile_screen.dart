@@ -228,7 +228,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     OutlinedButton(
                       onPressed: () async {
                         await widget.session.logout();
-                        if (context.mounted) Navigator.of(context).pop();
+                        // 아래 메뉴의 탭이면 로그인 안내로 바뀌고, 따로 연 화면이면 닫습니다.
+                        if (context.mounted) Navigator.of(context).maybePop();
                       },
                       child: const Text('로그아웃'),
                     ),

@@ -11,6 +11,10 @@ import 'auth_image.dart';
 class ArticleBody extends StatelessWidget {
   const ArticleBody({super.key, required this.article, required this.api});
 
+  /// 본문 글자: 16에 줄 간격을 넉넉히(긴 글을 편하게 읽게).
+  static TextStyle? _bodyStyle(ThemeData theme) =>
+      theme.textTheme.bodyLarge?.copyWith(height: 1.65);
+
   final ArticleDetail article;
   final ApiClient api;
 
@@ -27,10 +31,10 @@ class ArticleBody extends StatelessWidget {
     ];
     final html = article.html;
     final Widget text = html == null
-        ? SelectableText(article.body, style: theme.textTheme.bodyLarge)
+        ? SelectableText(article.body, style: _bodyStyle(theme))
         : HtmlWidget(
             html,
-            textStyle: theme.textTheme.bodyLarge,
+            textStyle: _bodyStyle(theme),
             customWidgetBuilder: (element) {
               final src = element.attributes['src'];
               if (element.localName != 'img' || src == null) return null;

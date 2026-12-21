@@ -9,6 +9,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/article_write_screen.dart';
+import 'package:javaboard_app/widgets/feed_row.dart';
 import 'package:javaboard_app/widgets/upload_toast.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
@@ -101,6 +102,8 @@ void main() {
             ArticleScreen(session: session, boardCode: 'qna', articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.text('100점'), findsOneWidget);
+    await tester.tap(find.byTooltip('댓글 메뉴'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('채택'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '채택'));
@@ -336,8 +339,9 @@ void main() {
         home: ArticleListScreen(
             session: session, board: const BoardItem('free', '게시판'))));
     await tester.pumpAndSettle();
-    expect(find.text(' · 12-21 · 조회 456 · 추천 9'), findsOneWidget);
-    expect(find.text(' · 12-21 · 조회 3'), findsOneWidget);
+    expect(find.textContaining('조회 456'), findsOneWidget);
+    expect(find.widgetWithText(MetaCount, '9'), findsOneWidget);
+    expect(find.textContaining('조회 3'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
 

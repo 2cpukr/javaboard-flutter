@@ -275,9 +275,9 @@ void main() {
           board: BoardInfo.from(_board)),
     ));
     await tester.pumpAndSettle();
-    // 남의 댓글에는 답글만, 내 댓글에는 수정·삭제.
-    expect(find.text('답글'), findsOneWidget);
-    expect(find.text('수정'), findsOneWidget);
+    // 남의 댓글에는 답글 아이콘만, 내 댓글에는 ⋮ 메뉴(수정·삭제).
+    expect(find.byTooltip('답글'), findsOneWidget);
+    expect(find.byTooltip('댓글 메뉴'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '새 댓글');
     await tester.tap(find.byTooltip('비밀 댓글로 쓰기'));
@@ -289,7 +289,7 @@ void main() {
     expect(jsonDecode(sent.last.split(' ').sublist(2).join(' ')),
         {'content': '새 댓글', 'secret': true});
 
-    await tester.tap(find.text('답글'));
+    await tester.tap(find.byTooltip('답글'));
     await tester.pumpAndSettle();
     expect(find.text('남님에게 답글'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '답글입니다');
@@ -298,6 +298,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.last, contains('"parentId":1'));
 
+    await tester.tap(find.byTooltip('댓글 메뉴'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
     expect(find.text('댓글 수정'), findsOneWidget);
@@ -308,6 +310,8 @@ void main() {
     expect(sent.last,
         startsWith('PUT /api/v1/boards/free/articles/12/comments/2'));
 
+    await tester.tap(find.byTooltip('댓글 메뉴'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));

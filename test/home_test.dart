@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/attendance_screen.dart';
-import 'package:javaboard_app/screens/board_list_screen.dart';
+import 'package:javaboard_app/widgets/favorite_boards.dart';
 import 'package:javaboard_app/screens/my_reports_screen.dart';
 import 'package:javaboard_app/screens/search_screen.dart';
 
@@ -121,62 +121,155 @@ Map<String, dynamic> _attendance(
       },
     };
 
-void main() {
-  testWidgets('첫 화면: 출석체크·미니 게임 버튼, 인기글·최근 글, 글을 누르면 그 게시판 글이 열린다',
-      (tester) async {
-    _tall(tester);
-    final log = <String>[];
-    Map<String, dynamic> row(int id, String title) => {
-          'boardCode': 'hw',
-          'boardName': '하드웨어',
-          'article': {
-            'id': id,
-            'title': title,
-            'author': '글쓴이',
-            'date': '07:12',
-            'comments': 3
-          }
-        };
-    final session = await _session(log, (req) async {
-      if (req.url.path == '/api/v1/home') {
-        return _json({
-          'recent': [for (var i = 1; i <= 6; i++) row(i, '최근 글 $i')],
-          'popular': [row(9, '인기 있는 글')],
-          'groups': []
-        });
+class _MemoryFavorites implements FavoriteStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String v) async => value = v;
+}
+
+Map<String, dynamic> _homeRow(int id, String title) => {
+      'boardCode': 'hw',
+      'boardName': '하드웨어',
+      'article': {
+        'id': id,
+        'title': title,
+        'author': '글쓴이',
+        'date': '07:12',
+        'comments': 3
       }
-      if (req.url.path == '/api/v1/boards') {
-        return _json([
+    };
+
+/// 첫 화면·게시판 탭이 묻는 것: 첫 화면 글, 게시판 목록, 하드웨어 게시판 글 목록.
+Future<http.Response> _homeServer(http.Request req) async {
+  switch (req.url.path) {
+    case '/api/v1/home':
+      return _json({
+        'recent': [for (var i = 1; i <= 6; i++) _homeRow(i, '최근 글 $i')],
+        'popular': [_homeRow(9, '인기 있는 글')],
+        'groups': [
           {
-            'name': '커뮤니티',
+            'groupName': '커뮤니티',
             'boards': [
-              {'code': 'free', 'name': '자유게시판'}
+              {
+                'code': 'hw',
+                'name': '하드웨어',
+                'articles': [
+                  {
+                    'id': 5,
+                    'title': '상자 글',
+                    'author': '글쓴이',
+                    'date': '어제',
+                    'comments': 2
+                  }
+                ]
+              }
             ]
           }
-        ]);
-      }
-      if (req.url.path == '/api/v1/notifications/unread-count') {
-        return _json({'unread': 0});
-      }
-      return _json({'detail': '없음'}, 404);
-    }, info: {'attendance': true, 'miniGames': false});
-    await tester
-        .pumpWidget(MaterialApp(home: BoardListScreen(session: session)));
+        ]
+      });
+    case '/api/v1/boards':
+      return _json([
+        {
+          'groupName': '커뮤니티',
+          'boards': [
+            {'code': 'hw', 'name': '하드웨어'},
+            {'code': 'free', 'name': '자유게시판'}
+          ]
+        }
+      ]);
+    case '/api/v1/boards/hw/articles':
+      return _json({
+        'rows': [
+          {'id': 7, 'title': '즐겨찾기 글 7', 'author': '가', 'date': '어제'},
+          {'id': 8, 'title': '즐겨찾기 글 8', 'author': '나', 'date': '07:00'}
+        ],
+        'page': 1,
+        'totalPages': 1
+      });
+    case '/api/v1/notifications/unread-count':
+    case '/api/v1/messages/unread-count':
+      return _json({'unread': 0});
+  }
+  return _json({'detail': '없음'}, 404);
+}
+
+void main() {
+  testWidgets('첫 화면: 바로가기 아이콘, 인기·최근 탭, 글을 누르면 그 게시판 글이 열린다', (tester) async {
+    _tall(tester);
+    final log = <String>[];
+    final session = await _session(log, _homeServer,
+        info: {'attendance': true, 'miniGames': false});
+    await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
 
-    expect(find.text('출석체크'), findsOneWidget);
-    expect(find.text('미니 게임'), findsNothing);
-    expect(find.text('인기 있는 글 [3]'), findsOneWidget);
-    expect(find.text('최근 글 5 [3]'), findsOneWidget);
-    expect(find.text('최근 글 6 [3]'), findsNothing);
+    expect(find.byTooltip('출석체크'), findsOneWidget);
+    expect(find.byTooltip('미니 게임'), findsNothing);
+    expect(find.byTooltip('회원 순위'), findsOneWidget);
+    expect(find.text('인기 있는 글'), findsOneWidget);
+    expect(find.text('최근 글 6'), findsNothing);
+    await tester.tap(find.text('최근'));
+    await tester.pumpAndSettle();
+    expect(find.text('최근 글 6'), findsOneWidget);
+    expect(find.text('하드웨어  글쓴이  07:12'), findsWidgets);
+
+    await tester.tap(find.text('최근 글 6'));
+    await tester.pumpAndSettle();
+    expect(log, contains('GET /api/v1/boards/hw/articles/6'));
+  });
+
+  testWidgets('게시판 탭: 앱 설정 게시판은 최근 글 상자, 목록에서 별을 누르면 내 게시판 탭에 모인다',
+      (tester) async {
+    _tall(tester);
+    final store = _MemoryFavorites();
+    FavoriteBoards.store = store;
+    final log = <String>[];
+    final session = await _session(log, _homeServer);
+    await tester.pumpWidget(JavaboardApp(session: session));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('내 게시판'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('☆을 누른 게시판'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
+    expect(find.text('상자 글'), findsOneWidget);
     expect(find.text('자유게시판'), findsOneWidget);
-    await tester.tap(find.text('더 보기'));
+    expect(find.byTooltip('내 게시판에 넣기'), findsNothing);
+    // 별은 게시판 목록 화면 위에서 누릅니다.
+    await tester.tap(find.text('하드웨어'));
     await tester.pumpAndSettle();
-    expect(find.text('최근 글 6 [3]'), findsOneWidget);
+    await tester.tap(find.byTooltip('내 게시판에 넣기'));
+    await tester.pumpAndSettle();
+    expect(store.value, contains('"code":"hw"'));
+    expect(find.byTooltip('내 게시판에서 빼기'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('인기 있는 글 [3]'));
+    await tester.tap(find.byTooltip('홈'));
     await tester.pumpAndSettle();
-    expect(log, contains('GET /api/v1/boards/hw/articles/9'));
+    expect(log, contains('GET /api/v1/boards/hw/articles'));
+    expect(find.text('즐겨찾기 글 8'), findsOneWidget);
+    expect(find.text('즐겨찾기 글 7'), findsOneWidget);
+    // 새 글(번호가 큰 글)이 위에.
+    expect(tester.getTopLeft(find.text('즐겨찾기 글 8')).dy,
+        lessThan(tester.getTopLeft(find.text('즐겨찾기 글 7')).dy));
+  });
+
+  testWidgets('로그인하지 않으면 알림·쪽지·내 정보 탭은 로그인 안내', (tester) async {
+    final log = <String>[];
+    final session = await _session(log, _homeServer, login: false);
+    await tester.pumpWidget(JavaboardApp(session: session));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('글쓰기'), findsNothing);
+    await tester.tap(find.byTooltip('쪽지'));
+    await tester.pumpAndSettle();
+    expect(find.text('로그인하면 쪽지를 볼 수 있어요.'), findsOneWidget);
+    expect(log.where((l) => l.contains('/messages')), isEmpty);
   });
 
   testWidgets('통합 검색: 인기 검색어로 찾고, 찾은 낱말을 칠하고, 게시판·순서를 바꾼다', (tester) async {

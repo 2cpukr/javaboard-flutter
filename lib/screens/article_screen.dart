@@ -8,6 +8,7 @@ import '../widgets/attachment_list.dart';
 import '../widgets/comment_box.dart';
 import '../widgets/comment_media.dart';
 import '../widgets/giveaway_panel.dart';
+import '../widgets/feed_row.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
@@ -382,9 +383,18 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           AuthorBio(
                               name: article.author.name,
                               parts: article.authorBio!),
-                        const Divider(height: 32),
-                        Text('댓글 ${article.comments.count}',
-                            style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('댓글 ${article.comments.count}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelLarge
+                                  ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant)),
+                        ),
                         for (final c in _comments) _comment(context, c),
                         if (_loadingComments)
                           const Padding(
@@ -410,7 +420,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   List<Widget> _header(BuildContext context, ArticleDetail article) {
     final theme = Theme.of(context);
-    final small = theme.textTheme.bodySmall;
+    final small = ArticleTile.metaStyle(context);
     return [
       Text.rich(
         TextSpan(children: [
@@ -420,12 +430,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
               child: Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: Icon(Icons.lock_outline,
-                    size: 20, semanticLabel: '비밀글', color: theme.hintColor),
+                    size: 20, semanticLabel: '비밀글', color: small?.color),
               ),
             ),
           TextSpan(text: article.title),
         ]),
-        style: theme.textTheme.titleLarge,
+        style: theme.textTheme.titleLarge
+            ?.copyWith(fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
       ),
       const SizedBox(height: 8),
       Row(children: [
@@ -435,12 +446,15 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 signedIn: widget.session.signedIn,
                 session: widget.session,
                 style: small)),
-        Text(
-            ' · ${article.writtenAt}${article.edited ? ' (수정됨)' : ''}'
-            ' · 조회 ${article.views}',
-            style: small),
+        DefaultTextStyle.merge(
+          style: small,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('  ${article.writtenAt}${article.edited ? ' (수정됨)' : ''}'
+                '  조회 ${article.views}'),
+          ]),
+        ),
       ]),
-      const Divider(height: 32),
+      Divider(height: 28, color: theme.colorScheme.surfaceContainerHigh),
       ArticleBody(article: article, api: widget.session.api),
       const SizedBox(height: 24),
     ];
@@ -448,14 +462,48 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   Widget _comment(BuildContext context, Comment c) {
     final theme = Theme.of(context);
-    final small = theme.textTheme.bodySmall;
+    final colors = theme.colorScheme;
+    final small = ArticleTile.metaStyle(context);
     final canReply = c.canReply &&
         !c.deleted &&
         !c.hidden &&
         widget.session.signedIn &&
         (_article?.canComment ?? false);
-    return Padding(
-      padding: EdgeInsets.only(left: c.reply ? 24 : 0, top: 12),
+    final skin = _article?.skin ?? const <String, dynamic>{};
+    // 답글 아이콘 말고는 ⋮ 메뉴 하나에(작은 화면에 글자 버튼이 늘어서지 않게).
+    final menu = <(String, String, VoidCallback)>[
+      if (!c.mine && !c.hidden && !c.deleted && SkinPanel.canChoose(skin))
+        ('choose', '채택', () => _choose(c)),
+      if (c.mine && !c.hidden) ...[
+        (
+          'edit',
+          '수정',
+          () => setState(() {
+                _replyTo = null;
+                _editing = c;
+              })
+        ),
+        ('delete', '삭제', () => _deleteComment(c)),
+      ],
+      if (!c.mine && !c.hidden && _canReport)
+        (
+          'report',
+          '신고',
+          () => showReportDialog(
+              context, widget.session.api, '$_path/comments/${c.id}/report')
+        ),
+    ];
+    return Container(
+      margin: EdgeInsets.only(left: c.reply ? 20 : 0),
+      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, 10, 0, 10),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: colors.surfaceContainerHigh),
+          left: c.reply
+              ? BorderSide(color: colors.outlineVariant, width: 2)
+              : BorderSide.none,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -465,7 +513,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Icon(Icons.lock_outline,
-                      size: 14, semanticLabel: '비밀 댓글', color: theme.hintColor),
+                      size: 14, semanticLabel: '비밀 댓글', color: small?.color),
                 ),
               Expanded(
                 child: Row(children: [
@@ -474,50 +522,47 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         api: widget.session.api,
                         signedIn: widget.session.signedIn,
                         session: widget.session,
-                        style: small?.copyWith(fontWeight: FontWeight.w600)),
+                        style: small?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurface)),
                   ),
-                  Text(' · ${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
+                  Text('  ${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
                       style: small),
                 ]),
               ),
-              if (SkinPanel.chosenId(_article?.skin ?? const {}) == c.id)
+              if (SkinPanel.chosenId(skin) == c.id)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Chip(
                     visualDensity: VisualDensity.compact,
                     avatar: const Icon(Icons.check_circle, size: 16),
                     label: const Text('채택'),
-                    backgroundColor: theme.colorScheme.primaryContainer,
+                    backgroundColor: colors.primaryContainer,
                   ),
                 ),
-              if (!c.mine &&
-                  !c.hidden &&
-                  !c.deleted &&
-                  SkinPanel.canChoose(_article?.skin ?? const {}))
-                _CommentAction(label: '채택', onTap: () => _choose(c)),
               if (canReply)
-                _CommentAction(
-                  label: '답글',
+                _CommentIcon(
+                  icon: Icons.reply,
+                  tooltip: '답글',
                   onTap: () => setState(() {
                     _editing = null;
                     _replyTo = c;
                   }),
                 ),
-              if (c.mine && !c.hidden) ...[
-                _CommentAction(
-                  label: '수정',
-                  onTap: () => setState(() {
-                    _replyTo = null;
-                    _editing = c;
-                  }),
-                ),
-                _CommentAction(label: '삭제', onTap: () => _deleteComment(c)),
-              ],
-              if (!c.mine && !c.hidden && _canReport)
-                _CommentAction(
-                  label: '신고',
-                  onTap: () => showReportDialog(context, widget.session.api,
-                      '$_path/comments/${c.id}/report'),
+              if (menu.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: '댓글 메뉴',
+                  padding: EdgeInsets.zero,
+                  iconSize: 18,
+                  style: IconButton.styleFrom(
+                      minimumSize: const Size(36, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  icon: Icon(Icons.more_vert, color: small?.color),
+                  onSelected: (key) => menu.firstWhere((m) => m.$1 == key).$3(),
+                  itemBuilder: (_) => [
+                    for (final (key, label, _) in menu)
+                      PopupMenuItem(value: key, child: Text(label)),
+                  ],
                 ),
             ]),
           const SizedBox(height: 4),
@@ -530,7 +575,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
             style: c.deleted || c.hidden
                 ? theme.textTheme.bodyMedium
                     ?.copyWith(color: theme.disabledColor)
-                : theme.textTheme.bodyMedium,
+                : theme.textTheme.bodyLarge
+                    ?.copyWith(fontSize: 15, height: 1.5),
           ),
           if (c.imageId != null && !c.deleted && !c.hidden)
             CommentPhoto(
@@ -545,24 +591,26 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 }
 
-/// 댓글 줄 오른쪽의 작은 글자 버튼(답글, 수정, 삭제).
-class _CommentAction extends StatelessWidget {
-  const _CommentAction({required this.label, required this.onTap});
+/// 댓글 줄 오른쪽의 작은 아이콘 버튼(답글). 이름은 길게 누르면 보입니다.
+class _CommentIcon extends StatelessWidget {
+  const _CommentIcon(
+      {required this.icon, required this.tooltip, required this.onTap});
 
-  final String label;
+  final IconData icon;
+  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(44, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: Theme.of(context).textTheme.bodySmall,
-      ),
+    return IconButton(
+      tooltip: tooltip,
+      iconSize: 18,
+      style: IconButton.styleFrom(
+          minimumSize: const Size(36, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      color: ArticleTile.metaStyle(context)?.color,
+      icon: Icon(icon),
       onPressed: onTap,
-      child: Text(label),
     );
   }
 }

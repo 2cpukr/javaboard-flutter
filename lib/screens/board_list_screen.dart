@@ -2,161 +2,46 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
-import '../config.dart';
-import '../widgets/home_sections.dart';
-import '../widgets/site_banners.dart';
-import '../widgets/site_popups.dart';
+import '../widgets/favorite_boards.dart';
 import 'article_list_screen.dart';
-import 'attendance_screen.dart';
-import 'games_screen.dart';
-import 'login_screen.dart';
-import 'my_profile_screen.dart';
-import 'notifications_screen.dart';
+import 'article_screen.dart';
+import 'home_shell.dart';
 import 'search_screen.dart';
 
-/// 첫 화면: 바로가기(출석체크·미니 게임), 인기글·최근 글, 게시판 목록(그룹별).
-class BoardListScreen extends StatefulWidget {
+/// 게시판 탭: 관리자가 앱 설정에서 고른 게시판은 최근 글 상자로, 나머지는 이름만.
+/// 내 게시판(별)은 게시판 목록 화면 위에서 넣고 뺍니다.
+class BoardListScreen extends StatelessWidget {
   const BoardListScreen({
     super.key,
     required this.session,
-    this.config = const JavaboardConfig(),
+    required this.data,
+    required this.favorites,
+    required this.onReload,
   });
 
   final Session session;
-  final JavaboardConfig config;
-
-  @override
-  State<BoardListScreen> createState() => _BoardListScreenState();
-}
-
-class _BoardListScreenState extends State<BoardListScreen> {
-  late Future<List<BoardGroup>> _boards = _load();
-
-  Future<List<BoardGroup>> _load() async {
-    final json = await widget.session.api.get('/api/v1/boards') as List;
-    return json.map((g) => BoardGroup.from(g as Map<String, dynamic>)).toList();
-  }
-
-  /// 최근 글·인기글. 못 불러와도 게시판 목록은 그대로 보입니다.
-  late Future<Map<String, dynamic>?> _home = _loadHome();
-
-  Future<Map<String, dynamic>?> _loadHome() async {
-    try {
-      return await widget.session.api.get('/api/v1/home')
-          as Map<String, dynamic>;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _reload() => setState(() {
-        _boards = _load();
-        _home = _loadHome();
-      });
-
-  void _push(WidgetBuilder builder) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: builder));
-
-  int _unread = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(_loadUnread);
-    _loadUnread();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) SitePopups.show(context, widget.session, home: true);
-    });
-  }
-
-  @override
-  void dispose() {
-    widget.session.removeListener(_loadUnread);
-    super.dispose();
-  }
-
-  /// 안 읽은 알림 수(종 아이콘의 숫자). 로그인 상태가 바뀌거나 새로 고칠 때 다시 셉니다.
-  Future<void> _loadUnread() async {
-    var unread = 0;
-    if (widget.session.signedIn) {
-      try {
-        final json = await widget.session.api
-            .get('/api/v1/notifications/unread-count') as Map<String, dynamic>;
-        unread = (json['unread'] as num?)?.toInt() ?? 0;
-      } catch (_) {}
-    }
-    if (mounted && unread != _unread) setState(() => _unread = unread);
-  }
+  final HomeData data;
+  final FavoriteBoards favorites;
+  final VoidCallback onReload;
 
   @override
   Widget build(BuildContext context) {
-    final session = widget.session;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.config.appName),
+        title: const Text('게시판'),
         actions: [
-          for (final menu in widget.config.menus)
-            IconButton(
-              tooltip: menu.label,
-              icon: Icon(menu.icon),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (context) => menu.builder(context, session))),
-            ),
           IconButton(
             tooltip: '검색',
             icon: const Icon(Icons.search),
-            onPressed: () => _push((_) => SearchScreen(session: session)),
-          ),
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => session.signedIn
-                ? IconButton(
-                    tooltip: _unread > 0 ? '알림 (안 읽음 $_unread)' : '알림',
-                    icon: Badge(
-                      isLabelVisible: _unread > 0,
-                      label: Text(_unread > 99 ? '99+' : '$_unread'),
-                      child: const Icon(Icons.notifications_outlined),
-                    ),
-                    onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) =>
-                              NotificationsScreen(session: session)));
-                      _loadUnread();
-                    },
-                  )
-                : const SizedBox.shrink(),
-          ),
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => session.signedIn
-                ? IconButton(
-                    tooltip: '내 정보',
-                    icon: const Icon(Icons.account_circle),
-                    onPressed: () async {
-                      await Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => MyProfileScreen(session: session)));
-                      _reload();
-                    },
-                  )
-                : TextButton(
-                    onPressed: () async {
-                      final ok = await Navigator.of(context).push<bool>(
-                          MaterialPageRoute(
-                              builder: (_) => LoginScreen(session: session)));
-                      if (ok == true) _reload();
-                    },
-                    child: const Text('로그인'),
-                  ),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SearchScreen(session: session))),
           ),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async {
-          _reload();
-          _loadUnread();
-        },
+        onRefresh: () async => onReload(),
         child: FutureBuilder<List<BoardGroup>>(
-          future: _boards,
+          future: data.boards,
           builder: (context, snap) {
             if (snap.hasError) {
               return ListView(children: [
@@ -170,68 +55,176 @@ class _BoardListScreenState extends State<BoardListScreen> {
             if (!snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
-            return ListView(
-              children: [
-                SiteBanners(session: session, slot: 'HOME_TOP'),
-                ListenableBuilder(
-                  listenable: session,
-                  builder: (context, _) =>
-                      session.attendance || session.miniGames
-                          ? Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                              child: Row(children: [
-                                if (session.attendance)
-                                  Expanded(
-                                    child: FilledButton.tonalIcon(
-                                      icon: const Icon(Icons.event_available),
-                                      label: const Text('출석체크'),
-                                      onPressed: () => _push((_) =>
-                                          AttendanceScreen(session: session)),
-                                    ),
-                                  ),
-                                if (session.attendance && session.miniGames)
-                                  const SizedBox(width: 12),
-                                if (session.miniGames)
-                                  Expanded(
-                                    child: FilledButton.tonalIcon(
-                                      icon: const Icon(Icons.sports_esports),
-                                      label: const Text('미니 게임'),
-                                      onPressed: () => _push(
-                                          (_) => GamesScreen(session: session)),
-                                    ),
-                                  ),
-                              ]),
-                            )
-                          : const SizedBox.shrink(),
-                ),
-                FutureBuilder<Map<String, dynamic>?>(
-                  future: _home,
-                  builder: (context, home) =>
-                      HomeSections(session: session, home: home.data),
-                ),
-                for (final group in snap.data!) ...[
-                  if (group.name.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                      child: Text(group.name,
-                          style: Theme.of(context).textTheme.labelLarge),
-                    ),
-                  for (final board in group.boards)
-                    ListTile(
-                      title: Text(board.name),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              ArticleListScreen(session: session, board: board),
-                        ),
-                      ),
-                    ),
-                ],
-              ],
+            return FutureBuilder<Map<String, dynamic>?>(
+              future: data.home,
+              builder: (context, home) => ListenableBuilder(
+                listenable: favorites,
+                builder: (context, _) =>
+                    _list(context, snap.data!, _recent(home.data)),
+              ),
             );
           },
         ),
       ),
+    );
+  }
+
+  /// 게시판 코드 → 상자에 보일 글(GET /api/v1/home의 groups).
+  static Map<String, List<Map<String, dynamic>>> _recent(
+      Map<String, dynamic>? home) {
+    final recent = <String, List<Map<String, dynamic>>>{};
+    for (final group in (home?['groups'] as List?) ?? const []) {
+      for (final board in (group as Map)['boards'] as List? ?? const []) {
+        recent['${board['code']}'] =
+            ((board['articles'] as List?) ?? const []).cast();
+      }
+    }
+    return recent;
+  }
+
+  Widget _list(BuildContext context, List<BoardGroup> groups,
+      Map<String, List<Map<String, dynamic>>> recent) {
+    final theme = Theme.of(context);
+    final label = theme.textTheme.labelMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final boxed = [
+      for (final group in groups)
+        for (final board in group.boards)
+          if (recent.containsKey(board.code)) board
+    ];
+    final rest = [
+      for (final group in groups)
+        (
+          group.name,
+          [
+            for (final board in group.boards)
+              if (!recent.containsKey(board.code)) board
+          ]
+        )
+    ].where((g) => g.$2.isNotEmpty).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      children: [
+        for (final board in boxed)
+          _BoardBox(
+              session: session,
+              board: board,
+              rows: recent[board.code]!,
+              favorites: favorites),
+        for (final (name, boards) in rest) ...[
+          if (name.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+              child: Text(name, style: label),
+            ),
+          for (final board in boards)
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 8),
+              title: Text(board.name),
+              onTap: () => _open(context, board),
+            ),
+        ],
+      ],
+    );
+  }
+
+  void _open(BuildContext context, BoardItem board) =>
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ArticleListScreen(
+              session: session, board: board, favorites: favorites)));
+}
+
+/// 게시판 하나의 상자: 작은 회색 이름, 최근 글 몇 줄(제목·댓글 수·날짜).
+class _BoardBox extends StatelessWidget {
+  const _BoardBox({
+    required this.session,
+    required this.board,
+    required this.rows,
+    required this.favorites,
+  });
+
+  final Session session;
+  final BoardItem board;
+  final List<Map<String, dynamic>> rows;
+  final FavoriteBoards favorites;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final small = theme.textTheme.bodySmall;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ArticleListScreen(
+                  session: session, board: board, favorites: favorites))),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 4, 2),
+            child: Row(children: [
+              Expanded(
+                child: Text(board.name,
+                    style: theme.textTheme.labelLarge
+                        ?.copyWith(color: colors.onSurfaceVariant)),
+              ),
+              Icon(Icons.chevron_right,
+                  size: 20, color: colors.onSurfaceVariant),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ),
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text('아직 글이 없습니다.', style: small),
+          ),
+        for (final row in rows)
+          InkWell(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ArticleScreen(
+                    session: session,
+                    boardCode: board.code,
+                    articleId: (row['id'] as num).toInt()))),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+              child: Row(children: [
+                if (row['secret'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Icon(Icons.lock_outline,
+                        size: 14, semanticLabel: '비밀글', color: small?.color),
+                  ),
+                Expanded(
+                  child: Text('${row['title']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15)),
+                ),
+                if (((row['comments'] as num?)?.toInt() ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text('${row['comments']}',
+                        semanticsLabel: '댓글 ${row['comments']}',
+                        style: small?.copyWith(color: colors.primary)),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Text('${row['date'] ?? ''}',
+                      style: small?.copyWith(color: colors.outline)),
+                ),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 6),
+      ]),
     );
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/favorite_boards.dart';
+import '../widgets/feed_row.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
@@ -11,13 +13,24 @@ import 'article_write_screen.dart';
 /// 게시판의 글 목록. 아래로 스크롤하면 다음 페이지를 불러옵니다.
 class ArticleListScreen extends StatefulWidget {
   const ArticleListScreen(
-      {super.key, required this.session, required this.board, this.author});
+      {super.key,
+      required this.session,
+      required this.board,
+      this.author,
+      this.write = false,
+      this.favorites});
 
   final Session session;
   final BoardItem board;
 
   /// 주면 이 회원이 이 게시판에 쓴 글만 보입니다(회원 메뉴의 "쓴 글 보기").
   final Author? author;
+
+  /// 열자마자 글쓰기 화면을 엽니다(첫 화면의 글쓰기 버튼에서 게시판을 고른 때).
+  final bool write;
+
+  /// 주면 앱 바에 내 게시판 별을 둡니다.
+  final FavoriteBoards? favorites;
 
   @override
   State<ArticleListScreen> createState() => _ArticleListScreenState();
@@ -83,8 +96,20 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 내 권한(글쓰기 버튼을 보일지). 로그인 상태가 바뀌면 다시 불러옵니다.
   Future<void> _loadInfo() async {
     final info = await BoardInfo.load(widget.session.api, widget.board.code);
-    if (mounted) setState(() => _info = info);
+    if (!mounted) return;
+    setState(() => _info = info);
+    if (widget.write && !_wrote) {
+      _wrote = true;
+      if (info.canWrite) {
+        await _write();
+      } else {
+        toast(context, '이 게시판에는 글을 쓸 수 없습니다.');
+      }
+    }
   }
+
+  /// [ArticleListScreen.write]로 글쓰기 화면을 이미 열었는지.
+  bool _wrote = false;
 
   Future<void> _open(int id, [String? boardCode]) async {
     final deleted = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -208,13 +233,32 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   @override
   Widget build(BuildContext context) {
     final api = widget.session.api;
-    final small = Theme.of(context).textTheme.bodySmall;
+    final small = ArticleTile.metaStyle(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.author == null
             ? widget.board.name
             : '${widget.author!.name}님의 글'),
         actions: [
+          if (widget.favorites != null && widget.author == null)
+            ListenableBuilder(
+              listenable: widget.favorites!,
+              builder: (context, _) {
+                final on = widget.favorites!.contains(widget.board.code);
+                return IconButton(
+                  tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
+                  icon: Icon(on ? Icons.star : Icons.star_border,
+                      color: on ? Theme.of(context).colorScheme.primary : null),
+                  onPressed: () async {
+                    if (!await widget.favorites!.toggle(widget.board) &&
+                        context.mounted) {
+                      toast(
+                          context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
+                    }
+                  },
+                );
+              },
+            ),
           if (widget.author == null)
             IconButton(
               tooltip: _searching ? '검색 닫기' : '검색',
@@ -305,11 +349,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (n.metrics.extentAfter < 400) _more();
             return false;
           },
-          child: ListView.separated(
+          child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             itemCount: _rows.length + 2,
-            separatorBuilder: (_, i) =>
-                i == 0 ? const SizedBox.shrink() : const Divider(height: 1),
             itemBuilder: (context, i) {
               // 맨 위는 게시판 상단 배너(없으면 빈 칸).
               if (i == 0) {
@@ -340,32 +382,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     : const SizedBox(height: 24);
               }
               final row = _rows[i];
-              return ListTile(
-                contentPadding: EdgeInsets.only(
-                    left: 16.0 + 12 * row.depth.clamp(0, 4), right: 16),
-                leading: row.notice ? const Icon(Icons.campaign) : null,
-                title: Text.rich(
-                  TextSpan(children: [
-                    if (row.secret)
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Icon(Icons.lock_outline,
-                              size: 16,
-                              semanticLabel: '비밀글',
-                              color: Theme.of(context).hintColor),
-                        ),
-                      ),
-                    TextSpan(
-                        text: row.comments > 0
-                            ? '${row.title} [${row.comments}]'
-                            : row.title),
-                  ]),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Row(children: [
+              final oneLine = _info.oneLine && row.boardCode == null;
+              return ArticleTile(
+                title: row.title,
+                titleLines: oneLine ? 4 : 1,
+                comments: row.comments,
+                secret: row.secret,
+                notice: row.notice,
+                depth: row.depth,
+                meta: Row(children: [
                   Flexible(
                       child: MemberName(row.author,
                           api: api,
@@ -374,12 +399,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                           board: widget.board,
                           style: small)),
                   Text(
-                      ' · ${row.date}'
-                      '${_info.oneLine ? '' : ' · 조회 ${row.views}'}'
-                      '${row.recommends > 0 ? ' · 추천 ${row.recommends}' : ''}',
+                      '  ${row.date}'
+                      '${_info.oneLine ? '' : '  조회 ${row.views}'}',
                       style: small),
+                  if (row.recommends > 0) MetaCount.recommends(row.recommends),
                 ]),
-                trailing: _info.oneLine && row.mine && row.boardCode == null
+                trailing: oneLine && row.mine
                     ? PopupMenuButton<String>(
                         tooltip: '내 글',
                         onSelected: (v) =>
@@ -391,21 +416,22 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       )
                     : row.badge == null
                         ? null
-                        : Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text('${row.badge!['text']}'),
-                            backgroundColor: row.badge!['done'] == true
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .tertiaryContainer,
+                        : Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text('${row.badge!['text']}'),
+                              backgroundColor: row.badge!['done'] == true
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .tertiaryContainer,
+                            ),
                           ),
                 // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
-                onTap: _info.oneLine && row.boardCode == null
-                    ? null
-                    : () => _open(row.id, row.boardCode),
+                onTap: oneLine ? null : () => _open(row.id, row.boardCode),
               );
             },
           ),
