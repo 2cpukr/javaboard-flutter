@@ -24,6 +24,14 @@ class Session extends ChangeNotifier {
   /// 출석체크가 켜졌는지(GET /api/v1/app의 attendance). 켜졌으면 첫 화면에 출석체크 버튼.
   bool get attendance => _appInfo?['attendance'] == true;
 
+  /// 포인트 선물하기가 켜졌는지(GET /api/v1/app의 pointGift). 켜졌으면 이름 메뉴와
+  /// 내 포인트 화면에 선물하기를 둡니다.
+  bool get pointGift => _appInfo?['pointGift'] == true;
+
+  /// 회원 차단이 켜졌는지(GET /api/v1/app의 memberBlocks). 꺼졌으면 차단하기를 묻지
+  /// 않고 숨깁니다(이미 차단한 회원은 차단 관리에서 풀 수 있음).
+  bool get memberBlocks => _appInfo?['memberBlocks'] == true;
+
   /// 글 본문·댓글 최대 글자 수(관리자 설정). 모르면 0(세지 않음).
   int get maxContentLength =>
       (_appInfo?['maxContentLength'] as num?)?.toInt() ?? 0;

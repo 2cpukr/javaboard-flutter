@@ -13,7 +13,9 @@ import 'package:javaboard_app/screens/message_screen.dart';
 import 'package:javaboard_app/screens/message_write_screen.dart';
 import 'package:javaboard_app/screens/messages_screen.dart';
 import 'package:javaboard_app/screens/my_activity_screen.dart';
+import 'package:javaboard_app/screens/point_gift_screen.dart';
 import 'package:javaboard_app/screens/points_screen.dart';
+import 'package:javaboard_app/widgets/member_menu.dart';
 import 'package:javaboard_app/screens/rankings_screen.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
@@ -130,6 +132,7 @@ void main() {
           'title': '제목',
           'content': '내용',
           'canAnswer': true,
+          'blockable': true,
         });
       }
       return req.url.path.endsWith('/blocks') ? _json([]) : _json({'count': 1});
@@ -194,13 +197,25 @@ void main() {
         blocks = [];
         return _json(null, 204);
       }
+      if (req.url.path.endsWith('/allowed')) {
+        return _json({
+          'enabled': true,
+          'allowed': true,
+          'cost': 1000,
+          'rules': ['한 명을 차단할 때 포인트 1,000점이 빠집니다.'],
+        });
+      }
       return _json(blocks);
-    });
+    }, info: {'memberBlocks': true});
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
     await tester.pumpAndSettle();
     expect(find.text('도배꾼'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '광고쟁이');
-    await tester.tap(find.widgetWithText(TextButton, '차단'));
+    expect(find.text('· 한 명을 차단할 때 포인트 1,000점이 빠집니다.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '광고쟁이');
+    await tester.tap(find.widgetWithText(FilledButton, '차단하기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('포인트 1,000점이 빠집니다.'), findsWidgets);
+    await tester.tap(find.widgetWithText(FilledButton, '차단'));
     await tester.pumpAndSettle();
     expect(log, contains('POST /api/v1/messages/blocks {"nickname":"광고쟁이"}'));
     await tester.tap(find.text('차단 풀기'));
@@ -306,7 +321,7 @@ void main() {
         'page': 1,
         'totalPages': 1,
       });
-    });
+    }, info: {'memberBlocks': true, 'pointGift': true});
     await tester.pumpWidget(MaterialApp(
         home: ArticleListScreen(
             session: session, board: const BoardItem('free', '자유'))));
@@ -314,7 +329,8 @@ void main() {
     await tester.tap(find.text('철수'));
     await tester.pumpAndSettle();
     expect(find.text('쪽지 보내기'), findsOneWidget);
-    expect(find.text('차단하기'), findsOneWidget);
+    expect(find.text('포인트 선물하기'), findsOneWidget);
+    expect(log, contains('GET /api/v1/messages/blocks/allowed?member=k1'));
     await tester.tap(find.text('쓴 글 보기'));
     await tester.pumpAndSettle();
     expect(find.text('철수님의 글'), findsOneWidget);
@@ -455,5 +471,148 @@ void main() {
     await tester.tap(find.text('지난달'));
     await tester.pumpAndSettle();
     expect(log.last, 'GET /api/v1/rankings?period=month');
+  });
+
+  testWidgets('이름 메뉴: 차단 조건을 채울 때만 차단하기, 차단 기능이 꺼졌으면 묻지 않음', (tester) async {
+    const author = Author(name: '철수', key: 'k1');
+    for (final (info, allowed, shown) in [
+      ({'memberBlocks': false}, true, false),
+      ({'memberBlocks': true}, false, false),
+      ({'memberBlocks': true}, true, true),
+    ]) {
+      final log = <String>[];
+      final session = await _signedIn(
+          log,
+          (req) async => req.method == 'POST'
+              ? _json([], 201)
+              : _json({'enabled': true, 'allowed': allowed, 'cost': 1000}),
+          info: info);
+      late BuildContext ctx;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+        ctx = context;
+        return const Scaffold();
+      })));
+      showMemberMenu(ctx, session, author);
+      await tester.pumpAndSettle();
+      expect(find.text('차단하기'), shown ? findsOneWidget : findsNothing);
+      expect(log.any((l) => l.contains('/allowed')), info['memberBlocks']);
+      expect(find.text('포인트 선물하기'), findsNothing);
+      if (shown) {
+        await tester.tap(find.text('차단하기'));
+        await tester.pumpAndSettle();
+        expect(
+            find.text('철수님을 차단할까요? 서로 쪽지를 보낼 수 없고 글·댓글 내용이 가려집니다. '
+                '포인트 1,000점이 빠집니다.'),
+            findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, '차단'));
+        await tester.pumpAndSettle();
+        expect(log, contains('POST /api/v1/messages/blocks {"nickname":"철수"}'));
+      }
+    }
+  });
+
+  testWidgets('차단 관리: 차단 기능이 꺼져도 이미 차단한 회원은 푼다', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(
+        log,
+        (req) async => req.method == 'DELETE'
+            ? _json(null, 204)
+            : _json([
+                {'key': 'k1', 'name': '도배꾼', 'since': '12-19'}
+              ]));
+    await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('지금은 회원 차단을 쓰지 않아'), findsOneWidget);
+    expect(find.text('차단하기'), findsNothing);
+    expect(log.any((l) => l.contains('/allowed')), isFalse);
+    await tester.tap(find.text('차단 풀기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '차단 풀기'));
+    await tester.pumpAndSettle();
+    expect(log, contains('DELETE /api/v1/messages/blocks/k1'));
+  });
+
+  testWidgets('차단 관리: 조건을 못 채우면 규칙과 안내만', (tester) async {
+    final session = await _signedIn(
+        [],
+        (req) async => req.url.path.endsWith('/allowed')
+            ? _json({
+                'enabled': true,
+                'allowed': false,
+                'rules': ['가입한 지 90일이 지나야 차단할 수 있습니다.'],
+              })
+            : _json([]),
+        info: {'memberBlocks': true});
+    await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('· 가입한 지 90일이 지나야 차단할 수 있습니다.'), findsOneWidget);
+    expect(find.text('지금은 차단 규칙을 채우지 못해 회원을 차단할 수 없습니다.'), findsOneWidget);
+    expect(find.text('차단하기'), findsNothing);
+  });
+
+  testWidgets('포인트 선물하기: 합계를 보이고, 모자라면 알리고, 보낸다', (tester) async {
+    final log = <String>[];
+    final session = await _signedIn(log, (req) async {
+      if (req.method == 'POST') {
+        return _json(
+            {'nickname': '철수', 'points': 10000, 'fee': 1000, 'balance': 1445},
+            201);
+      }
+      return _json({
+        'balance': 12450,
+        'rules': {
+          'feePercent': 10,
+          'limitDays': 3,
+          'limitCount': 1,
+          'min': 1000,
+          'max': 50000,
+          'minLevel': 2,
+          'messageCost': 5,
+        },
+        'giftsLeft': 1,
+      });
+    }, info: {'pointGift': true});
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: PointGiftScreen(session: session, to: '철수'))));
+    await tester.pumpAndSettle();
+    expect(find.text('3일에 1번 (남은 1번)'), findsOneWidget);
+    expect(find.text('1,000~50,000점'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '20000');
+    await tester.pump();
+    expect(
+        find.text(
+            '받는 회원 +20,000점, 내 포인트 −22,000점 (수수료 2,000점 포함) · 9,550점 모자랍니다'),
+        findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '10000');
+    await tester.enterText(find.byType(TextField).at(2), '고마워요');
+    await tester.pump();
+    expect(find.text('받는 회원 +10,000점, 내 포인트 −11,005점 (수수료 1,000점, 쪽지 5점 포함)'),
+        findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '선물하기'));
+    await tester.pumpAndSettle();
+    expect(
+        log,
+        contains(
+            'POST /api/v1/me/points/gift {"nickname":"철수","points":10000,"message":"고마워요"}'));
+  });
+
+  testWidgets('내 포인트: 선물하기가 켜졌을 때만 버튼', (tester) async {
+    for (final on in [false, true]) {
+      final session = await _signedIn(
+          [],
+          (req) async => _json({
+                'balance': 1200,
+                'rows': [],
+                'page': 1,
+                'totalPages': 1,
+                'total': 0
+              }),
+          info: {'pointGift': on});
+      await tester
+          .pumpWidget(MaterialApp(home: PointsScreen(session: session)));
+      await tester.pumpAndSettle();
+      expect(find.text('1,200점'), findsOneWidget);
+      expect(find.text('선물하기'), on ? findsOneWidget : findsNothing);
+    }
   });
 }
