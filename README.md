@@ -144,9 +144,31 @@ Future<void> main() => runJavaboard(JavaboardConfig(
 
 ## 테스트
 
+테스트는 분류마다 폴더가 따로 있고(웹 javaboard와 같은 이름), PR과 main마다 GitHub이 분류별로 돌립니다(`.github/workflows/tests.yml`). 문서(`*.md`)만 바꾼 PR은 돌지 않습니다. 새 테스트는 꼭 이 폴더 중 하나에 둡니다.
+
+| 분류 | 폴더 | 보는 것 |
+| --- | --- | --- |
+| 기능 | `test/feature` | 버튼과 화면이 할 일을 하는지, 서버에 맞게 보내는지 |
+| 성능 | `test/performance` | 서버에 묻는 횟수, 긴 목록에서 한 번에 그리는 줄 수 |
+| 화면 | `test/screen` | 작은 폰·큰 글자에서 넘치지 않는지, 접근성(버튼 이름·크기, 글자 대비) |
+| 보안 | `test/security` | 토큰을 보내는 곳, 위험한 링크·스크립트, https |
+| 데이터 | `test/data` | 서버 JSON 읽기, 토큰 갱신, 기기에 저장하는 것 |
+| 가상 폰 | `integration_test` | 가상 안드로이드 폰에서 진짜 서버에 가입·로그인·글·댓글 쓰기 |
+
 ```bash
-flutter test
+flutter analyze --no-fatal-infos
+flutter test                     # 분류 모두
+flutter test test/screen         # 한 분류만
 ```
+
+가상 폰 테스트를 내 컴퓨터에서 돌리려면 안드로이드 폴더를 만들고(위 4단계) 에뮬레이터를 켠 뒤 시험 서버를 띄웁니다(리눅스·맥·WSL, Java 25와 `jq` 필요. 8080 포트를 씀).
+
+```bash
+tool/test_server.sh /tmp/javaboard-test   # 최신 javaboard 체험판과 시험 게시판
+flutter test integration_test
+```
+
+알림, 카메라, SNS 로그인, 아이폰은 자동으로 보지 않으므로 실제 폰에서 확인합니다.
 
 ## 폴더
 

@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/widgets/auth_image.dart';
+import 'package:javaboard_app/widgets/feed_row.dart';
+
+import '../support/fake_server.dart';
+
+/// 성능은 시간 대신 "서버에 몇 번 묻는지"와 "한 번에 몇 줄을 그리는지"를 잽니다
+/// (시간은 돌리는 컴퓨터에 따라 달라 가끔 실패함).
+void main() {
+  testWidgets('첫 화면: 필요한 것만 한 번씩 묻고, 열지 않은 탭은 묻지 않는다', (tester) async {
+    phone(tester);
+    final server = FakeServer();
+    await show(tester, HomeShell(session: await server.session()));
+    expect(server.asked..sort(), [
+      'GET /api/v1/banners?slot=HOME_TOP',
+      'GET /api/v1/boards',
+      'GET /api/v1/home',
+      'GET /api/v1/messages/unread-count',
+      'GET /api/v1/notifications/unread-count',
+      'GET /api/v1/popups?home=true',
+    ]);
+  });
+
+  testWidgets('글 목록: 열 때 첫 쪽만, 끝까지 내리면 쪽마다 한 번씩만 묻는다', (tester) async {
+    phone(tester);
+    final server = FakeServer();
+    await show(
+        tester,
+        ArticleListScreen(
+            session: await server.session(),
+            board: const BoardItem('free', '자유게시판')));
+    List<String> pages() => [
+          for (final a in server.asked)
+            if (a.startsWith('GET /api/v1/boards/free/articles?')) a
+        ];
+    expect(pages(), ['GET /api/v1/boards/free/articles?page=1']);
+    for (var i = 0; i < 30; i++) {
+      await tester.fling(
+          find.byType(ListView).first, const Offset(0, -2000), 5000);
+      await tester.pumpAndSettle();
+    }
+    expect(pages(), [
+      for (var page = 1; page <= 5; page++)
+        'GET /api/v1/boards/free/articles?page=$page'
+    ]);
+    // 100줄을 받았어도 화면 근처의 줄만 그립니다.
+    expect(find.byType(ArticleTile, skipOffstage: false).evaluate().length,
+        lessThan(40));
+  });
+
+  testWidgets('글 보기: 댓글이 500개여도 화면 근처의 댓글만 그린다', (tester) async {
+    phone(tester);
+    final server = FakeServer(comments: 500);
+    await show(
+        tester,
+        ArticleScreen(
+            session: await server.session(), boardCode: 'free', articleId: 7));
+    expect(find.byType(MemberName, skipOffstage: false).evaluate().length,
+        lessThan(40));
+    expect(server.asked.where((a) => a.contains('/articles/7')), hasLength(1));
+  });
+
+  testWidgets('사진: 화면을 다시 그려도 한 번만 받는다', (tester) async {
+    var asked = 0;
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((_) async {
+          asked++;
+          return http.Response.bytes([1], 200);
+        }));
+    for (var i = 0; i < 3; i++) {
+      await show(tester, Scaffold(body: AuthImage('/a.png', api: api)));
+    }
+    expect(asked, 1);
+  });
+}
