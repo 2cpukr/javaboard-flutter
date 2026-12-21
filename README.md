@@ -48,7 +48,7 @@ git clone https://github.com/2cpukr/javaboard-flutter.git
 cd javaboard-flutter
 flutter create --org com.javaboard --project-name javaboard_app .
 flutter pub get
-dart run flutter_launcher_icons   # 앱 아이콘({ java board }) 적용
+dart run icons_launcher:create   # 앱 아이콘({ java board }) 적용
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 ```
 
