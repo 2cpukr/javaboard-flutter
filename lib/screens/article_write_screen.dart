@@ -1,12 +1,14 @@
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
-import '../widgets/upload_toast.dart';
+import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/upload_toast.dart';
 
 /// 글쓰기·답글·수정 화면. 본문은 글자로 쓰고(편집기 게시판은 서버가 문단으로 바꿈),
 /// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
@@ -55,7 +57,23 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   final _fileButton = GlobalKey();
   String? _error;
 
+  /// 화면을 열 때의 글자들. 지금과 다르면 쓰던 글이 있는 것입니다.
+  late final List<String> _opened;
+
   ArticleDetail? get _editing => widget.editing;
+
+  List<String> get _typed => [
+        _title.text,
+        _content.text,
+        for (final extra in _extras.values) extra.text,
+      ];
+
+  /// 나가면 사라지는 것이 있는지(글자, 붙인 파일, 뺀 첨부, 비밀글 고르기).
+  bool get _changed =>
+      _files.isNotEmpty ||
+      _removed.isNotEmpty ||
+      _secret != (_editing?.secret ?? false) ||
+      !listEquals(_typed, _opened);
 
   /// 편집기로 쓴 글을 앱에서 고치면 서식(굵게, 본문 속 사진 등)이 사라집니다.
   bool get _losesFormat => _editing?.html != null;
@@ -63,7 +81,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   @override
   void initState() {
     super.initState();
-    _content.addListener(() => setState(() {}));
+    _opened = _typed;
+    for (final field in [_title, _content, ..._extras.values]) {
+      field.addListener(() => setState(() {}));
+    }
   }
 
   @override
@@ -154,6 +175,14 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     );
   }
 
+  /// 쓰던 글이 있는데 뒤로 가면 먼저 묻습니다.
+  Future<void> _leave() async {
+    final leave = await confirm(
+        context, _editing != null ? '고치던 내용을 버릴까요?' : '쓰던 글을 버릴까요?',
+        action: '버리기', keep: '계속 쓰기');
+    if (leave && mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _submit() async {
     if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) {
       setState(() => _error = '제목과 내용을 입력해 주세요.');
@@ -211,14 +240,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final max = widget.session.maxContentLength;
-    final length = _content.text.length;
-    final kept = [
-      ...?_editing?.images,
-      ...?_editing?.files,
-    ].where((file) => !_removed.contains(file.id)).toList();
-    return Scaffold(
+    final scaffold = Scaffold(
       appBar: AppBar(
         title: Text(_heading),
         actions: [
@@ -235,117 +257,149 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_losesFormat)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '웹 편집기로 쓴 글입니다. 앱에서 저장하면 글자만 남고 서식과 본문 속 사진은 사라집니다.',
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
-              ),
-            ),
-          TextField(
-            controller: _title,
-            maxLength: 200,
-            decoration: const InputDecoration(
-                label: RequiredLabel('제목'), counterText: ''),
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _content,
-            minLines: 10,
-            maxLines: null,
-            decoration: InputDecoration(
-              label: const RequiredLabel('내용'),
-              alignLabelWithHint: true,
-              border: const OutlineInputBorder(),
-              counterText: max > 0 ? '$length / $max' : null,
-              counterStyle: max > 0 && length > max
-                  ? TextStyle(color: theme.colorScheme.error)
-                  : null,
-            ),
-          ),
-          for (final field in _fields) ...[
-            const SizedBox(height: 12),
-            _fieldInput(field),
-          ],
-          if (widget.board.secretChoice)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.lock_outline),
-              title: const Text('비밀글'),
-              subtitle: const Text('나와 게시판 관리자만 볼 수 있습니다.'),
-              value: _secret,
-              onChanged: _busy ? null : (v) => setState(() => _secret = v),
-            ),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            OutlinedButton.icon(
-              key: _fileButton,
-              onPressed: _busy ? null : _pickFiles,
-              icon: const Icon(Icons.attach_file),
-              label: const Text('사진·파일'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _takePhoto,
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('사진 찍기'),
-            ),
-          ]),
-          for (final file in kept)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.insert_drive_file_outlined),
-              title:
-                  Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(file.size),
-              trailing: IconButton(
-                tooltip: '첨부 빼기',
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _removed.add(file.id)),
-              ),
-            ),
-          for (final file in _files)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.upload_file),
-              title:
-                  Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(_size(file.bytes.length)),
-              trailing: IconButton(
-                tooltip: '첨부 빼기',
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _files.remove(file)),
-              ),
-            ),
-          const RequiredNote(),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: theme.colorScheme.error)),
-            ),
-          if (_busy)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-        ],
-      ),
+      body: Column(children: [
+        // 올리기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
+        if (_error != null) _ErrorBar(_error!),
+        Expanded(child: _form(context)),
+      ]),
     );
+    return PopScope(
+      canPop: _busy || !_changed,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: scaffold,
+    );
+  }
+
+  Widget _form(BuildContext context) {
+    final theme = Theme.of(context);
+    final max = widget.session.maxContentLength;
+    final length = _content.text.length;
+    final kept = [
+      ...?_editing?.images,
+      ...?_editing?.files,
+    ].where((file) => !_removed.contains(file.id)).toList();
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      if (_losesFormat)
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.errorContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '웹 편집기로 쓴 글입니다. 앱에서 저장하면 글자만 남고 서식과 본문 속 사진은 사라집니다.',
+            style: TextStyle(color: theme.colorScheme.onErrorContainer),
+          ),
+        ),
+      TextField(
+        controller: _title,
+        maxLength: 200,
+        decoration:
+            const InputDecoration(label: RequiredLabel('제목'), counterText: ''),
+        textInputAction: TextInputAction.next,
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _content,
+        minLines: 10,
+        maxLines: null,
+        decoration: InputDecoration(
+          label: const RequiredLabel('내용'),
+          alignLabelWithHint: true,
+          border: const OutlineInputBorder(),
+          counterText: max > 0 ? '$length / $max' : null,
+          counterStyle: max > 0 && length > max
+              ? TextStyle(color: theme.colorScheme.error)
+              : null,
+        ),
+      ),
+      for (final field in _fields) ...[
+        const SizedBox(height: 12),
+        _fieldInput(field),
+      ],
+      if (widget.board.secretChoice)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.lock_outline),
+          title: const Text('비밀글'),
+          subtitle: const Text('나와 게시판 관리자만 볼 수 있습니다.'),
+          value: _secret,
+          onChanged: _busy ? null : (v) => setState(() => _secret = v),
+        ),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        OutlinedButton.icon(
+          key: _fileButton,
+          onPressed: _busy ? null : _pickFiles,
+          icon: const Icon(Icons.attach_file),
+          label: const Text('사진·파일'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _takePhoto,
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: const Text('사진 찍기'),
+        ),
+      ]),
+      for (final file in kept)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.insert_drive_file_outlined),
+          title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(file.size),
+          trailing: IconButton(
+            tooltip: '첨부 빼기',
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _removed.add(file.id)),
+          ),
+        ),
+      for (final file in _files)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.upload_file),
+          title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(_size(file.bytes.length)),
+          trailing: IconButton(
+            tooltip: '첨부 빼기',
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _files.remove(file)),
+          ),
+        ),
+      const RequiredNote(),
+      if (_busy)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+    ]);
   }
 
   static String _size(int bytes) => bytes >= 1024 * 1024
       ? '${(bytes / 1024 / 1024).toStringAsFixed(1)}MB'
       : '${(bytes / 1024).ceil()}KB';
+}
+
+/// 화면 위에 붙는 오류 안내 한 줄.
+class _ErrorBar extends StatelessWidget {
+  const _ErrorBar(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        color: colors.errorContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Text(text, style: TextStyle(color: colors.onErrorContainer)),
+      ),
+    );
+  }
 }

@@ -14,6 +14,8 @@ import 'package:javaboard_app/screens/login_screen.dart';
 import 'package:javaboard_app/screens/notifications_screen.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 
+import '../support/fake_server.dart' show phone;
+
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
       body == null ? const [] : utf8.encode(jsonEncode(body)),
       status,
@@ -107,6 +109,61 @@ void main() {
     expect(jsonDecode(sent!.body),
         {'title': '새 글', 'content': '안녕하세요', 'secret': true});
     expect(result, 77);
+  });
+
+  testWidgets('글쓰기: 쓰던 글이 있으면 뒤로 가기 전에 묻고, 없으면 그냥 나간다', (tester) async {
+    final session = await _signedIn((req) async => _json(null, 204));
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push<int>(MaterialPageRoute(
+              builder: (_) => ArticleWriteScreen(
+                  session: session,
+                  boardCode: 'free',
+                  board: BoardInfo.from(_board)))),
+          child: const Text('열기'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 글을 버릴까요?'), findsNothing);
+    expect(find.text('열기'), findsOneWidget);
+
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '오래 쓴 글');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 글을 버릴까요?'), findsOneWidget);
+    await tester.tap(find.text('계속 쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('오래 쓴 글'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('버리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('열기'), findsOneWidget);
+  });
+
+  testWidgets('글쓰기: 자판이 올라와 있어도 오류 안내가 보인다', (tester) async {
+    phone(tester);
+    tester.view.viewInsets =
+        FakeViewPadding(bottom: tester.view.physicalSize.height * 0.4);
+    addTearDown(tester.view.resetViewInsets);
+    final session = await _signedIn((req) async => _json(null, 204));
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleWriteScreen(
+            session: session,
+            boardCode: 'free',
+            board: BoardInfo.from(_board))));
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('제목과 내용을 입력해 주세요.').hitTestable(), findsOneWidget);
   });
 
   testWidgets('글 수정: 편집기 글이면 서식이 사라진다고 알리고 PUT으로 보낸다', (tester) async {
