@@ -85,7 +85,10 @@ class HomeScreen extends StatelessWidget {
           final popular = rows('popular');
           final tabs = <(String, Widget)>[
             if (popular.isNotEmpty) ('인기', _Feed(session, popular, onReload)),
-            ('최근', _Feed(session, rows('recent'), onReload)),
+            (
+              '최근',
+              _Feed(session, rows('recent'), onReload, failed: home == null)
+            ),
             ('내 게시판', _FavoriteFeed(session, favorites, onShowBoards)),
           ];
           return DefaultTabController(
@@ -275,28 +278,40 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
 
 /// 인기·최근 탭: 첫 화면 글(GET /api/v1/home) 목록. 당겨서 새로 고침.
 class _Feed extends StatelessWidget {
-  const _Feed(this.session, this.rows, this.onReload);
+  const _Feed(this.session, this.rows, this.onReload, {this.failed = false});
 
   final Session session;
   final List<Map<String, dynamic>> rows;
   final VoidCallback onReload;
 
+  /// 글이 없는 것이 아니라 서버에서 불러오지 못했는지.
+  final bool failed;
+
   @override
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: () async => onReload(),
-        child: rows.isEmpty
-            ? ListView(children: const [
-                Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
-                ),
+        child: failed
+            ? ListView(padding: const EdgeInsets.all(32), children: [
+                const Text('서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Center(
+                    child: TextButton(
+                        onPressed: onReload, child: const Text('다시 시도'))),
               ])
-            : ListView(
-                padding: const EdgeInsets.only(bottom: 88),
-                children: [
-                  for (final row in rows) FeedRow.fromHome(session, row),
-                ],
-              ),
+            : rows.isEmpty
+                ? ListView(children: const [
+                    Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
+                    ),
+                  ])
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 88),
+                    children: [
+                      for (final row in rows) FeedRow.fromHome(session, row),
+                    ],
+                  ),
       );
 }
 

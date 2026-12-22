@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
@@ -24,20 +25,37 @@ class HomeData {
 
   void reload() {
     home = _home();
-    boards = _boards();
+    // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
+    boards = _boards()..ignore();
   }
 
   /// 못 불러와도 다른 칸은 그대로 보이게 null.
   Future<Map<String, dynamic>?> _home() async {
     try {
-      return await session.api.get('/api/v1/home') as Map<String, dynamic>;
+      final home = await _ask('/api/v1/home') as Map<String, dynamic>;
+      // 앱을 켤 때: 바로가기·글쓰기 버튼도 함께 나타나게 앱 설정·로그인까지 기다립니다.
+      await session.started;
+      return home;
     } catch (_) {
       return null;
     }
   }
 
+  /// 앱을 켤 때 로그인을 확인하는 동안 먼저 묻습니다. 그사이 저장된 로그인이 끝난 것으로
+  /// 밝혀지면(401) 방문자로 한 번 더 묻습니다.
+  Future<dynamic> _ask(String path) async {
+    final starting = session.restoring;
+    try {
+      return await session.api.get(path);
+    } on ApiException catch (e) {
+      if (!starting || e.statusCode != 401) rethrow;
+      await session.started;
+      return session.api.get(path);
+    }
+  }
+
   Future<List<BoardGroup>> _boards() async {
-    final json = await session.api.get('/api/v1/boards') as List;
+    final json = await _ask('/api/v1/boards') as List;
     return json.map((g) => BoardGroup.from(g as Map<String, dynamic>)).toList();
   }
 }
@@ -78,7 +96,8 @@ class _HomeShellState extends State<HomeShell> {
     _favorites.load();
     widget.session.addListener(_loadUnread);
     _loadUnread();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.session.started;
       if (mounted) SitePopups.show(context, widget.session, home: true);
     });
   }
@@ -120,7 +139,10 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  void _reload() => setState(_data.reload);
+  void _reload() {
+    widget.session.restartIfFailed();
+    setState(_data.reload);
+  }
 
   void _select(int tab) {
     setState(() {
@@ -240,19 +262,23 @@ class SignInPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
+        // 저장된 로그인을 확인하는 동안에는 로그인하라고 하지 않습니다.
         body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(text, textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => LoginScreen(session: session))),
-                child: const Text('로그인'),
-              ),
-            ]),
-          ),
+          child: session.restoring
+              ? const CircularProgressIndicator()
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(text, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => LoginScreen(session: session))),
+                      child: const Text('로그인'),
+                    ),
+                  ]),
+                ),
         ),
       );
 }
