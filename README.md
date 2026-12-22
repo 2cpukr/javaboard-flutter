@@ -174,10 +174,10 @@ flutter test                     # 분류 모두
 flutter test test/screen         # 한 분류만
 ```
 
-가상 폰 테스트를 내 컴퓨터에서 돌리려면 안드로이드 폴더를 만들고(위 4단계) 에뮬레이터를 켠 뒤 시험 서버를 띄웁니다(리눅스·맥·WSL, Java 25와 `jq` 필요. 8080 포트를 씀).
+가상 폰 테스트를 내 컴퓨터에서 돌리려면 안드로이드 폴더를 만들고(위 4단계) 에뮬레이터를 켠 뒤 시험 서버를 띄웁니다(리눅스·맥·WSL, 도커, Java 25, `jq` 필요. 8080과 55432 포트를 씀).
 
 ```bash
-tool/test_server.sh /tmp/javaboard-test   # 최신 javaboard 체험판과 시험 게시판
+tool/test_server.sh /tmp/javaboard-test   # 최신 javaboard와 시험 게시판
 flutter test integration_test
 ```
 
