@@ -112,6 +112,10 @@ jobs:
       - name: 안드로이드 앱 만들기
         run: |
           flutter create --org "$ORG" --project-name "$PROJECT_NAME" --platforms android .
+          # 시험 서버는 http라, 개발 빌드의 웹뷰(편집기)가 http를 열 수 있게(README "4단계").
+          sed -i 's|</manifest>|    <application android:usesCleartextTraffic="true"/>\n</manifest>|' \
+            android/app/src/debug/AndroidManifest.xml
+          grep -q usesCleartextTraffic android/app/src/debug/AndroidManifest.xml
           flutter pub get --enforce-lockfile
           flutter build apk --debug --target integration_test/app_test.dart
       - name: 가상 폰을 빠르게(KVM)

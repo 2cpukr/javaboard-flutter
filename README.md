@@ -54,6 +54,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 
 - 에뮬레이터에서 `10.0.2.2`는 이 PC입니다. PC에서 javaboard 서버(8080)를 띄워 두면 됩니다.
 - 진짜 폰은 서버 주소를 PC나 시험 서버의 IP로 바꿉니다. 예: `--dart-define=API_BASE_URL=http://192.168.0.10:8080`(같은 와이파이, 개발 빌드만 http 가능).
+- 안드로이드 웹뷰는 http 주소를 막습니다. http 서버에서 웹편집기까지 열려면 만든 `android/app/src/debug/AndroidManifest.xml`의 `</manifest>` 바로 위에 `<application android:usesCleartextTraffic="true"/>`를 넣습니다(개발 빌드에만 걸리고, https를 쓰는 출시 빌드에는 필요 없음).
 
 SNS 로그인을 쓰려면 브라우저가 앱으로 돌아올 주소(`javaboard://auth`, 서버 설정 `app.sign_in_callback`)를 만든 폴더에 등록합니다. 안드로이드는 `android/app/src/main/AndroidManifest.xml`의 `MainActivity`에 `javaboard` 스킴과 `auth` 호스트의 `intent-filter`(VIEW, DEFAULT·BROWSABLE)를, iOS는 `ios/Runner/Info.plist`의 `CFBundleURLTypes`에 `javaboard` 스킴을 더합니다. 사진 찍기는 iOS `Info.plist`에 `NSCameraUsageDescription`이 있어야 합니다.
 

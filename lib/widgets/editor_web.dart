@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -49,7 +50,10 @@ class WebViewEditor implements EditorWeb {
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent,
         onWebResourceError: (error) {
-          if (error.isForMainFrame ?? false) events.onFailed();
+          if (!(error.isForMainFrame ?? false)) return;
+          // 개발 때 까닭을 볼 수 있게(예: http 주소를 막은 안드로이드).
+          if (kDebugMode) debugPrint('편집기 화면: ${error.description}');
+          events.onFailed();
         },
       ))
       ..setOnJavaScriptAlertDialog((request) => events.onTell(request.message))
