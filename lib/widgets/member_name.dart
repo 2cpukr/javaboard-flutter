@@ -17,9 +17,13 @@ class MemberName extends StatelessWidget {
       required this.signedIn,
       this.style,
       this.session,
-      this.board});
+      this.board,
+      this.roomy = false});
 
   static const iconHeight = 20.0;
+
+  /// 로그인한 사람에게 누르는 곳을 48 이상으로 둡니다(글자 크기는 그대로, 뒤에 6 띄움).
+  final bool roomy;
 
   final Author author;
   final ApiClient api;
@@ -38,7 +42,7 @@ class MemberName extends StatelessWidget {
     // 30자 닉네임도 한 줄: 넘치면 …(웹과 같음, 사용자 요청 2026-12-19).
     final text = Text(author.name,
         style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
-    final Widget label = author.icon == null
+    final Widget name = author.icon == null
         ? text
         : Tooltip(
             message: author.name,
@@ -52,6 +56,18 @@ class MemberName extends StatelessWidget {
                 filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => text,
               ),
+            ),
+          );
+    final label = !roomy || !signedIn
+        ? name
+        : ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Padding(
+                  padding: const EdgeInsets.only(right: 6), child: name),
             ),
           );
     if (!signedIn || author.key == null) return label;

@@ -58,6 +58,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
   String get _path =>
       '/api/v1/boards/${widget.boardCode}/articles/${widget.articleId}';
 
+  /// 회원 메뉴의 "쓴 글 보기"가 찾을 게시판(그 목록의 제목은 회원 이름이라 게시판 이름은 안 씀).
+  BoardItem get _boardItem => BoardItem(widget.boardCode, '');
+
   @override
   void initState() {
     super.initState();
@@ -424,6 +427,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   List<Widget> _header(BuildContext context, ArticleDetail article) {
     final theme = Theme.of(context);
     final small = ArticleTile.metaStyle(context);
+    final signedIn = widget.session.signedIn;
     return [
       Text.rich(
         TextSpan(children: [
@@ -441,23 +445,25 @@ class _ArticleScreenState extends State<ArticleScreen> {
         style: theme.textTheme.titleLarge
             ?.copyWith(fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
       ),
-      const SizedBox(height: 8),
-      Row(children: [
-        Flexible(
-            child: MemberName(article.author,
-                api: widget.session.api,
-                signedIn: widget.session.signedIn,
-                session: widget.session,
-                style: small)),
-        DefaultTextStyle.merge(
-          style: small,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('  ${article.writtenAt}${article.edited ? ' (수정됨)' : ''}'
-                '  조회 ${article.views}'),
-          ]),
-        ),
+      if (!signedIn) const SizedBox(height: 8),
+      // 한 줄에 다 안 들어가면(작은 폰, 큰 글자) 다음 줄로 내립니다.
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+        MemberName(article.author,
+            api: widget.session.api,
+            signedIn: signedIn,
+            session: widget.session,
+            board: _boardItem,
+            roomy: true,
+            style: small),
+        Text(
+            '${signedIn ? '' : '  '}${article.writtenAt}'
+            '${article.edited ? ' (수정됨)' : ''}  ',
+            style: small),
+        Text('조회 ${article.views}', style: small),
       ]),
-      Divider(height: 28, color: theme.colorScheme.surfaceContainerHigh),
+      Divider(
+          height: signedIn ? 14 : 28,
+          color: theme.colorScheme.surfaceContainerHigh),
       ArticleBody(article: article, api: widget.session.api),
       const SizedBox(height: 24),
     ];
@@ -467,6 +473,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final small = ArticleTile.metaStyle(context);
+    // 로그인하면 이름 줄이 누르기 좋게 48로 높아져, 위아래 여백을 그만큼 줄입니다.
+    final roomy = widget.session.signedIn && !c.deleted;
     final canReply = c.canReply &&
         !c.deleted &&
         !c.hidden &&
@@ -498,7 +506,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     ];
     return Container(
       margin: EdgeInsets.only(left: c.reply ? 20 : 0),
-      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, 10, 0, 10),
+      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 3 : 10, 0, 10),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(color: colors.surfaceContainerHigh),
@@ -525,11 +533,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         api: widget.session.api,
                         signedIn: widget.session.signedIn,
                         session: widget.session,
+                        board: _boardItem,
+                        roomy: true,
                         style: small?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colors.onSurface)),
                   ),
-                  Text('  ${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
+                  Text(
+                      '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
                       style: small),
                 ]),
               ),
@@ -558,7 +569,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   padding: EdgeInsets.zero,
                   iconSize: 18,
                   style: IconButton.styleFrom(
-                      minimumSize: const Size(36, 32),
+                      minimumSize: const Size(48, 48),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: Icon(Icons.more_vert, color: small?.color),
                   onSelected: (key) => menu.firstWhere((m) => m.$1 == key).$3(),
@@ -568,7 +579,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   ],
                 ),
             ]),
-          const SizedBox(height: 4),
+          if (!roomy) const SizedBox(height: 4),
           Text(
             c.deleted
                 ? '삭제된 댓글입니다.'
@@ -609,7 +620,7 @@ class _CommentIcon extends StatelessWidget {
       tooltip: tooltip,
       iconSize: 18,
       style: IconButton.styleFrom(
-          minimumSize: const Size(36, 32),
+          minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap),
       color: ArticleTile.metaStyle(context)?.color,
       icon: Icon(icon),

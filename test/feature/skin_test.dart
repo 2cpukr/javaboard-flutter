@@ -182,7 +182,13 @@ void main() {
         (req) => req.url.path.endsWith('/articles')
             ? {
                 'rows': [
-                  {'id': 1, 'title': '램 팝니다', 'author': '남', 'date': '12-21'},
+                  {
+                    'id': 1,
+                    'title': '램 팝니다',
+                    'author': '남',
+                    'authorKey': 'k1',
+                    'date': '12-21'
+                  },
                   {
                     'id': 2,
                     'title': '내 한 줄',
@@ -214,6 +220,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('글쓰기'), findsNothing);
     expect(find.byTooltip('내 글'), findsOneWidget);
+    // 글 화면이 없는 한줄 게시판은 목록에서 회원 메뉴를 엽니다.
+    await tester.tap(find.text('남'));
+    await tester.pumpAndSettle();
+    expect(find.text('쓴 글 보기'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '오늘도 좋은 하루');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
