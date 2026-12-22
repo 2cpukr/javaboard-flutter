@@ -5,7 +5,9 @@ import '../api/models.dart';
 
 /// 로그인 상태. 닉네임 등 내 정보(/api/v1/me)를 들고 있습니다.
 class Session extends ChangeNotifier {
-  Session(this.api);
+  Session(this.api) {
+    api.onSignedOut = _signedOut;
+  }
 
   final ApiClient api;
   Map<String, dynamic>? _member;
@@ -70,6 +72,13 @@ class Session extends ChangeNotifier {
   Future<void> forget() async {
     await api.tokens.clear();
     api.forgetPhotos();
+    _signedOut();
+  }
+
+  /// 로그인이 끝난 화면으로. 서버에서 끊긴 때(다른 기기에서 비밀번호를 바꿈, 로그인 유지 기간이
+  /// 지남 등)에도 앱을 다시 켜지 않고 바로 바뀝니다.
+  void _signedOut() {
+    if (_member == null) return;
     _member = null;
     notifyListeners();
   }

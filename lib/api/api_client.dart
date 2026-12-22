@@ -28,6 +28,9 @@ class ApiClient {
   /// 우리 서버에 보내는 모든 요청에 붙는 앱 버전·플랫폼([appVersionHeaders]).
   final Map<String, String> appHeaders;
 
+  /// 서버가 로그인 유지 토큰을 거절해 이 기기의 로그인이 끝났을 때 부릅니다([Session]이 넣음).
+  void Function()? onSignedOut;
+
   /// 서버가 준 주소(상대 주소일 수 있음)를 앱에서 열 수 있는 주소로 바꿉니다.
   String resolve(String url) {
     if (url.startsWith('http://') || url.startsWith('https://')) return url;
@@ -200,6 +203,7 @@ class ApiClient {
       if (res.statusCode == 401 && await tokens.refreshToken() == refresh) {
         await tokens.clear();
         forgetPhotos();
+        onSignedOut?.call();
       }
       return false;
     }
