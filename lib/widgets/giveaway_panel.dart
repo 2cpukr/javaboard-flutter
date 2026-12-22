@@ -24,11 +24,23 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
   late Map<String, dynamic> _giveaway = widget.giveaway;
   bool _busy = false;
 
+  /// 당첨되면 내는 포인트와 당첨되지 않아도 내는 포인트(신청할 때가 아니라 추첨 때 빠짐).
+  int get _cost => (_giveaway['costPoints'] as num?)?.toInt() ?? 0;
+  int get _loserFee => (_giveaway['loserFee'] as num?)?.toInt() ?? 0;
+
+  /// 글을 다시 불러오면(당겨서 새로고침) 새 신청 수·상태를 보입니다.
+  @override
+  void didUpdateWidget(GiveawayPanel old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.giveaway, widget.giveaway)) _giveaway = widget.giveaway;
+  }
+
   Future<void> _send(String action) async {
-    final cost = (_giveaway['costPoints'] as num?)?.toInt() ?? 0;
     if (action == 'apply' &&
-        cost > 0 &&
-        !await confirm(context, '신청하면 $cost 포인트를 씁니다. 신청할까요?', action: '신청')) {
+        _cost > 0 &&
+        !await confirm(
+            context, '나눔을 신청할까요? 당첨되면 $_cost점, 안 되면 $_loserFee점이 빠집니다.',
+            action: '신청')) {
       return;
     }
     setState(() => _busy = true);
@@ -50,7 +62,6 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
-    final cost = (_giveaway['costPoints'] as num?)?.toInt() ?? 0;
     final winners = ((_giveaway['winnerList'] as List?) ?? const [])
         .map((w) => '${(w as Map)['name']}')
         .toList();
@@ -77,7 +88,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
               '${_giveaway['winners'] ?? 0}명 · 신청 ${_giveaway['applicants'] ?? 0}명'
               '${_giveaway['endsAt'] == null ? '' : ' · 마감 ${_giveaway['endsAt']}'}',
               style: small),
-          if (cost > 0) Text('신청할 때 $cost 포인트를 씁니다.', style: small),
+          if (_cost > 0)
+            Text('당첨 시 $_cost점 차감, 미당첨 시 $_loserFee점', style: small),
           for (final condition
               in (_giveaway['conditions'] as List?) ?? const [])
             Text('· $condition', style: small),
