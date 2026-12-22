@@ -18,12 +18,17 @@ class MemberName extends StatelessWidget {
       this.style,
       this.session,
       this.board,
-      this.roomy = false});
+      this.roomy = false,
+      this.writerMark = false});
 
   static const iconHeight = 20.0;
 
   /// 로그인한 사람에게 누르는 곳을 48 이상으로 둡니다(글자 크기는 그대로, 뒤에 6 띄움).
   final bool roomy;
+
+  /// 이름 바로 뒤 위쪽에 작고 옅은 점: 그 글을 쓴 사람의 댓글(웹과 같음). 자세히 봐야 보이게
+  /// 일부러 흐립니다(사용자 결정 2026-12-22).
+  final bool writerMark;
 
   final Author author;
   final ApiClient api;
@@ -42,7 +47,7 @@ class MemberName extends StatelessWidget {
     // 30자 닉네임도 한 줄: 넘치면 …(웹과 같음, 사용자 요청 2026-12-19).
     final text = Text(author.name,
         style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
-    final Widget name = author.icon == null
+    final Widget shown = author.icon == null
         ? text
         : Tooltip(
             message: author.name,
@@ -57,6 +62,13 @@ class MemberName extends StatelessWidget {
                 errorBuilder: (_, __, ___) => text,
               ),
             ),
+          );
+    final name = !writerMark
+        ? shown
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Flexible(child: shown), const _WriterDot()],
           );
     final label = !roomy || !signedIn
         ? name
@@ -86,4 +98,22 @@ class MemberName extends StatelessWidget {
       child: Semantics(button: true, hint: '프로필 보기', child: label),
     );
   }
+}
+
+class _WriterDot extends StatelessWidget {
+  const _WriterDot();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '글쓴이',
+        child: Container(
+          width: 4,
+          height: 4,
+          margin: const EdgeInsets.only(left: 1, top: 2),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            shape: BoxShape.circle,
+          ),
+        ),
+      );
 }

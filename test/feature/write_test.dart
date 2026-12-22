@@ -279,6 +279,48 @@ void main() {
     expect(find.text('댓글을 입력하세요'), findsNothing);
   });
 
+  testWidgets('댓글: 그 글을 쓴 사람의 댓글에만 이름 뒤에 점', (tester) async {
+    final long = '아주긴닉네임' * 5;
+    final session = await _signedIn((req) async => _json(_article(comments: [
+          {'id': 1, 'author': '남', 'writtenAt': '12-20', 'content': '하나'},
+          {
+            'id': 2,
+            'reply': true,
+            'author': '쓴이',
+            'writtenAt': '12-20',
+            'content': '둘',
+            'byWriter': true,
+          },
+          {
+            'id': 3,
+            'author': long,
+            'writtenAt': '12-20',
+            'content': '셋',
+            'byWriter': true,
+          },
+        ])));
+    await tester.pumpWidget(MaterialApp(
+      home: ArticleScreen(
+          session: session,
+          boardCode: 'free',
+          articleId: 12,
+          board: const BoardInfo()),
+    ));
+    await tester.pumpAndSettle();
+    final names = [
+      for (final name in ['쓴이', long]) tester.getRect(find.text(name))
+    ];
+    final marks = find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '글쓴이');
+    expect(marks, findsNWidgets(2));
+    for (final (i, name) in names.indexed) {
+      final mark = tester.getRect(marks.at(i));
+      expect(mark.left, moreOrLessEquals(name.right, epsilon: 0.5));
+      expect(mark.bottom, lessThan(name.center.dy));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('댓글: 쓰기, 답글, 내 댓글 수정·삭제', (tester) async {
     final sent = <String>[];
     final session = await _signedIn((req) async {

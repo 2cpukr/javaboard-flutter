@@ -91,6 +91,7 @@ class FakeServer {
         'writtenAt': '12-21 10:00',
         'content': '댓글 내용 $id',
         'canReply': true,
+        'byWriter': id == 1,
       };
 
   Future<http.Response> handle(http.Request req) async {
