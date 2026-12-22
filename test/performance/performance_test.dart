@@ -9,6 +9,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/widgets/article_body.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/feed_row.dart';
 
@@ -35,49 +36,118 @@ void main() {
     phone(tester);
     final server = FakeServer();
     await show(
-        tester,
-        ArticleListScreen(
-            session: await server.session(),
-            board: const BoardItem('free', '자유게시판')));
+      tester,
+      ArticleListScreen(
+        session: await server.session(),
+        board: const BoardItem('free', '자유게시판'),
+      ),
+    );
     List<String> pages() => [
-          for (final a in server.asked)
-            if (a.startsWith('GET /api/v1/boards/free/articles?')) a
-        ];
+      for (final a in server.asked)
+        if (a.startsWith('GET /api/v1/boards/free/articles?')) a,
+    ];
     expect(pages(), ['GET /api/v1/boards/free/articles?page=1']);
     for (var i = 0; i < 30; i++) {
       await tester.fling(
-          find.byType(ListView).first, const Offset(0, -2000), 5000);
+        find.byType(ListView).first,
+        const Offset(0, -2000),
+        5000,
+      );
       await tester.pumpAndSettle();
     }
     expect(pages(), [
       for (var page = 1; page <= 5; page++)
-        'GET /api/v1/boards/free/articles?page=$page'
+        'GET /api/v1/boards/free/articles?page=$page',
     ]);
     // 100줄을 받았어도 화면 근처의 줄만 그립니다.
-    expect(find.byType(ArticleTile, skipOffstage: false).evaluate().length,
-        lessThan(40));
+    expect(
+      find.byType(ArticleTile, skipOffstage: false).evaluate().length,
+      lessThan(40),
+    );
   });
 
   testWidgets('글 보기: 댓글이 500개여도 화면 근처의 댓글만 그린다', (tester) async {
     phone(tester);
     final server = FakeServer(comments: 500);
     await show(
-        tester,
-        ArticleScreen(
-            session: await server.session(), boardCode: 'free', articleId: 7));
-    expect(find.byType(MemberName, skipOffstage: false).evaluate().length,
-        lessThan(40));
+      tester,
+      ArticleScreen(
+        session: await server.session(),
+        boardCode: 'free',
+        articleId: 7,
+      ),
+    );
+    expect(
+      find.byType(MemberName, skipOffstage: false).evaluate().length,
+      lessThan(40),
+    );
     expect(server.asked.where((a) => a.contains('/articles/7')), hasLength(1));
   });
+
+  for (final html in [true, false]) {
+    testWidgets(
+      '글 보기: 사진이 20장이어도 화면 가까운 것만 받고, 내리면 이어서 받는다(${html ? '편집기' : '첨부'})',
+      (tester) async {
+        phone(tester);
+        final asked = <String>[];
+        final api = ApiClient(
+          baseUrl: 'http://server',
+          client: MockClient((r) async {
+            asked.add(r.url.path);
+            return http.Response.bytes([1], 200);
+          }),
+        );
+        final article = ArticleDetail.from({
+          'article': {
+            'id': 1,
+            'title': '사진 글',
+            if (html)
+              'contentHtml': [
+                for (var i = 0; i < 20; i++) '<p>글</p><p><img src="/p/$i"></p>',
+              ].join(),
+          },
+          if (!html)
+            'attachments': {
+              'images': [
+                for (var i = 0; i < 20; i++)
+                  {'id': i, 'name': 'p$i', 'imageUrl': '/p/$i', 'image': true},
+              ],
+            },
+        });
+        await show(
+          tester,
+          Scaffold(
+            body: ListView(
+              children: [ArticleBody(article: article, api: api)],
+            ),
+          ),
+        );
+        expect(asked, contains('/p/0'));
+        expect(asked, isNot(contains('/p/19')));
+        final atFirst = asked.length;
+        for (var i = 0; i < 20; i++) {
+          await tester.drag(find.byType(ListView), const Offset(0, -300));
+          await tester.pumpAndSettle();
+        }
+        expect(asked.length, greaterThan(atFirst));
+        expect(
+          asked..sort(),
+          [for (var i = 0; i < 20; i++) '/p/$i']..sort(),
+          reason: '사진마다 한 번씩',
+        );
+      },
+    );
+  }
 
   testWidgets('사진: 화면을 다시 그려도 한 번만 받는다', (tester) async {
     var asked = 0;
     final api = ApiClient(
-        baseUrl: 'http://server',
-        client: MockClient((_) async {
-          asked++;
-          return http.Response.bytes([1], 200);
-        }));
+      baseUrl: 'http://server',
+      client: MockClient((_) async {
+        asked++;
+        return http.Response.bytes([1], 200);
+      }),
+    );
     for (var i = 0; i < 3; i++) {
       await show(tester, Scaffold(body: AuthImage('/a.png', api: api)));
     }
@@ -88,18 +158,23 @@ void main() {
     phone(tester);
     var asked = 0;
     final api = ApiClient(
-        baseUrl: 'http://server',
-        client: MockClient((_) async {
-          asked++;
-          return http.Response.bytes([1], 200);
-        }));
+      baseUrl: 'http://server',
+      client: MockClient((_) async {
+        asked++;
+        return http.Response.bytes([1], 200);
+      }),
+    );
     await show(
-        tester,
-        Scaffold(
-            body: ListView(children: [
-          AuthImage('/a.png', api: api),
-          const SizedBox(height: 5000),
-        ])));
+      tester,
+      Scaffold(
+        body: ListView(
+          children: [
+            AuthImage('/a.png', api: api),
+            const SizedBox(height: 5000),
+          ],
+        ),
+      ),
+    );
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.byType(AuthImage), findsNothing);
