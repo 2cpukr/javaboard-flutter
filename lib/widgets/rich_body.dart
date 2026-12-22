@@ -1,0 +1,145 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+import 'article_body.dart' show openLink;
+import 'auth_image.dart';
+import 'comment_media.dart';
+
+/// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 표 테두리,
+/// 할 일 목록, 인용, 코드, 유튜브 동영상(누르면 재생).
+class RichBody extends StatelessWidget {
+  const RichBody(this.html, {super.key, required this.api, this.style});
+
+  final String html;
+  final ApiClient api;
+  final TextStyle? style;
+
+  /// 편집기 글자색의 클래스(서버 `EditorColor`)와 웹에서 보이는 색.
+  static const _colors = {
+    'text-color-red': '#dc2626',
+    'text-color-orange': '#ea580c',
+    'text-color-green': '#16a34a',
+    'text-color-blue': '#2563eb',
+    'text-color-purple': '#9333ea',
+    'text-color-gray': '#6b7280',
+  };
+  static const _alignClass = 'text-align-';
+
+  static const _packed = {'td', 'th', 'li', 'blockquote'};
+
+  static final _youtube =
+      RegExp(r'^https://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)');
+
+  static String _css(Color color) =>
+      '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final line = _css(colors.outlineVariant);
+    final soft = _css(colors.surfaceContainerHigh);
+    return HtmlWidget(
+      html,
+      textStyle: style,
+      customStylesBuilder: (element) => {
+        ...?switch (element.localName) {
+          'table' => {
+              'border': '1px solid $line',
+              'border-collapse': 'collapse',
+              'width': '100%',
+            },
+          'td' => {
+              'border': '1px solid $line',
+              'padding': '7px 10px',
+              'vertical-align': 'top',
+            },
+          'th' => {
+              'border': '1px solid $line',
+              'padding': '7px 10px',
+              'vertical-align': 'top',
+              'text-align': 'left',
+              'background-color': soft,
+            },
+          'blockquote' => {
+              'border-left': '4px solid $line',
+              'margin': '0 0 1em 0',
+              'padding-left': '16px',
+              'color': _css(colors.onSurfaceVariant),
+            },
+          // 칸과 목록 안의 문단은 줄 사이만 조금(편집기는 칸마다 문단을 넣음).
+          'p' when _packed.contains(element.parent?.localName) => {
+              'margin':
+                  element.previousElementSibling == null ? '0' : '4px 0 0 0',
+            },
+          'code' => {'background-color': soft},
+          'pre' => {'background-color': soft, 'padding': '12px'},
+          _ => null,
+        },
+        if (element.classes.contains('rich-table')) 'margin': '1em 0',
+        if (element.classes.contains('rich-tasks')) ...{
+          'list-style-type': 'none',
+          'padding-left': '4px',
+        },
+        for (final name in element.classes)
+          if (name.startsWith(_alignClass))
+            'text-align': name.substring(_alignClass.length)
+          else if (_colors[name] case final color?)
+            'color': color,
+      },
+      customWidgetBuilder: (element) {
+        final src = element.attributes['src'];
+        switch (element.localName) {
+          case 'img' when src != null:
+            return AuthImage(src, api: api, label: element.attributes['alt']);
+          case 'iframe' when src != null:
+            final id = _youtube.firstMatch(src)?.group(1);
+            if (id == null) return const SizedBox.shrink();
+            return CommentVideoView(
+                api: api,
+                video: CommentVideo(
+                    url: 'https://www.youtube.com/watch?v=$id',
+                    embedUrl: src,
+                    linkText: '유튜브에서 보기'));
+          case 'li' when element.classes.contains('rich-task'):
+            return _task(
+                context,
+                element.classes.contains('done'),
+                element.children
+                    .where((child) => child.localName == 'div')
+                    .map((child) => child.innerHtml)
+                    .join());
+        }
+        return null;
+      },
+      onTapUrl: (url) => openLink(api, url),
+    );
+  }
+
+  /// 할 일 한 줄: 네모 칸과 내용. 한 일은 채운 칸에 흐린 글자와 줄.
+  Widget _task(BuildContext context, bool done, String content) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 3, right: 8),
+          child: Icon(done ? Icons.check_box : Icons.check_box_outline_blank,
+              size: 20,
+              semanticLabel: done ? '완료' : '할 일',
+              color: done ? colors.primary : colors.outline),
+        ),
+        Expanded(
+          child: RichBody(content,
+              api: api,
+              style: done
+                  ? style?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      decoration: TextDecoration.lineThrough)
+                  : style),
+        ),
+      ]),
+    );
+  }
+}

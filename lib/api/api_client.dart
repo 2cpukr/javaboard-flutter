@@ -190,7 +190,8 @@ class ApiClient {
       if (await _renewed(access)) return getBytes(path, retried: true);
     }
     if (res.statusCode >= 400) {
-      throw ApiException(res.statusCode, '파일을 받지 못했습니다. (${res.statusCode})');
+      throw ApiException.from(
+          res.statusCode, utf8.decode(res.bodyBytes, allowMalformed: true));
     }
     return res.bodyBytes;
   }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import 'ladder_board.dart';
 import 'paged_list.dart';
 
-/// 글의 나눔: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다.
+/// 글의 나눔: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리 타기면
+/// 당첨자 대신 사다리와 결과를 봅니다.
 /// 나눔을 만들고 취소하는 것은 웹에서 합니다.
 class GiveawayPanel extends StatefulWidget {
   const GiveawayPanel(
@@ -22,7 +24,18 @@ class GiveawayPanel extends StatefulWidget {
 
 class _GiveawayPanelState extends State<GiveawayPanel> {
   late Map<String, dynamic> _giveaway = widget.giveaway;
+  late Ladder? _ladder = _ladderOf(_giveaway);
   bool _busy = false;
+
+  static Ladder? _ladderOf(Map<String, dynamic> giveaway) =>
+      giveaway['ladder'] is Map<String, dynamic>
+          ? Ladder.from(giveaway['ladder'] as Map<String, dynamic>)
+          : null;
+
+  void _show(Map<String, dynamic> giveaway) {
+    _giveaway = giveaway;
+    _ladder = _ladderOf(giveaway);
+  }
 
   /// 당첨되면 내는 포인트와 당첨되지 않아도 내는 포인트(신청할 때가 아니라 추첨 때 빠짐).
   int get _cost => (_giveaway['costPoints'] as num?)?.toInt() ?? 0;
@@ -32,7 +45,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
   @override
   void didUpdateWidget(GiveawayPanel old) {
     super.didUpdateWidget(old);
-    if (!identical(old.giveaway, widget.giveaway)) _giveaway = widget.giveaway;
+    if (!identical(old.giveaway, widget.giveaway)) _show(widget.giveaway);
   }
 
   Future<void> _send(String action) async {
@@ -49,7 +62,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
           await widget.api.post('${widget.articlePath}/giveaway/$action')
               as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() => _giveaway = json['state'] as Map<String, dynamic>);
+      setState(() => _show(json['state'] as Map<String, dynamic>));
       toast(context, '${json['message'] ?? ''}');
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -65,6 +78,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     final winners = ((_giveaway['winnerList'] as List?) ?? const [])
         .map((w) => '${(w as Map)['name']}')
         .toList();
+    final ladder = _ladder;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -75,10 +89,14 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Icon(Icons.card_giftcard, size: 20),
+            Icon(ladder == null ? Icons.card_giftcard : Icons.stairs_outlined,
+                size: 20),
             const SizedBox(width: 6),
             Expanded(
-                child: Text('나눔 · ${_giveaway['methodLabel'] ?? ''}',
+                child: Text(
+                    ladder == null
+                        ? '나눔 · ${_giveaway['methodLabel'] ?? ''}'
+                        : '사다리 타기',
                     style: theme.textTheme.titleSmall)),
             Text('${_giveaway['stateLabel'] ?? ''}',
                 style: theme.textTheme.labelMedium),
@@ -93,25 +111,31 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
           for (final condition
               in (_giveaway['conditions'] as List?) ?? const [])
             Text('· $condition', style: small),
-          if (winners.isNotEmpty)
+          if (ladder != null) ...[
+            const SizedBox(height: 4),
+            Text('결과: ${ladder.results.join(' · ')}'),
+            if (ladder.drawn) LadderBoard(ladder, key: ObjectKey(ladder)),
+          ] else if (winners.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text('당첨: ${winners.join(', ')}'),
             ),
-          if (_giveaway['won'] == true)
+          if (ladder != null && ladder.drawn)
+            const SizedBox.shrink()
+          else if (_giveaway['won'] == true)
             Text('축하합니다! 당첨되었습니다.',
                 style: TextStyle(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w600))
           else if (_giveaway['applied'] == true)
-            Text('신청했습니다.', style: small),
+            Text(ladder == null ? '신청했습니다.' : '사다리 타기에 참가했습니다.', style: small),
           if (_giveaway['canApply'] == true || _giveaway['canWithdraw'] == true)
             Align(
               alignment: Alignment.centerRight,
               child: _giveaway['canApply'] == true
                   ? FilledButton(
                       onPressed: _busy ? null : () => _send('apply'),
-                      child: const Text('신청하기'))
+                      child: Text(ladder == null ? '신청하기' : '사다리 참가'))
                   : OutlinedButton(
                       onPressed: _busy ? null : () => _send('withdraw'),
                       child: const Text('신청 취소')),

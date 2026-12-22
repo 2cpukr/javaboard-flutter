@@ -5,6 +5,7 @@ import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
+import '../widgets/gallery_card.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
@@ -217,7 +218,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         }
         _rows.addAll(((json['rows'] as List?) ?? const []).map((r) =>
             ArticleRow.from(r as Map<String, dynamic>,
-                badges: json['badges'])));
+                badges: json['badges'], pictures: json['pictures'])));
         _page = (json['page'] as num?)?.toInt() ?? _page + 1;
         _totalPages = (json['totalPages'] as num?)?.toInt() ?? _page;
         _error = null;
@@ -241,10 +242,88 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     await _more();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// 글 한 줄(갤러리 게시판에서는 공지만).
+  Widget _tile(BuildContext context, ArticleRow row) {
     final api = widget.session.api;
     final small = ArticleTile.metaStyle(context);
+    final oneLine = _info.oneLine && row.boardCode == null;
+    return ArticleTile(
+      title: row.title,
+      titleLines: oneLine ? 4 : 1,
+      comments: row.comments,
+      secret: row.secret,
+      notice: row.notice,
+      depth: row.depth,
+      meta: Row(children: [
+        Flexible(
+            child: MemberName(row.author,
+                api: api,
+                // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
+                // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
+                signedIn: oneLine && widget.session.signedIn,
+                session: widget.session,
+                board: widget.board,
+                style: small)),
+        Text(
+            '  ${row.date}'
+            '${_info.oneLine ? '' : '  조회 ${row.views}'}',
+            style: small),
+        if (row.recommends > 0) MetaCount.recommends(row.recommends),
+      ]),
+      trailing: oneLine && row.mine
+          ? PopupMenuButton<String>(
+              tooltip: '내 글',
+              onSelected: (v) =>
+                  v == 'edit' ? _editLine(row) : _deleteLine(row),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('수정')),
+                PopupMenuItem(value: 'delete', child: Text('삭제')),
+              ],
+            )
+          : row.badge == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${row.badge!['text']}'),
+                    backgroundColor: row.badge!['done'] == true
+                        ? Theme.of(context).colorScheme.surfaceContainerHighest
+                        : Theme.of(context).colorScheme.tertiaryContainer,
+                  ),
+                ),
+      // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
+      onTap: oneLine ? null : () => _open(row.id, row.boardCode),
+    );
+  }
+
+  /// 갤러리 게시판의 사진 카드 한 줄: [start]번째 글부터 [columns]개.
+  Widget _cards(List<ArticleRow> posts, int start, int columns) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = start; i < start + columns; i++) ...[
+            if (i > start) const SizedBox(width: 12),
+            Expanded(
+              child: i < posts.length
+                  ? GalleryCard(
+                      row: posts[i],
+                      api: widget.session.api,
+                      onTap: () => _open(posts[i].id))
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    // 갤러리는 공지만 줄로, 글은 사진 카드로 보입니다(폭에 따라 2~4칸).
+    final gallery = _info.gallery || _rows.any((row) => row.picture != null);
+    final tiles = gallery ? _rows.where((row) => row.notice).toList() : _rows;
+    final posts =
+        gallery ? _rows.where((row) => !row.notice).toList() : <ArticleRow>[];
+    final columns = (MediaQuery.sizeOf(context).width ~/ 190).clamp(2, 4);
+    final lines = tiles.length + (posts.length / columns).ceil();
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.author == null
@@ -362,7 +441,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           },
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: _rows.length + 2,
+            itemCount: lines + 2,
             itemBuilder: (context, i) {
               // 맨 위는 게시판 상단 배너(없으면 빈 칸).
               if (i == 0) {
@@ -372,7 +451,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4));
               }
               i -= 1;
-              if (i == _rows.length) {
+              if (i == lines) {
                 if (_error != null) {
                   return Padding(
                     padding: const EdgeInsets.all(24),
@@ -392,60 +471,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       )
                     : const SizedBox(height: 24);
               }
-              final row = _rows[i];
-              final oneLine = _info.oneLine && row.boardCode == null;
-              return ArticleTile(
-                title: row.title,
-                titleLines: oneLine ? 4 : 1,
-                comments: row.comments,
-                secret: row.secret,
-                notice: row.notice,
-                depth: row.depth,
-                meta: Row(children: [
-                  Flexible(
-                      child: MemberName(row.author,
-                          api: api,
-                          // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
-                          // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
-                          signedIn: oneLine && widget.session.signedIn,
-                          session: widget.session,
-                          board: widget.board,
-                          style: small)),
-                  Text(
-                      '  ${row.date}'
-                      '${_info.oneLine ? '' : '  조회 ${row.views}'}',
-                      style: small),
-                  if (row.recommends > 0) MetaCount.recommends(row.recommends),
-                ]),
-                trailing: oneLine && row.mine
-                    ? PopupMenuButton<String>(
-                        tooltip: '내 글',
-                        onSelected: (v) =>
-                            v == 'edit' ? _editLine(row) : _deleteLine(row),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('수정')),
-                          PopupMenuItem(value: 'delete', child: Text('삭제')),
-                        ],
-                      )
-                    : row.badge == null
-                        ? null
-                        : Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: Chip(
-                              visualDensity: VisualDensity.compact,
-                              label: Text('${row.badge!['text']}'),
-                              backgroundColor: row.badge!['done'] == true
-                                  ? Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHighest
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .tertiaryContainer,
-                            ),
-                          ),
-                // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
-                onTap: oneLine ? null : () => _open(row.id, row.boardCode),
-              );
+              return i < tiles.length
+                  ? _tile(context, tiles[i])
+                  : _cards(posts, (i - tiles.length) * columns, columns);
             },
           ),
         ),

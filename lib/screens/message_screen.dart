@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/report_dialog.dart';
 import 'message_write_screen.dart';
 
-/// 쪽지 한 통 읽기. 답장, 보관, 삭제, 보낸 회원 차단(차단 조건을 채울 때만)을 할 수 있습니다.
+/// 쪽지 한 통 읽기. 답장, 보관, 삭제, 신고, 보낸 회원 차단(차단 조건을 채울 때만)을 할
+/// 수 있습니다.
 class MessageScreen extends StatefulWidget {
   const MessageScreen({super.key, required this.session, required this.id});
 
@@ -60,6 +62,9 @@ class _MessageScreenState extends State<MessageScreen> {
           if (!await confirm(context, '이 쪽지를 지울까요? 상대의 쪽지함에는 남습니다.')) return;
           await api.delete('/api/v1/messages/${widget.id}');
           if (mounted) Navigator.of(context).pop();
+        case 'report':
+          await showReportDialog(
+              context, api, '/api/v1/messages/${widget.id}/report');
         case 'block':
           if (name == null) return;
           final cost = (await BlockCheck.load(widget.session)).cost;
@@ -92,6 +97,8 @@ class _MessageScreenState extends State<MessageScreen> {
                     value: 'keep',
                     child: Text(message['kept'] == true ? '보관 풀기' : '보관하기')),
                 const PopupMenuItem(value: 'delete', child: Text('삭제')),
+                if (message['reportable'] == true)
+                  const PopupMenuItem(value: 'report', child: Text('신고')),
                 if (message['blockable'] == true)
                   const PopupMenuItem(value: 'block', child: Text('이 회원 차단')),
               ],

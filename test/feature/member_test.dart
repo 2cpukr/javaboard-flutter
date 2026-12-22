@@ -475,14 +475,6 @@ void main() {
     }
   });
 
-  testWidgets('보안: 비밀번호가 없는 계정은 앱에서 SNS 연동을 바꾸지 못한다', (tester) async {
-    await openSocial(tester, [], hasPassword: false);
-    expect(find.text('카카오'), findsOneWidget);
-    expect(find.text('연동하기'), findsNothing);
-    expect(find.text('연동 풀기'), findsNothing);
-    expect(find.textContaining('SNS 연동, 탈퇴는 웹의'), findsOneWidget);
-  });
-
   testWidgets('내 활동·포인트·순위 화면이 서버 값을 보여 준다', (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {

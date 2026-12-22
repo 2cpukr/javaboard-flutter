@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/widgets/giveaway_panel.dart';
+import 'package:javaboard_app/widgets/ladder_board.dart';
 
 Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
       'methodLabel': '추첨',
@@ -61,5 +62,58 @@ void main() {
     expect(find.textContaining('신청 3명'), findsOneWidget);
     await show(tester, _giveaway(applicants: 9));
     expect(find.textContaining('신청 9명'), findsOneWidget);
+  });
+
+  Map<String, dynamic> ladder({bool drawn = true}) => {
+        ..._giveaway(applied: true),
+        'canWithdraw': !drawn,
+        'methodLabel': '사다리 타기',
+        'ladder': {
+          'results': ['커피', '꽝', '도넛'],
+          'rows': 3,
+          'rungs': drawn ? '0:0;1:1;2:0' : null,
+          'lanes': [
+            if (drawn) ...[
+              {'lane': 0, 'result': 2, 'name': '가람', 'mine': true},
+              {'lane': 2, 'result': 0, 'name': '나무'},
+            ]
+          ],
+        },
+      };
+
+  test('사다리: 가로대를 만날 때마다 건너가고, 닿은 곳이 서버가 정한 결과와 같다', () {
+    final drawn = Ladder.from(ladder()['ladder'] as Map<String, dynamic>);
+    expect(drawn.way(0), [(0, -1), (0, 0), (1, 0), (1, 1), (2, 1), (2, 3)]);
+    for (final entry in drawn.entries) {
+      expect(drawn.way(entry.lane).last.$1, entry.result);
+    }
+  });
+
+  testWidgets('사다리 타기: 추첨 전에는 결과 칸만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
+    await show(tester, ladder(drawn: false));
+    expect(find.text('결과: 커피 · 꽝 · 도넛'), findsOneWidget);
+    expect(find.text('사다리 타기에 참가했습니다.'), findsOneWidget);
+    expect(find.byType(LadderBoard), findsNothing);
+
+    await show(tester, ladder());
+    await tester.pumpAndSettle();
+    expect(find.text('내 결과: 도넛'), findsOneWidget);
+    expect(find.text('나무: 커피'), findsOneWidget);
+    expect(find.textContaining('축하합니다'), findsNothing);
+
+    // 이름을 누르면 그 길을 다시 내려갑니다.
+    await tester.tap(find.text('나무: 커피'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('사다리 타기: 움직임을 줄인 폰에서는 바로 다 그린다', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(tester, ladder());
+    expect(tester.hasRunningAnimations, isFalse);
+    expect(find.text('내 결과: 도넛'), findsOneWidget);
   });
 }
