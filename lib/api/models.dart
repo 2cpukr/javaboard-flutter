@@ -92,6 +92,9 @@ class BoardInfo {
     this.commentPhotos = false,
     this.commentVideos = false,
     this.writeTemplate = '',
+    this.polls = false,
+    this.giveaways = false,
+    this.editor = false,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -113,8 +116,18 @@ class BoardInfo {
       commentPhotos: board['commentPhotos'] == true,
       commentVideos: board['commentVideos'] == true,
       writeTemplate: (json['writeTemplate'] as String?) ?? '',
+      polls: board['polls'] == true,
+      giveaways: board['giveaways'] == true,
+      editor: json['editor'] == true,
     );
   }
+
+  /// 내 글에 투표, 나눔·사다리를 만들 수 있는 게시판.
+  final bool polls;
+  final bool giveaways;
+
+  /// 웹편집기로 쓰는 게시판(앱에서도 편집기를 열 수 있음).
+  final bool editor;
 
   /// 글쓰기 버튼을 보일지(권한이 있고 앱에서 쓸 수 있는 게시판).
   final bool canWrite;

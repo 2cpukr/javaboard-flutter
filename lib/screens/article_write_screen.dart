@@ -7,12 +7,16 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../widgets/editor_web.dart';
+import '../widgets/error_bar.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
+import 'editor_screen.dart';
 
-/// 글쓰기·답글·수정 화면. 본문은 글자로 쓰고(편집기 게시판은 서버가 문단으로 바꿈),
-/// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
+/// 글쓰기·답글·수정 화면. 본문은 글자로 쓰거나(간단히), 웹편집기 게시판이면 웹과 같은 편집기로
+/// 씁니다(서식, 본문 속 사진). 편집기로 쓴 글을 고칠 때는 편집기로 시작합니다. 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
 class ArticleWriteScreen extends StatefulWidget {
   const ArticleWriteScreen({
     super.key,
@@ -21,6 +25,7 @@ class ArticleWriteScreen extends StatefulWidget {
     required this.board,
     this.replyTo,
     this.editing,
+    this.editorWeb = WebViewEditor.new,
   });
 
   final Session session;
@@ -32,6 +37,9 @@ class ArticleWriteScreen extends StatefulWidget {
 
   /// 수정이면 고칠 글.
   final ArticleDetail? editing;
+
+  /// 편집기 화면을 여는 웹뷰(시험에서 바꿈).
+  final EditorWebMaker editorWeb;
 
   @override
   State<ArticleWriteScreen> createState() => _ArticleWriteScreenState();
@@ -60,14 +68,21 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   final _fileButton = GlobalKey();
   String? _error;
 
+  /// 편집기의 도구와 문서(`GET .../editor`). 처음 편집기를 쓸 때 받습니다.
+  Map<String, dynamic>? _editorForm;
+
+  /// 편집기로 쓴 본문. null이면 간단히 쓰는 중입니다.
+  EditorText? _rich;
+  bool _loadingEditor = false;
+
   /// 화면을 열 때의 글자들. 지금과 다르면 쓰던 글이 있는 것입니다.
-  late final List<String> _opened;
+  late List<String> _opened;
 
   ArticleDetail? get _editing => widget.editing;
 
   List<String> get _typed => [
         _title.text,
-        _content.text,
+        _rich?.doc ?? _content.text,
         for (final extra in _extras.values) extra.text,
       ];
 
@@ -78,8 +93,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       _secret != (_editing?.secret ?? false) ||
       !listEquals(_typed, _opened);
 
-  /// 편집기로 쓴 글을 앱에서 고치면 서식(굵게, 본문 속 사진 등)이 사라집니다.
-  bool get _losesFormat => _editing?.html != null;
+  /// 편집기로 쓴 글을 간단히 고치면 서식(굵게, 본문 속 사진 등)이 사라집니다.
+  bool get _losesFormat => _editing?.html != null && _rich == null;
 
   @override
   void initState() {
@@ -88,6 +103,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     for (final field in [_title, _content, ..._extras.values]) {
       field.addListener(() => setState(() {}));
     }
+    if (widget.board.editor && _editing?.html != null) _startWithEditor();
   }
 
   @override
@@ -105,6 +121,65 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       : widget.replyTo != null
           ? '답글 쓰기'
           : '글쓰기';
+
+  /// 편집기로 쓴 글을 고칠 때: 그 글의 문서를 받아 편집기로 시작합니다. 못 받으면 간단히 고칩니다.
+  Future<void> _startWithEditor() async {
+    final editing = _editing!;
+    final form = await _loadEditor();
+    final doc = form?['doc'] as String?;
+    if (doc == null || !mounted) return;
+    setState(() {
+      _rich = EditorText(doc: doc, text: editing.body, html: editing.html!);
+      _opened = _typed;
+    });
+  }
+
+  Future<Map<String, dynamic>?> _loadEditor() async {
+    if (_editorForm != null) return _editorForm;
+    setState(() => _loadingEditor = true);
+    final article = _editing == null ? '' : '?article=${_editing!.id}';
+    try {
+      final form = await widget.session.api
+              .get('/api/v1/boards/${widget.boardCode}/editor$article')
+          as Map<String, dynamic>;
+      if (form['enabled'] == true) _editorForm = form;
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _loadingEditor = false);
+    }
+    return _editorForm;
+  }
+
+  /// 간단히와 편집기를 바꿉니다. 편집기에서 간단히로 가면 서식과 본문 속 사진이 사라지므로 먼저 묻습니다.
+  Future<void> _switch(bool rich) async {
+    if (rich == (_rich != null)) return;
+    if (rich) {
+      if (await _loadEditor() == null || !mounted) return;
+      setState(() => _rich = EditorText.plain(_content.text));
+      await _openEditor();
+      return;
+    }
+    final old = _rich!;
+    if (!old.plain &&
+        !await confirm(context, '글자만 남고 서식과 본문 속 사진은 사라집니다. 바꿀까요?',
+            action: '글자만 남기기')) {
+      return;
+    }
+    if (!mounted) return;
+    _content.text = old.lettersOnly;
+    setState(() => _rich = null);
+  }
+
+  Future<void> _openEditor() async {
+    final text = await Navigator.of(context).push<EditorText>(MaterialPageRoute(
+        builder: (_) => EditorScreen(
+            api: widget.session.api,
+            form: _editorForm!,
+            doc: _rich!.doc,
+            web: widget.editorWeb)));
+    if (text != null && mounted) setState(() => _rich = text);
+  }
 
   Future<void> _pickFiles() async {
     final picked = await FilePicker.pickFiles();
@@ -189,7 +264,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   final _once = RequestKey();
 
   Future<void> _submit() async {
-    if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) {
+    final rich = _rich;
+    final content = rich?.text ?? _content.text;
+    if (_title.text.trim().isEmpty || content.trim().isEmpty) {
       setState(() => _error = '제목과 내용을 입력해 주세요.');
       return;
     }
@@ -200,7 +277,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     final api = widget.session.api;
     final article = <String, dynamic>{
       'title': _title.text.trim(),
-      'content': _content.text,
+      'content': content,
+      if (rich != null) 'contentDoc': rich.doc,
       if (widget.board.secretChoice) 'secret': _secret,
       if (_fields.isNotEmpty)
         'extras': {
@@ -264,7 +342,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       ),
       body: Column(children: [
         // 올리기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
-        if (_error != null) _ErrorBar(_error!),
+        if (_error != null) ErrorBar(_error!),
         Expanded(child: _form(context)),
       ]),
     );
@@ -280,13 +358,17 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   Widget _form(BuildContext context) {
     final theme = Theme.of(context);
     final max = widget.session.maxContentLength;
-    final length = _content.text.length;
+    final length = (_rich?.text ?? _content.text).length;
+    final count = max > 0 ? '$length / $max' : null;
+    final countStyle = max > 0 && length > max
+        ? TextStyle(color: theme.colorScheme.error)
+        : null;
     final kept = [
       ...?_editing?.images,
       ...?_editing?.files,
     ].where((file) => !_removed.contains(file.id)).toList();
     return ListView(padding: const EdgeInsets.all(16), children: [
-      if (_losesFormat)
+      if (_losesFormat && !_loadingEditor)
         Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
@@ -295,7 +377,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            '웹 편집기로 쓴 글입니다. 앱에서 저장하면 글자만 남고 서식과 본문 속 사진은 사라집니다.',
+            '편집기로 쓴 글입니다. 간단히 저장하면 글자만 남고 서식과 본문 속 사진은 사라집니다.',
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
         ),
@@ -307,20 +389,46 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         textInputAction: TextInputAction.next,
       ),
       const SizedBox(height: 12),
-      TextField(
-        controller: _content,
-        minLines: 10,
-        maxLines: null,
-        decoration: InputDecoration(
-          label: const RequiredLabel('내용'),
-          alignLabelWithHint: true,
-          border: const OutlineInputBorder(),
-          counterText: max > 0 ? '$length / $max' : null,
-          counterStyle: max > 0 && length > max
-              ? TextStyle(color: theme.colorScheme.error)
-              : null,
+      if (widget.board.editor)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('간단히')),
+              ButtonSegment(value: true, label: Text('편집기')),
+            ],
+            selected: {_rich != null},
+            showSelectedIcon: false,
+            onSelectionChanged: _busy || _loadingEditor
+                ? null
+                : (picked) => _switch(picked.first),
+          ),
         ),
-      ),
+      if (_loadingEditor)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (_rich != null)
+        _RichContent(
+            text: _rich!,
+            api: widget.session.api,
+            count: count,
+            countStyle: countStyle,
+            onOpen: _busy ? null : _openEditor)
+      else
+        TextField(
+          controller: _content,
+          minLines: 10,
+          maxLines: null,
+          decoration: InputDecoration(
+            label: const RequiredLabel('내용'),
+            alignLabelWithHint: true,
+            border: const OutlineInputBorder(),
+            counterText: count,
+            counterStyle: countStyle,
+          ),
+        ),
       for (final field in _fields) ...[
         const SizedBox(height: 12),
         _fieldInput(field),
@@ -388,22 +496,54 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       : '${(bytes / 1024).ceil()}KB';
 }
 
-/// 화면 위에 붙는 오류 안내 한 줄.
-class _ErrorBar extends StatelessWidget {
-  const _ErrorBar(this.text);
+/// 편집기로 쓴 본문의 미리보기. 누르면 편집기를 엽니다.
+class _RichContent extends StatelessWidget {
+  const _RichContent(
+      {required this.text,
+      required this.api,
+      required this.count,
+      required this.countStyle,
+      required this.onOpen});
 
-  final String text;
+  final EditorText text;
+  final ApiClient api;
+  final String? count;
+  final TextStyle? countStyle;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final empty = text.text.trim().isEmpty;
     return Semantics(
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        color: colors.errorContainer,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Text(text, style: TextStyle(color: colors.onErrorContainer)),
+      button: true,
+      label: '편집기로 본문 쓰기',
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(4),
+        child: InputDecorator(
+          isEmpty: empty,
+          decoration: InputDecoration(
+            label: const RequiredLabel('내용'),
+            alignLabelWithHint: true,
+            border: const OutlineInputBorder(),
+            counterText: count,
+            counterStyle: countStyle,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 200),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!empty) IgnorePointer(child: RichBody(text.html, api: api)),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                    onPressed: onOpen,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(empty ? '편집기로 쓰기' : '본문 고치기')),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

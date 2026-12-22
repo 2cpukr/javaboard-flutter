@@ -6,17 +6,21 @@ import 'paged_list.dart';
 
 /// 글의 나눔: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리 타기면
 /// 당첨자 대신 사다리와 결과를 봅니다.
-/// 나눔을 만들고 취소하는 것은 웹에서 합니다.
+/// 글쓴이는 추첨 전에 나눔을 취소할 수 있습니다.
 class GiveawayPanel extends StatefulWidget {
   const GiveawayPanel(
       {super.key,
       required this.api,
       required this.articlePath,
-      required this.giveaway});
+      required this.giveaway,
+      this.onGone});
 
   final ApiClient api;
   final String articlePath;
   final Map<String, dynamic> giveaway;
+
+  /// 신청한 사람이 없어 취소하면서 지워진 뒤에 부릅니다.
+  final VoidCallback? onGone;
 
   @override
   State<GiveawayPanel> createState() => _GiveawayPanelState();
@@ -56,14 +60,21 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
             action: '신청')) {
       return;
     }
+    if (!mounted) return;
+    if (action == 'cancel' &&
+        !await confirm(context, '취소할까요? 신청한 회원이 있으면 되돌릴 수 없습니다.',
+            action: _ladder == null ? '나눔 취소' : '사다리 취소', keep: '닫기')) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       final json =
           await widget.api.post('${widget.articlePath}/giveaway/$action')
               as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() => _show(json['state'] as Map<String, dynamic>));
       toast(context, '${json['message'] ?? ''}');
+      final state = json['state'] as Map<String, dynamic>?;
+      state == null ? widget.onGone?.call() : setState(() => _show(state));
     } catch (e) {
       if (mounted) toast(context, '$e');
     } finally {
@@ -129,17 +140,25 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
                     fontWeight: FontWeight.w600))
           else if (_giveaway['applied'] == true)
             Text(ladder == null ? '신청했습니다.' : '사다리 타기에 참가했습니다.', style: small),
-          if (_giveaway['canApply'] == true || _giveaway['canWithdraw'] == true)
-            Align(
-              alignment: Alignment.centerRight,
-              child: _giveaway['canApply'] == true
-                  ? FilledButton(
-                      onPressed: _busy ? null : () => _send('apply'),
-                      child: Text(ladder == null ? '신청하기' : '사다리 참가'))
-                  : OutlinedButton(
-                      onPressed: _busy ? null : () => _send('withdraw'),
-                      child: const Text('신청 취소')),
-            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 8, children: [
+              if (_giveaway['canCancel'] == true)
+                OutlinedButton(
+                    onPressed: _busy ? null : () => _send('cancel'),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error),
+                    child: Text(ladder == null ? '나눔 취소' : '사다리 취소')),
+              if (_giveaway['canApply'] == true)
+                FilledButton(
+                    onPressed: _busy ? null : () => _send('apply'),
+                    child: Text(ladder == null ? '신청하기' : '사다리 참가'))
+              else if (_giveaway['canWithdraw'] == true)
+                OutlinedButton(
+                    onPressed: _busy ? null : () => _send('withdraw'),
+                    child: const Text('신청 취소')),
+            ]),
+          ),
         ],
       ),
     );

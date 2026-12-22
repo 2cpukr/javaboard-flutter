@@ -78,7 +78,9 @@ class RichBody extends StatelessWidget {
           _ => null,
         },
         if (element.classes.contains('rich-table')) 'margin': '1em 0',
-        if (element.classes.contains('rich-tasks')) ...{
+        // 글 화면(rich-tasks)과 편집기에서 막 쓴 것(data-type)은 표시가 다릅니다.
+        if (element.classes.contains('rich-tasks') ||
+            element.attributes['data-type'] == 'taskList') ...{
           'list-style-type': 'none',
           'padding-left': '4px',
         },
@@ -102,10 +104,13 @@ class RichBody extends StatelessWidget {
                     url: 'https://www.youtube.com/watch?v=$id',
                     embedUrl: src,
                     linkText: '유튜브에서 보기'));
-          case 'li' when element.classes.contains('rich-task'):
+          case 'li'
+              when element.classes.contains('rich-task') ||
+                  element.attributes['data-type'] == 'taskItem':
             return _task(
                 context,
-                element.classes.contains('done'),
+                element.classes.contains('done') ||
+                    element.attributes['data-checked'] == 'true',
                 element.children
                     .where((child) => child.localName == 'div')
                     .map((child) => child.innerHtml)
@@ -134,7 +139,7 @@ class RichBody extends StatelessWidget {
           child: RichBody(content,
               api: api,
               style: done
-                  ? style?.copyWith(
+                  ? (style ?? const TextStyle()).copyWith(
                       color: colors.onSurfaceVariant,
                       decoration: TextDecoration.lineThrough)
                   : style),
