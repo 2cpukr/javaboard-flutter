@@ -7,10 +7,6 @@ import 'package:javaboard_app/screens/login_screen.dart';
 import '../support/fake_server.dart';
 import '../support/main_screens.dart';
 
-/// 아직 맞지 않는 화면(결과에 건너뜀으로 보임). 화면을 고치면 여기서 뺍니다.
-/// 폭 320에서 글자를 두 배로 키우면 글쓴이·날짜·조회 줄이 오른쪽으로 14 넘칩니다.
-const _overflows = {'글 보기'};
-
 void main() {
   setUpAll(loadPhoneFont);
 
@@ -70,6 +66,6 @@ void main() {
       final session = await FakeServer(title: '아주 긴 제목 ' * 10).session();
       await show(tester, screen(session));
       expect(tester.takeException(), isNull);
-    }, skip: _overflows.contains(name));
+    });
   }
 }

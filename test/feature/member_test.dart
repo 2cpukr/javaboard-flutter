@@ -310,10 +310,11 @@ void main() {
             'POST /api/v1/boards/free/articles/12/report {"reason":"욕설"}'));
   });
 
-  testWidgets('닉네임을 누르면 회원 메뉴: 쪽지 보내기, 쓴 글 보기, 차단', (tester) async {
+  testWidgets('목록에서는 닉네임을 눌러도 글이 열리고, 글 안에서 누르면 회원 메뉴', (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {
       if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
+      if (req.url.path.contains('/articles/')) return _json(_article());
       return _json({
         'rows': [
           {'id': 1, 'title': '첫 글', 'author': '철수', 'authorKey': 'k1'}
@@ -328,13 +329,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('철수'));
     await tester.pumpAndSettle();
+    expect(find.text('쪽지 보내기'), findsNothing);
+    expect(find.byType(ArticleScreen), findsOneWidget);
+    await tester.tap(find.text('글쓴이'));
+    await tester.pumpAndSettle();
     expect(find.text('쪽지 보내기'), findsOneWidget);
     expect(find.text('포인트 선물하기'), findsOneWidget);
-    expect(log, contains('GET /api/v1/messages/blocks/allowed?member=k1'));
+    expect(log, contains('GET /api/v1/messages/blocks/allowed?member=writer'));
     await tester.tap(find.text('쓴 글 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('철수님의 글'), findsOneWidget);
-    expect(log, contains('GET /api/v1/boards/free/articles?page=1&author=k1'));
+    expect(find.text('글쓴이님의 글'), findsOneWidget);
+    expect(
+        log, contains('GET /api/v1/boards/free/articles?page=1&author=writer'));
   });
 
   testWidgets('글 목록: 검색어가 짧으면 알리고, 맞으면 찾는다. 전체 공지는 그 게시판으로 연다', (tester) async {

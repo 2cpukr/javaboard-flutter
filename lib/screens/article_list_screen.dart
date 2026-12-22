@@ -403,7 +403,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                   Flexible(
                       child: MemberName(row.author,
                           api: api,
-                          signedIn: widget.session.signedIn,
+                          // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
+                          // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
+                          signedIn: oneLine && widget.session.signedIn,
                           session: widget.session,
                           board: widget.board,
                           style: small)),
