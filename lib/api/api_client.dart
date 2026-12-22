@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -18,6 +19,8 @@ class ApiClient {
     http.Client? client,
     TokenStore? tokens,
     this.appHeaders = const {},
+    this.answerWithin = const Duration(seconds: 20),
+    this.transferWithin = const Duration(minutes: 5),
   })  : _client = client ?? http.Client(),
         tokens = tokens ?? MemoryTokenStore();
 
@@ -30,6 +33,25 @@ class ApiClient {
 
   /// 서버가 로그인 유지 토큰을 거절해 이 기기의 로그인이 끝났을 때 부릅니다([Session]이 넣음).
   void Function()? onSignedOut;
+
+  /// 서버가 이 시간 안에 답하지 않으면 그만 기다립니다.
+  final Duration answerWithin;
+
+  /// 파일을 올리거나 받을 때는 주고받는 시간까지 넉넉히.
+  final Duration transferWithin;
+
+  /// 요청을 보내고 답을 끝까지 받습니다. [sending]은 답이 오기 시작할 때까지,
+  /// [receiving]은 다 받을 때까지 기다리는 시간입니다.
+  Future<http.Response> _answer(http.BaseRequest request,
+      {Duration? sending, Duration? receiving}) async {
+    try {
+      final res = await _client.send(request).timeout(sending ?? answerWithin);
+      return await http.Response.fromStream(res)
+          .timeout(receiving ?? answerWithin);
+    } on TimeoutException {
+      throw ApiException(0, '서버가 답하지 않습니다. 잠시 뒤에 다시 시도해 주세요.');
+    }
+  }
 
   /// 서버가 준 주소(상대 주소일 수 있음)를 앱에서 열 수 있는 주소로 바꿉니다.
   String resolve(String url) {
@@ -102,8 +124,9 @@ class ApiClient {
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     request.files.addAll(parts());
-    final res = await http.Response.fromStream(await _client.send(
-        onProgress == null ? request : _ProgressRequest(request, onProgress)));
+    final res = await _answer(
+        onProgress == null ? request : _ProgressRequest(request, onProgress),
+        sending: transferWithin);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
         return _multipart(method, path, parts,
@@ -139,7 +162,7 @@ class ApiClient {
     if (access != null && ours) {
       request.headers['Authorization'] = 'Bearer $access';
     }
-    final res = await http.Response.fromStream(await _client.send(request));
+    final res = await _answer(request, receiving: transferWithin);
     if (res.statusCode == 401 && access != null && ours && !retried) {
       if (await _renewed(access)) return getBytes(path, retried: true);
     }
@@ -160,7 +183,7 @@ class ApiClient {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
-    final res = await http.Response.fromStream(await _client.send(request));
+    final res = await _answer(request);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
         return _send(method, path, body: body, retried: true);
@@ -188,15 +211,15 @@ class ApiClient {
   Future<bool> _refresh() async {
     final refresh = await tokens.refreshToken();
     if (refresh == null) return false;
-    final res = await _client.post(
-      Uri.parse(resolve('/api/v1/auth/refresh')),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=utf-8',
-        ...appHeaders,
-      },
-      body: jsonEncode({'refreshToken': refresh}),
-    );
+    final request =
+        http.Request('POST', Uri.parse(resolve('/api/v1/auth/refresh')))
+          ..headers.addAll({
+            'Accept': 'application/json',
+            'Content-Type': 'application/json; charset=utf-8',
+            ...appHeaders,
+          })
+          ..body = jsonEncode({'refreshToken': refresh});
+    final res = await _answer(request);
     if (res.statusCode != 200) {
       // 서버가 토큰을 거절했을 때(401)만 지웁니다. 서버 오류·점검(5xx, 503)이면
       // 두고 다음에 다시, 그사이 다시 로그인해 토큰이 바뀌었어도 둡니다.

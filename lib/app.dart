@@ -43,7 +43,8 @@ Future<void> runJavaboard(
       baseUrl: config.apiBaseUrl,
       tokens: SecureTokenStore(),
       appHeaders: await appVersionHeaders()));
-  await Future.wait([session.loadAppInfo(), session.restore()]);
+  // 서버의 답을 기다리지 않고 첫 화면의 틀부터 그립니다. 내용은 답이 오는 대로 채웁니다.
+  session.start();
   runApp(JavaboardApp(session: session, config: config));
 }
 

@@ -77,7 +77,7 @@ class HomeScreen extends StatelessWidget {
         future: data.home,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const _Waiting();
           }
           final home = snap.data;
           List<Map<String, dynamic>> rows(String key) =>
@@ -85,7 +85,10 @@ class HomeScreen extends StatelessWidget {
           final popular = rows('popular');
           final tabs = <(String, Widget)>[
             if (popular.isNotEmpty) ('인기', _Feed(session, popular, onReload)),
-            ('최근', _Feed(session, rows('recent'), onReload)),
+            (
+              '최근',
+              _Feed(session, rows('recent'), onReload, failed: home == null)
+            ),
             ('내 게시판', _FavoriteFeed(session, favorites, onShowBoards)),
           ];
           return DefaultTabController(
@@ -273,30 +276,94 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
       old.tabs != tabs || old.background != background;
 }
 
+/// 글이 오기 전: 바로가기·탭·글 두 줄이 들어올 자리에 회색 줄.
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  /// 제목 줄의 너비(화면 너비에 대한 비율). 길이가 다른 제목처럼 보이게.
+  static const _titles = [0.72, 0.58, 0.8, 0.5];
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget block(double? width, double height, [double radius = 6]) =>
+        Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+              color: color, borderRadius: BorderRadius.circular(radius)),
+        );
+    return Semantics(
+      label: '불러오는 중',
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
+        children: [
+          Row(children: [
+            for (var i = 0; i < 4; i++) ...[
+              block(46, 46, 14),
+              const SizedBox(width: 8),
+            ],
+          ]),
+          const SizedBox(height: 24),
+          Row(children: [
+            block(40, 16),
+            const SizedBox(width: 24),
+            block(70, 16),
+          ]),
+          const SizedBox(height: 28),
+          for (var i = 0; i < 12; i++) ...[
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: _titles[i % _titles.length],
+              child: block(null, 16),
+            ),
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: block(140, 11)),
+            const SizedBox(height: 24),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// 인기·최근 탭: 첫 화면 글(GET /api/v1/home) 목록. 당겨서 새로 고침.
 class _Feed extends StatelessWidget {
-  const _Feed(this.session, this.rows, this.onReload);
+  const _Feed(this.session, this.rows, this.onReload, {this.failed = false});
 
   final Session session;
   final List<Map<String, dynamic>> rows;
   final VoidCallback onReload;
 
+  /// 글이 없는 것이 아니라 서버에서 불러오지 못했는지.
+  final bool failed;
+
   @override
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: () async => onReload(),
-        child: rows.isEmpty
-            ? ListView(children: const [
-                Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
-                ),
+        child: failed
+            ? ListView(padding: const EdgeInsets.all(32), children: [
+                const Text('서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.',
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                Center(
+                    child: TextButton(
+                        onPressed: onReload, child: const Text('다시 시도'))),
               ])
-            : ListView(
-                padding: const EdgeInsets.only(bottom: 88),
-                children: [
-                  for (final row in rows) FeedRow.fromHome(session, row),
-                ],
-              ),
+            : rows.isEmpty
+                ? ListView(children: const [
+                    Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
+                    ),
+                  ])
+                : ListView(
+                    padding: const EdgeInsets.only(bottom: 88),
+                    children: [
+                      for (final row in rows) FeedRow.fromHome(session, row),
+                    ],
+                  ),
       );
 }
 
