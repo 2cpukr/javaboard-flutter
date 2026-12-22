@@ -15,6 +15,30 @@ http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
 
+/// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로), 나머지는 [FakeServer]의 답을 주는 세션.
+/// 읽은 주소는 [asked]에 "경로?쿼리"로, 바꾸는 요청은 [sent]에 "METHOD 경로 본문"으로 남깁니다.
+Future<Session> sessionWith(Map<String, Object?> answers,
+    {List<String>? asked, List<String>? sent, bool login = true}) async {
+  final fake = FakeServer();
+  final session = Session(ApiClient(
+      baseUrl: 'http://server',
+      tokens: MemoryTokenStore(),
+      client: MockClient((http.Request req) async {
+        if (req.method == 'GET') {
+          asked?.add('${req.url}'.replaceFirst('http://server', ''));
+        } else if (!req.url.path.contains('/auth/')) {
+          sent?.add('${req.method} ${req.url.path} ${req.body}');
+        }
+        final key = '${req.method} ${req.url.path}';
+        if (!answers.containsKey(key)) return fake.handle(req);
+        final answer = answers[key];
+        return answer is http.Response ? answer : json(answer);
+      })));
+  await session.loadAppInfo();
+  if (login) await session.login('me', 'pw');
+  return session;
+}
+
 /// 주요 화면이 묻는 것에 답하는 가짜 서버. 받은 요청을 [asked]에 "METHOD 경로?쿼리"로 남깁니다.
 /// [title]은 글 제목, [comments]는 글 하나의 댓글 수입니다.
 class FakeServer {

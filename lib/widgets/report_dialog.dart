@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import 'article_body.dart';
 import 'paged_list.dart';
 
 /// 글·댓글·쪽지 신고 창. [path]는 신고 주소(.../articles/12/report 등). 신고 항목은 서버가 주고, "기타"는 사유를 꼭 적습니다.
@@ -119,6 +120,14 @@ class _ReportDialogState extends State<_ReportDialog> {
               maxLines: 4,
               decoration: const InputDecoration(
                   labelText: '사유 (기타는 꼭 적어 주세요)', border: OutlineInputBorder()),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => openLink(widget.api, '/report-policy'),
+                child: const Text('신고 정책 보기'),
+              ),
             ),
             if (_error != null)
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),

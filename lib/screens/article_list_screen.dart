@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../widgets/consent_tiles.dart';
 import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/gallery_card.dart';
@@ -11,6 +12,8 @@ import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
+import 'inquiry_screen.dart';
+import 'login_screen.dart';
 
 /// 게시판의 글 목록. 아래로 스크롤하면 다음 페이지를 불러옵니다.
 class ArticleListScreen extends StatefulWidget {
@@ -61,6 +64,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     ('COMMENT', '댓글'),
     ('AUTHOR', '글쓴이'),
   ];
+
+  /// 고른 분류. null이면 전체.
+  int? _category;
+
+  void _pick(int? category) {
+    if (_category == category) return;
+    _category = category;
+    _refresh();
+  }
 
   void _find() {
     final q = _search.text.trim();
@@ -193,6 +205,25 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (mounted) await _open(id);
   }
 
+  /// 상담 문의 게시판: 문의 폼을 엽니다.
+  Future<void> _ask() async {
+    try {
+      final sent = await InquiryScreen.open(
+          context, widget.session.api, widget.board.code);
+      if (!sent || !mounted) return;
+      toast(context, '문의가 접수되었습니다. 답변은 이 목록에서 볼 수 있습니다.');
+      await _refresh();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
+  Future<void> _logIn() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => LoginScreen(session: widget.session)));
+    if (mounted && widget.session.signedIn) await _refresh();
+  }
+
   Future<void> _more() async {
     if (_loading || _page >= _totalPages) return;
     final turn = _turn;
@@ -204,6 +235,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           queryParameters: {
             'page': '${_page + 1}',
             if (widget.author?.key != null) 'author': widget.author!.key!,
+            if (_category != null) 'category': '$_category',
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
       if (!current()) return;
@@ -253,6 +285,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
       comments: row.comments,
       secret: row.secret,
       notice: row.notice,
+      // 다른 게시판의 공지는 분류가 다릅니다.
+      category:
+          row.boardCode == null ? _info.categoryName(row.categoryId) : null,
       depth: row.depth,
       meta: Row(children: [
         Flexible(
@@ -308,6 +343,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                   ? GalleryCard(
                       row: posts[i],
                       api: widget.session.api,
+                      category: _info.categoryName(posts[i].categoryId),
                       onTap: () => _open(posts[i].id))
                   : const SizedBox.shrink(),
             ),
@@ -403,7 +439,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               onPressed: _write,
               child: const Icon(Icons.edit),
             )
-          : null,
+          : widget.session.signedIn && _info.canAsk && widget.author == null
+              ? FloatingActionButton.extended(
+                  onPressed: _ask,
+                  icon: const Icon(Icons.edit),
+                  label: const Text('문의하기'),
+                )
+              : null,
       bottomNavigationBar:
           widget.session.signedIn && _info.canWriteLine && widget.author == null
               ? SafeArea(
@@ -443,15 +485,28 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             itemCount: lines + 2,
             itemBuilder: (context, i) {
-              // 맨 위는 게시판 상단 배너(없으면 빈 칸).
+              // 맨 위는 게시판 상단 배너와 분류 단추(없으면 빈 칸).
               if (i == 0) {
-                return SiteBanners(
-                    session: widget.session,
-                    slot: 'BOARD_TOP',
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4));
+                return Column(children: [
+                  SiteBanners(
+                      session: widget.session,
+                      slot: 'BOARD_TOP',
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
+                  if (_info.categories.isNotEmpty && widget.author == null)
+                    _Categories(
+                        categories: _info.categories,
+                        picked: _category,
+                        onPick: _pick),
+                ]);
               }
               i -= 1;
               if (i == lines) {
+                if (_info.canAsk && !widget.session.signedIn) {
+                  return _AskSignedOut(
+                      onLogIn: _logIn,
+                      onWeb: () => openPolicy(widget.session.api,
+                          '/boards/${widget.board.code}/contact'));
+                }
                 if (_error != null) {
                   return Padding(
                     padding: const EdgeInsets.all(24),
@@ -477,6 +532,74 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 로그인하지 않고 연 상담 문의 게시판: 로그인하거나 웹의 비회원 문의 폼(사람 확인이 있음)을 엽니다.
+class _AskSignedOut extends StatelessWidget {
+  const _AskSignedOut({required this.onLogIn, required this.onWeb});
+
+  final VoidCallback onLogIn;
+  final VoidCallback onWeb;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(children: [
+          const Text('로그인하면 앱에서 문의하고 답변을 볼 수 있습니다.',
+              textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onLogIn, child: const Text('로그인')),
+          const SizedBox(height: 8),
+          TextButton(
+              onPressed: onWeb, child: const Text('로그인 없이 문의하기(웹으로 열림)')),
+        ]),
+      );
+}
+
+/// 글 목록 위의 분류 단추 줄(전체와 분류마다 하나). 많으면 옆으로 밉니다.
+class _Categories extends StatelessWidget {
+  const _Categories(
+      {required this.categories, required this.picked, required this.onPick});
+
+  final List<({int id, String name})> categories;
+  final int? picked;
+  final ValueChanged<int?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          for (final (int? id, String name) in [
+            (null, '전체'),
+            for (final each in categories) (each.id, each.name),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(name),
+                selected: picked == id,
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                side: BorderSide(
+                    color:
+                        picked == id ? colors.primary : colors.outlineVariant),
+                selectedColor: colors.primary,
+                labelStyle: TextStyle(
+                    color: picked == id
+                        ? colors.onPrimary
+                        : colors.onSurfaceVariant),
+                onSelected: (_) => onPick(id),
+              ),
+            ),
+        ]),
       ),
     );
   }

@@ -5,7 +5,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/main.dart' as app;
 
 /// 가상 안드로이드 폰에서 진짜 javaboard 서버(tool/test_server.sh)에 붙어 주요 화면을 눌러 봅니다:
-/// 가입 → 글쓰기 → 댓글 → 앱 다시 켜기(로그인 유지) → 로그아웃 → 로그인 → 글 수정·삭제.
+/// 가입 → 글쓰기 → 댓글 → 앱 다시 켜기(로그인 유지) → 로그아웃 → 로그인 → 글 수정·삭제 → 편집기 열기.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -87,6 +87,23 @@ void main() {
     await tester.tapOn(find.widgetWithText(FilledButton, '삭제'));
     await tester.see(find.byTooltip('글쓰기'));
     await tester.gone(find.text(title));
+
+    // 웹편집기 게시판: 새 글을 쓰면 폰의 웹뷰에 서버의 편집기가 진짜로 열립니다(열려야 "완료"를
+    // 누를 수 있음). 웹뷰 안의 글자는 여기서 칠 수 없어, 나와서 간단히 씁니다.
+    await tester.pageBack();
+    await tester.tapOn(find.text('앱 편집기 게시판'));
+    await tester.tapOn(find.byTooltip('글쓰기'));
+    await tester.see(find.byWidgetPredicate((w) =>
+        w is FilledButton &&
+        w.enabled &&
+        w.child is Text &&
+        (w.child! as Text).data == '완료'));
+    await tester.tapOn(find.text('완료'));
+    await tester.tapOn(find.text('간단히'));
+    await tester.type('제목', '$title 편집기');
+    await tester.type('내용', body);
+    await tester.tapOn(find.text('올리기'));
+    await tester.see(find.text(body, findRichText: true));
   });
 }
 

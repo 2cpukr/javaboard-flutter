@@ -8,11 +8,18 @@ import 'feed_row.dart';
 /// 갤러리 게시판의 글 하나: 첫 사진(없으면 빈 그림), 제목, 글쓴이와 날짜.
 class GalleryCard extends StatelessWidget {
   const GalleryCard(
-      {super.key, required this.row, required this.api, required this.onTap});
+      {super.key,
+      required this.row,
+      required this.api,
+      required this.onTap,
+      this.category});
 
   final ArticleRow row;
   final ApiClient api;
   final VoidCallback onTap;
+
+  /// 제목 앞의 분류 이름.
+  final String? category;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +52,7 @@ class GalleryCard extends StatelessWidget {
               child: Icon(Icons.lock_outline,
                   size: 15, semanticLabel: '비밀글', color: small?.color),
             ),
+          if (category != null) CategoryMark(category!),
           Expanded(
             child: Text(row.title,
                 maxLines: 1,

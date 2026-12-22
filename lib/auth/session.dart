@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../push/push_alerts.dart';
 
 /// 로그인 상태. 닉네임 등 내 정보(/api/v1/me)를 들고 있습니다.
 class Session extends ChangeNotifier {
@@ -10,6 +11,10 @@ class Session extends ChangeNotifier {
   }
 
   final ApiClient api;
+
+  /// 푸시 알림. 푸시 없이 만든 앱이면 null.
+  PushAlerts? push;
+
   Map<String, dynamic>? _member;
 
   Map<String, dynamic>? _appInfo;
@@ -33,6 +38,10 @@ class Session extends ChangeNotifier {
   /// 회원 차단이 켜졌는지(GET /api/v1/app의 memberBlocks). 꺼졌으면 차단하기를 묻지
   /// 않고 숨깁니다(이미 차단한 회원은 차단 관리에서 풀 수 있음).
   bool get memberBlocks => _appInfo?['memberBlocks'] == true;
+
+  /// 이용약관·개인정보처리방침 주소(사이트 기준 경로). 없으면 null.
+  String? get termsUrl => _appInfo?['termsUrl'] as String?;
+  String? get privacyUrl => _appInfo?['privacyUrl'] as String?;
 
   /// 글 본문·댓글 최대 글자 수(관리자 설정). 모르면 0(세지 않음).
   int get maxContentLength =>

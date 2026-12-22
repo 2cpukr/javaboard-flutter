@@ -1,0 +1,286 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/ai_apps_screen.dart';
+import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/my_profile_screen.dart';
+import 'package:javaboard_app/widgets/auth_image.dart';
+
+import '../support/fake_server.dart';
+
+/// 글 분류, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI 앱 연결.
+void main() {
+  const free = BoardItem('free', '자유게시판');
+  const boardPath = '/api/v1/boards/free';
+
+  Map<String, dynamic> row(int id, String title, [int? category]) => {
+        'id': id,
+        'title': title,
+        'author': '글쓴이',
+        'date': '12-21',
+        'categoryId': category,
+      };
+
+  testWidgets('분류 단추를 누르면 그 분류의 글만 다시 받고, 글 제목 앞에 분류가 보인다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    await show(
+        tester,
+        ArticleListScreen(
+            board: free,
+            session: await sessionWith({
+              'GET $boardPath': {
+                'board': {},
+                'categories': [
+                  {'id': 3, 'name': '윈도우'},
+                  {'id': 4, 'name': '리눅스'},
+                ],
+              },
+              'GET $boardPath/articles': {
+                'rows': [row(1, '분류 있는 글', 3), row(2, '분류 없는 글')],
+                'page': 1,
+                'totalPages': 1,
+              },
+            }, asked: asked)));
+    expect(find.widgetWithText(ChoiceChip, '전체'), findsOneWidget);
+    expect(find.text('윈도우'), findsNWidgets(2), reason: '단추와 글 하나');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '리눅스'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '$boardPath/articles?page=1&category=4');
+    await tester.tap(find.widgetWithText(ChoiceChip, '전체'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '$boardPath/articles?page=1');
+  });
+
+  testWidgets('첨부 사진 아래 원본 보기를 누르면 원본을 화면 가득 연다', (tester) async {
+    phone(tester);
+    final photo = {
+      'id': 5,
+      'name': '사진.jpg',
+      'size': '3MB',
+      'imageUrl': '$boardPath/7/files/5/image',
+      'originalUrl': '$boardPath/7/files/5/original',
+    };
+    await show(
+        tester,
+        ArticleScreen(
+            boardCode: 'free',
+            articleId: 7,
+            session: await sessionWith({
+              'GET $boardPath/articles/7': {
+                'article': {'id': 7, 'title': '사진 글', 'content': '본문'},
+                'attachments': {
+                  'images': [photo],
+                  'files': [],
+                },
+              },
+            })));
+    await tester.tap(find.text('원본 보기'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<AuthImage>(find.byType(AuthImage)).url,
+        '$boardPath/7/files/5/original');
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+  });
+
+  group('상담 문의', () {
+    Map<String, Object?> answers({Object? consent}) => {
+          'GET $boardPath': {
+            'board': {},
+            'skin': 'guest_inquiry',
+            'postForm': false,
+            'permissions': {'write': true},
+          },
+          'GET $boardPath/articles': {'rows': [], 'page': 1, 'totalPages': 1},
+          'GET $boardPath/contact': {
+            'name': '나',
+            'contact': 'me@example.com',
+            'content': '',
+            'consent': consent,
+          },
+          'POST $boardPath/contact': null,
+        };
+
+    testWidgets('회원은 동의하고 문의를 보낸다', (tester) async {
+      phone(tester);
+      final sent = <String>[];
+      await show(
+          tester,
+          ArticleListScreen(
+              board: free,
+              session: await sessionWith(
+                  answers(consent: {
+                    'title': '상담 문의 개인정보 수집·이용 동의',
+                    'content': '이름과 연락처를 받습니다.',
+                  }),
+                  sent: sent)));
+      await tester.tap(find.text('문의하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('me@example.com'), findsOneWidget, reason: '처음 값');
+      await tester.enterText(find.byType(TextField).first, '견적 문의');
+      await tester.enterText(find.byType(TextField).last, '얼마인가요?');
+
+      await tester.tap(find.text('보내기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('동의해야'), findsOneWidget);
+      expect(sent, isEmpty);
+
+      await tester.tap(find.text('보기'));
+      await tester.pumpAndSettle();
+      expect(find.text('이름과 연락처를 받습니다.'), findsOneWidget);
+      await tester.tap(find.text('닫기'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await tester.tap(find.text('보내기'));
+      await tester.pumpAndSettle();
+      expect(sent, hasLength(1));
+      expect(jsonDecode(sent.single.split('/contact ').last), {
+        'title': '견적 문의',
+        'name': '나',
+        'contact': 'me@example.com',
+        'content': '얼마인가요?',
+        'agreeInquiry': true,
+      });
+      expect(find.textContaining('문의가 접수되었습니다'), findsOneWidget);
+    });
+
+    testWidgets('동의서가 없으면 폼을 열지 않는다', (tester) async {
+      phone(tester);
+      await show(
+          tester,
+          ArticleListScreen(
+              board: free, session: await sessionWith(answers())));
+      await tester.tap(find.text('문의하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('지금은 문의를 받을 수 없습니다.'), findsOneWidget);
+      expect(find.text('보내기'), findsNothing);
+    });
+
+    testWidgets('로그인하지 않으면 로그인과 웹 문의 폼을 안내한다', (tester) async {
+      phone(tester);
+      await show(
+          tester,
+          ArticleListScreen(
+              board: free,
+              session: await sessionWith({
+                ...answers(),
+                'GET $boardPath/articles': json({'detail': '로그인하세요.'}, 401),
+              }, login: false)));
+      expect(find.text('로그인'), findsOneWidget);
+      expect(find.textContaining('로그인 없이 문의하기'), findsOneWidget);
+      expect(find.text('문의하기'), findsNothing);
+    });
+  });
+
+  group('내 정보', () {
+    final profile = {
+      'GET /api/v1/me/profile': {
+        'profile': {'nickname': '나'}
+      },
+      'GET /api/v1/me/bio': json({'detail': '없음'}, 404),
+      'GET /api/v1/me/sign-ins': {
+        'rows': [
+          {'time': '2026-12-22 10:00', 'success': true, 'result': '성공'}
+        ],
+        'total': 1,
+        'page': 1,
+        'totalPages': 1,
+      },
+    };
+
+    testWidgets('다른 기기 모두 로그아웃은 한 번 묻고 보낸다', (tester) async {
+      phone(tester);
+      final sent = <String>[];
+      await show(
+          tester,
+          MyProfileScreen(
+              session: await sessionWith({
+            ...profile,
+            'GET /api/v1/me/ai': json({'detail': '없음'}, 404),
+            'POST /api/v1/me/sign-ins/end-others': null,
+          }, sent: sent)));
+      expect(find.text('AI 앱 연결'), findsNothing, reason: '사이트가 닫아 둠');
+      final button = find.text('다른 기기 모두 로그아웃');
+      await tester.scrollUntilVisible(button, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      await tester.tap(find.text('모두 로그아웃'));
+      await tester.pumpAndSettle();
+      expect(sent.single, startsWith('POST /api/v1/me/sign-ins/end-others'));
+      expect(find.text('다른 기기를 모두 로그아웃했습니다.'), findsOneWidget);
+    });
+
+    testWidgets('사이트가 AI 앱 연결을 열어 두면 메뉴가 보인다', (tester) async {
+      phone(tester);
+      await show(
+          tester,
+          MyProfileScreen(
+              session: await sessionWith({
+            ...profile,
+            'GET /api/v1/me/ai': {'hidden': false, 'apps': false},
+          })));
+      await tester.scrollUntilVisible(find.text('AI 앱 연결'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AI 앱 연결'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AiAppsScreen), findsOneWidget);
+      expect(find.text('AI 앱 연결하기'), findsNothing, reason: '회원은 연결할 수 없음');
+    });
+  });
+
+  testWidgets('AI 앱: 주소를 복사하고, 내 글을 숨기고, 연결을 끊는다', (tester) async {
+    phone(tester);
+    final sent = <String>[];
+    Object? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'];
+      }
+      return null;
+    });
+    final session = await sessionWith({
+      'GET /api/v1/me/ai': {
+        'hidden': false,
+        'apps': true,
+        'memberUrl': 'https://site.example/mcp/member',
+        'connected': [
+          {
+            'id': 9,
+            'name': 'Claude',
+            'connectedAt': '2026-12-20 09:00',
+            'lastUsedAt': '2026-12-22 21:00'
+          }
+        ],
+      },
+      'PUT /api/v1/me/ai': null,
+      'DELETE /api/v1/me/ai/apps/9': null,
+    }, sent: sent);
+    await show(tester, AiAppsScreen(api: session.api));
+
+    await tester.tap(find.text('복사'));
+    await tester.pumpAndSettle();
+    expect(copied, 'https://site.example/mcp/member');
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(sent.single, 'PUT /api/v1/me/ai {"hide":true}');
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+
+    await tester.tap(find.text('연결 끊기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('끊기'));
+    await tester.pumpAndSettle();
+    expect(sent.last, startsWith('DELETE /api/v1/me/ai/apps/9'));
+  });
+}

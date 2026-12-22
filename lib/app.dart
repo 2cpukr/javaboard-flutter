@@ -6,6 +6,8 @@ import 'api/app_version.dart';
 import 'api/token_store.dart';
 import 'auth/session.dart';
 import 'config.dart';
+import 'push/push_alerts.dart';
+import 'push/push_device.dart';
 import 'screens/blocked_screen.dart';
 import 'screens/home_shell.dart';
 
@@ -45,6 +47,9 @@ Future<void> runJavaboard(
       appHeaders: await appVersionHeaders()));
   // 서버의 답을 기다리지 않고 첫 화면의 틀부터 그립니다. 내용은 답이 오는 대로 채웁니다.
   session.start();
+  if (FirebasePush.of(config.push) case final device?) {
+    session.push = PushAlerts(session, device)..start();
+  }
   runApp(JavaboardApp(session: session, config: config));
 }
 

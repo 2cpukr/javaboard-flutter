@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 가상 폰 테스트가 쓸 javaboard 서버를 켭니다: javaboard main을 받아 빌드하고 도커의 빈 PostgreSQL로 켠 뒤(이 컴퓨터만),
-# 관리자 화면 API로 게시판 하나(app_test)를 만듭니다. 시험할 때만 쓰고 버리는 서버입니다.
+# 관리자 화면 API로 게시판 둘(app_test, 웹편집기를 쓰는 app_editor)을 만듭니다. 시험할 때만 쓰고 버리는 서버입니다.
 #   tool/test_server.sh <빈 폴더>
 # 도커와 Java 25가 필요합니다(JAVA_HOME_25_X64가 있으면 그것을, 없으면 JAVA_HOME이나 PATH의 java). 빌드는 몇 분 걸리고,
 # 같은 폴더로 다시 켜면 빌드한 것을 다시 씁니다(최신으로 하려면 새 폴더로). 켜진 서버와 DB는 계속 돕니다.
@@ -59,6 +59,8 @@ group=$(web --json '{"code":"app_test","name":"앱 시험","active":true}' \
   "$site/api/admin/board-groups" | jq .id)
 web -o /dev/null --json "{\"groupId\":$group,\"code\":\"app_test\",\"name\":\"앱 시험 게시판\",\"pageRows\":20,
   \"deletedCommentDisplay\":\"SHOW_TEXT\",\"useRecommend\":true,\"useScrap\":true}" "$site/api/admin/boards"
+web -o /dev/null --json "{\"groupId\":$group,\"code\":\"app_editor\",\"name\":\"앱 편집기 게시판\",\"pageRows\":20,
+  \"deletedCommentDisplay\":\"SHOW_TEXT\",\"contentEditor\":\"RICH\"}" "$site/api/admin/boards"
 rm cookies
 
 curl -fsS "$site/api/v1/boards" | jq -e '.[].boards[] | select(.code == "app_test")'

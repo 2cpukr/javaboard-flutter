@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'auth/session.dart';
+import 'push/push_config.dart';
 
 /// 서버 주소는 빌드할 때 정합니다:
 /// flutter build apk --dart-define=API_BASE_URL=https://example.com
@@ -37,6 +38,7 @@ class JavaboardConfig {
     this.theme,
     this.apiBaseUrl = defaultApiBaseUrl,
     this.menus = const [],
+    this.push = const PushConfig(),
   });
 
   /// 앱 이름(첫 화면 제목, 작업 전환 화면 이름).
@@ -50,6 +52,9 @@ class JavaboardConfig {
 
   /// 첫 화면 앱 바에서 내 정보·로그인 버튼 앞에 더할 메뉴.
   final List<JavaboardMenu> menus;
+
+  /// 푸시 알림(Firebase) 값. 기본은 빌드할 때 넣은 값이고, 없으면 푸시 없이 동작합니다.
+  final PushConfig push;
 
   ThemeData get themeOrDefault =>
       theme ?? ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);

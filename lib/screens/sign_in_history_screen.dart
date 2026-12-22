@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../widgets/paged_list.dart';
 
 /// 로그인 기록 한 줄(GET /api/v1/me/sign-ins의 rows).
 class SignInEntry {
@@ -88,6 +89,19 @@ class RecentSignIns extends StatefulWidget {
 class _RecentSignInsState extends State<RecentSignIns> {
   late final Future<SignInPage> _first = loadSignIns(widget.api, 1);
 
+  Future<void> _endOthers() async {
+    final sure = await confirm(
+        context, '지금 쓰는 이 기기만 남기고 다른 컴퓨터·휴대폰·앱의 로그인을 모두 끊을까요? 연결한 AI 앱도 끊깁니다.',
+        action: '모두 로그아웃');
+    if (!sure) return;
+    try {
+      await widget.api.post('/api/v1/me/sign-ins/end-others');
+      if (mounted) toast(context, '다른 기기를 모두 로그아웃했습니다.');
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -128,6 +142,12 @@ class _RecentSignInsState extends State<RecentSignIns> {
             else
               for (final e in page.rows.take(RecentSignIns.shown))
                 SignInTile(e),
+            if (page != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton(
+                    onPressed: _endOthers, child: const Text('다른 기기 모두 로그아웃')),
+              ),
           ],
         );
       },

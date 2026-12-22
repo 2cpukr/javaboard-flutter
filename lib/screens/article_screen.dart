@@ -19,6 +19,8 @@ import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
 import 'article_write_screen.dart';
+import 'giveaway_form_screen.dart';
+import 'poll_form_screen.dart';
 
 /// 글 보기: 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이 쓸 때), 글쓴이 공개
 /// 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면 수정·삭제,
@@ -133,6 +135,24 @@ class _ArticleScreenState extends State<ArticleScreen> {
         ),
       ) ==
       true;
+
+  /// 투표·나눔 만들기 화면을 열고, 만들었으면 알리고 글을 다시 불러옵니다.
+  Future<void> _make(Future<Map<String, dynamic>?> Function() open) async {
+    try {
+      final done = await open();
+      if (done == null || !mounted) return;
+      _toast('${done['message'] ?? ''}');
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  Future<void> _makePoll({bool edit = false}) => _make(() =>
+      PollFormScreen.open(context, widget.session.api, _path, edit: edit));
+
+  Future<void> _makeGiveaway() =>
+      _make(() => GiveawayFormScreen.open(context, widget.session.api, _path));
 
   Future<void> _deleteArticle() async {
     if (!await _confirm('이 글을 삭제할까요?')) return;
@@ -273,6 +293,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
               onSelected: (value) => switch (value) {
                 'reply' => _write(replyTo: article.id),
                 'edit' => _write(editing: article),
+                'poll' => _makePoll(),
+                'giveaway' => _makeGiveaway(),
                 'report' => showReportDialog(
                     context, widget.session.api, '$_path/report'),
                 _ => _deleteArticle(),
@@ -280,9 +302,14 @@ class _ArticleScreenState extends State<ArticleScreen> {
               itemBuilder: (_) => [
                 if (article.canReply && (_board?.canReply ?? false))
                   const PopupMenuItem(value: 'reply', child: Text('답글 쓰기')),
-                if (article.mine) ...const [
-                  PopupMenuItem(value: 'edit', child: Text('수정')),
-                  PopupMenuItem(value: 'delete', child: Text('삭제')),
+                if (article.mine) ...[
+                  const PopupMenuItem(value: 'edit', child: Text('수정')),
+                  if (article.poll == null && (_board?.polls ?? false))
+                    const PopupMenuItem(value: 'poll', child: Text('투표 만들기')),
+                  if (article.giveaway == null && (_board?.giveaways ?? false))
+                    const PopupMenuItem(
+                        value: 'giveaway', child: Text('나눔·사다리 만들기')),
+                  const PopupMenuItem(value: 'delete', child: Text('삭제')),
                 ],
                 if (!article.mine && _canReport)
                   const PopupMenuItem(value: 'report', child: Text('신고')),
@@ -360,14 +387,17 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           PollPanel(
                               api: widget.session.api,
                               articlePath: _path,
-                              poll: article.poll!),
+                              poll: article.poll!,
+                              onEdit: () => _makePoll(edit: true),
+                              onGone: _load),
                           const SizedBox(height: 16),
                         ],
                         if (article.giveaway != null) ...[
                           GiveawayPanel(
                               api: widget.session.api,
                               articlePath: _path,
-                              giveaway: article.giveaway!),
+                              giveaway: article.giveaway!,
+                              onGone: _load),
                           const SizedBox(height: 16),
                         ],
                         if (article.votes != null) ...[

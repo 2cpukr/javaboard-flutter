@@ -1,19 +1,28 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import 'paged_list.dart';
 
 /// 글의 투표: 항목을 골라 투표하고, 공개되는 결과(표 수·비율)를 봅니다.
-/// 투표를 만들고 고치는 것은 웹에서 합니다.
+/// 글쓴이에게는 수정·마감·삭제 버튼이 보입니다.
 class PollPanel extends StatefulWidget {
   const PollPanel(
       {super.key,
       required this.api,
       required this.articlePath,
-      required this.poll});
+      required this.poll,
+      this.onEdit,
+      this.onGone});
 
   final ApiClient api;
   final String articlePath;
   final Map<String, dynamic> poll;
+
+  /// 수정 화면을 엽니다.
+  final VoidCallback? onEdit;
+
+  /// 투표를 지운 뒤에 부릅니다.
+  final VoidCallback? onGone;
 
   @override
   State<PollPanel> createState() => _PollPanelState();
@@ -24,6 +33,41 @@ class _PollPanelState extends State<PollPanel> {
   final _picked = <int>{};
   bool _busy = false;
   String? _message;
+
+  /// 글을 다시 불러오면(고친 뒤, 당겨서 새로고침) 새 값을 보입니다.
+  @override
+  void didUpdateWidget(PollPanel old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.poll, widget.poll)) _poll = widget.poll;
+  }
+
+  /// 글쓴이의 마감·삭제: 먼저 묻고, 안 되면 이유를 알립니다.
+  Future<void> _manage(
+      String question, String action, Future<void> Function() run) async {
+    if (!await confirm(context, question, action: action)) return;
+    setState(() => _busy = true);
+    try {
+      await run();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _close() =>
+      _manage('투표를 지금 마감할까요? 마감 후에는 수정할 수 없습니다.', '마감', () async {
+        final json = await widget.api.post('${widget.articlePath}/poll/close')
+            as Map<String, dynamic>;
+        if (!mounted) return;
+        setState(() => _poll = json['state'] as Map<String, dynamic>);
+        toast(context, '${json['message'] ?? ''}');
+      });
+
+  Future<void> _delete() => _manage('투표를 삭제할까요? 되돌릴 수 없습니다.', '삭제', () async {
+        await widget.api.delete('${widget.articlePath}/poll');
+        widget.onGone?.call();
+      });
 
   Future<void> _vote() async {
     setState(() {
@@ -99,6 +143,22 @@ class _PollPanelState extends State<PollPanel> {
                 child: const Text('투표하기'),
               ),
             ),
+          Wrap(spacing: 8, children: [
+            if (_poll['canEdit'] == true && widget.onEdit != null)
+              OutlinedButton(
+                  onPressed: _busy ? null : widget.onEdit,
+                  child: Text(
+                      _poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
+            if (_poll['canClose'] == true)
+              OutlinedButton(
+                  onPressed: _busy ? null : _close, child: const Text('지금 마감')),
+            if (_poll['canDelete'] == true)
+              OutlinedButton(
+                  onPressed: _busy ? null : _delete,
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error),
+                  child: const Text('투표 삭제')),
+          ]),
         ],
       ),
     );

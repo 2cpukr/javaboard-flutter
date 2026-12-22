@@ -12,4 +12,5 @@ export 'api/models.dart';
 export 'app.dart';
 export 'auth/session.dart';
 export 'config.dart';
+export 'push/push_config.dart';
 export 'widgets/member_name.dart';
