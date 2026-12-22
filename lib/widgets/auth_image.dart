@@ -1,11 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../api/api_client.dart';
 
 /// 서버의 사진을 로그인 토큰과 함께 받아 보여 줍니다(회원만 보는 게시판의 사진도 보이게).
 /// 다른 사이트의 사진에는 토큰을 보내지 않습니다.
+///
+/// 스크롤하는 화면에서는 한 화면 거리 안으로 가까이 왔을 때 받습니다(사진이 많은 글을
+/// 열 때 안 볼 사진까지 받지 않게).
 class AuthImage extends StatefulWidget {
   const AuthImage(this.url, {super.key, required this.api, this.label});
 
@@ -20,42 +24,112 @@ class AuthImage extends StatefulWidget {
 }
 
 class _AuthImageState extends State<AuthImage> {
+  /// 사진을 다 받아 높이가 바뀔 때마다 알립니다. 스크롤하지 않아도 아래 사진이
+  /// 가까워질 수 있어, 기다리는 사진이 자리를 다시 봅니다.
+  static final _moved = ValueNotifier(0);
+
   Uint8List? _ready;
   Future<Uint8List>? _loading;
+  ScrollPosition? _position;
+  bool _waiting = false;
+  bool _checking = false;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  /// 받아 둔 사진이 있으면 바로 쓰고(스크롤로 벗어났다 돌아올 때), 없을 때만 서버에 묻습니다.
-  void _load() {
-    _ready = widget.api.photo(widget.url);
-    _loading = _ready == null ? widget.api.loadPhoto(widget.url) : null;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    final first = _ready == null && _loading == null && !_waiting;
+    if (position != _position) {
+      final waiting = _waiting;
+      _stopWaiting();
+      _position = position;
+      if (waiting) _wait();
+    }
+    if (first) _load();
   }
 
   @override
   void didUpdateWidget(AuthImage old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) _load();
+    if (old.url != widget.url) {
+      _stopWaiting();
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    super.dispose();
+  }
+
+  /// 받아 둔 사진이 있으면 바로 쓰고(스크롤로 벗어났다 돌아올 때), 없을 때만 서버에 묻습니다.
+  void _load() {
+    _ready = widget.api.photo(widget.url);
+    _loading = null;
+    if (_ready != null) return;
+    _position == null ? _ask() : _wait();
+  }
+
+  void _ask() {
+    final photo = widget.api.loadPhoto(widget.url);
+    _loading = photo;
+    photo.then((_) => _moved.value++, onError: (_) => _moved.value++);
+  }
+
+  void _wait() {
+    if (_position == null) return _ask();
+    _waiting = true;
+    _position!.addListener(_checkSoon);
+    _moved.addListener(_checkSoon);
+    _checkSoon();
+  }
+
+  void _stopWaiting() {
+    if (!_waiting) return;
+    _waiting = false;
+    _position?.removeListener(_checkSoon);
+    _moved.removeListener(_checkSoon);
+  }
+
+  /// 이번 화면이 다 그려진 뒤의 자리로 봅니다.
+  void _checkSoon() {
+    if (_checking) return;
+    _checking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checking = false;
+      if (!mounted || !_waiting || !_near()) return;
+      _stopWaiting();
+      setState(_ask);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  bool _near() {
+    final box = context.findRenderObject();
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (box is! RenderBox || !box.hasSize || viewport == null) return true;
+    // 휙 넘기는 동안 지나가는 사진은 받지 않습니다.
+    if (Scrollable.recommendDeferredLoadingForContext(context)) return false;
+    final place = box.localToGlobal(Offset.zero, ancestor: viewport);
+    final screen = _position!.viewportDimension;
+    final (start, size) = _position!.axis == Axis.vertical
+        ? (place.dy, box.size.height)
+        : (place.dx, box.size.width);
+    return start + size > -screen && start < screen * 2;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (_waiting) return _box(theme);
     return FutureBuilder<Uint8List>(
       future: _loading,
       initialData: _ready,
       builder: (context, snap) {
         if (snap.hasError) return _failed(theme);
         if (!snap.hasData) {
-          return Container(
-            height: 160,
-            alignment: Alignment.center,
-            color: theme.colorScheme.surfaceContainerHighest,
-            child: const CircularProgressIndicator(),
-          );
+          return _box(theme, child: const CircularProgressIndicator());
         }
         return Image.memory(
           snap.data!,
@@ -67,14 +141,25 @@ class _AuthImageState extends State<AuthImage> {
     );
   }
 
+  /// 사진이 오기 전의 자리.
+  Widget _box(ThemeData theme, {Widget? child}) => Container(
+    height: 160,
+    alignment: Alignment.center,
+    color: theme.colorScheme.surfaceContainerHighest,
+    child: child,
+  );
+
   Widget _failed(ThemeData theme) => Container(
-        height: 80,
-        alignment: Alignment.center,
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.broken_image_outlined, color: theme.disabledColor),
-          const SizedBox(width: 8),
-          Text('사진을 불러오지 못했습니다.', style: theme.textTheme.bodySmall),
-        ]),
-      );
+    height: 80,
+    alignment: Alignment.center,
+    color: theme.colorScheme.surfaceContainerHighest,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.broken_image_outlined, color: theme.disabledColor),
+        const SizedBox(width: 8),
+        Text('사진을 불러오지 못했습니다.', style: theme.textTheme.bodySmall),
+      ],
+    ),
+  );
 }
