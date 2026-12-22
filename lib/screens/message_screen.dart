@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/article_body.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/report_dialog.dart';
@@ -145,6 +146,24 @@ class _MessageScreenState extends State<MessageScreen> {
                     const Divider(height: 32),
                     SelectableText((message['content'] as String?) ?? '',
                         style: theme.textTheme.bodyLarge),
+                    if (message['mailingUrl'] != null) ...[
+                      const SizedBox(height: 16),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                            onPressed: () => openLink(widget.session.api,
+                                message['mailingUrl'] as String),
+                            icon: const Icon(Icons.open_in_new, size: 18),
+                            label: Text(message['notice'] == true
+                                ? '웹에서 보기'
+                                : '웹에서 보기 · 수신거부')),
+                      ),
+                    ],
+                    if (site) ...[
+                      const Divider(height: 32),
+                      Text('사이트에서 보낸 쪽지라 답장할 수 없습니다.',
+                          style: theme.textTheme.bodySmall),
+                    ],
                   ],
                 ),
     );

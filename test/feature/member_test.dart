@@ -157,9 +157,12 @@ void main() {
     }
   });
 
-  testWidgets('쪽지 쓰기: 받는 사람을 쉼표로 나눠 보내고 안내 문구를 보여 준다', (tester) async {
+  testWidgets('쪽지 쓰기: 적은 닉네임을 확인해 넣어 보내고 안내 문구를 보여 준다', (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {
+      if (req.url.path.endsWith('/recipients/check')) {
+        return _json({'nickname': '영희', 'available': true});
+      }
       if (req.method == 'GET') {
         return _json({
           'recipients': ['철수'],
@@ -175,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(log.first, 'GET /api/v1/messages/compose?toKey=key1');
     expect(find.text('민감한 정보는 쓰지 마세요.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).at(0), '철수, 영희');
+    await tester.enterText(find.byType(TextField).at(0), '영희');
     await tester.enterText(find.byType(TextField).at(1), '제목');
     await tester.enterText(find.byType(TextField).at(2), '내용');
     await tester.tap(find.text('보내기'));

@@ -102,7 +102,9 @@ void main() {
     final session = Session(ApiClient(
         baseUrl: 'http://server',
         client: MockClient((req) async {
-          if (req.method != 'POST') return json({});
+          if (req.method != 'POST') {
+            return json({'nickname': '이웃', 'available': true});
+          }
           sent.add(req.headers['Idempotency-Key']);
           return sent.length == 1
               ? http.Response(jsonEncode({}), 502)

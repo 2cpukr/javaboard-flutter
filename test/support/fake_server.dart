@@ -159,6 +159,35 @@ class FakeServer {
       case '/api/v1/notifications/unread-count':
       case '/api/v1/messages/unread-count':
         return json({'unread': 2});
+      case '/api/v1/messages':
+        return json({
+          'rows': [
+            for (var i = 1; i <= 5; i++)
+              {
+                'id': i,
+                'counterpart': '아주아주긴닉네임회원$i',
+                'title': '$title $i',
+                'sentAt': '12-21 10:00',
+                'readAt': null,
+                'received': true,
+                'kept': i == 1,
+              }
+          ],
+          'page': 1,
+          'totalPages': 1,
+          'unread': 120,
+          'notice': '쪽지는 2년이 지나면 자동으로 지워집니다. 남겨 둘 쪽지는 보관하세요.',
+        });
+      case '/api/v1/messages/compose':
+        return json({
+          'recipients': ['가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나'],
+          'title': 'Re: $title',
+          'maxRecipients': 10,
+          'dailyLimit': 100,
+          'notice': '쪽지 내용은 암호화되어 저장되지 않습니다.',
+          'recent': ['산들바람', '가나다라마바사아자차카타파하가나다라마바사아자차카타파하나나'],
+          'quote': '\n\n----- 이전 쪽지 -----\n이전 내용',
+        });
       case '/api/v1/popups':
         return json({'popups': []});
       case '/api/v1/banners':
