@@ -1,5 +1,5 @@
 # PR과 main마다 코드 검사와 분류별 테스트(기능·성능·화면·보안·데이터, 폴더 test/<분류>)를 따로 돌리고,
-# 가상 안드로이드 폰에서 진짜 javaboard 서버(최신 릴리스)에 붙어 주요 화면을 눌러 봅니다(integration_test/).
+# 가상 안드로이드 폰에서 진짜 javaboard 서버(main을 받아 빌드)에 붙어 주요 화면을 눌러 봅니다(integration_test/).
 # 사이트 앱(예: 2cpu-flutter)도 이 파일을 불러 씁니다:
 #   jobs:
 #     app:

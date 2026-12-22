@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# 가상 폰 테스트가 쓸 javaboard 서버를 켭니다: 최신 릴리스 jar를 도커의 빈 PostgreSQL로 켜고(이 컴퓨터만),
+# 가상 폰 테스트가 쓸 javaboard 서버를 켭니다: javaboard main을 받아 빌드하고 도커의 빈 PostgreSQL로 켠 뒤(이 컴퓨터만),
 # 관리자 화면 API로 게시판 하나(app_test)를 만듭니다. 시험할 때만 쓰고 버리는 서버입니다.
 #   tool/test_server.sh <빈 폴더>
-# 도커와 Java 25가 필요합니다(JAVA_HOME_25_X64가 있으면 그것을, 없으면 PATH의 java). 켜진 서버와 DB는 계속 돕니다.
+# 도커와 Java 25가 필요합니다(JAVA_HOME_25_X64가 있으면 그것을, 없으면 JAVA_HOME이나 PATH의 java). 빌드는 몇 분 걸리고,
+# 같은 폴더로 다시 켜면 빌드한 것을 다시 씁니다(최신으로 하려면 새 폴더로). 켜진 서버와 DB는 계속 돕니다.
 # 끄기: 서버를 멈추고 docker rm -f javaboard-app-test. 다시 켜면 DB는 늘 빈 채로 시작합니다.
 set -euo pipefail
 
@@ -15,10 +16,12 @@ admin=e2eadmin
 password="Aa1-$(od -An -tx1 -N12 /dev/urandom | tr -d ' \n')"
 
 if [ ! -f javaboard.jar ]; then
-  releases=https://github.com/2cpukr/javaboard/releases/latest/download
-  curl -fsSL --retry 3 -O "$releases/javaboard.jar"
-  curl -fsSL --retry 3 -O "$releases/javaboard.jar.sha256"
-  sha256sum -c javaboard.jar.sha256
+  rm -rf source
+  git clone -q --depth 1 https://github.com/2cpukr/javaboard.git source
+  echo "javaboard $(git -C source log -1 --format='%h %s')"
+  # 데몬은 빌드 뒤에도 메모리를 차지해 가상 폰과 다투므로 쓰지 않습니다.
+  (cd source && JAVA_HOME=${JAVA_HOME_25_X64:-${JAVA_HOME:-}} ./gradlew --no-daemon -q bootJar)
+  cp source/build/libs/javaboard.jar .
 fi
 
 # 시험용 PostgreSQL(이 컴퓨터에서만 열리고, 컨테이너를 지우면 데이터도 사라짐).
