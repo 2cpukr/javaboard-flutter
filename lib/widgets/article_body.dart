@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import 'auth_image.dart';
+import 'linked_text.dart';
+import 'rich_body.dart';
 
 /// 글 본문. 편집기로 쓴 글은 서식·사진·링크를 그대로, 일반 글은 글자로 보여 줍니다.
 /// 첨부 사진은 게시판 설정에 따라 본문 위나 아래에 둡니다.
@@ -32,23 +33,51 @@ class ArticleBody extends StatelessWidget {
     final html = article.html;
     final Widget text = html == null
         ? SelectableText(article.body, style: _bodyStyle(theme))
-        : HtmlWidget(
-            html,
-            textStyle: _bodyStyle(theme),
-            customWidgetBuilder: (element) {
-              final src = element.attributes['src'];
-              if (element.localName != 'img' || src == null) return null;
-              return AuthImage(src, api: api, label: element.attributes['alt']);
-            },
-            onTapUrl: (url) => openLink(api, url),
-          );
+        : RichBody(html, api: api, style: _bodyStyle(theme));
+    final notice = article.notice;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (notice != null && notice.top) ...[
+          _PostNotice(notice),
+          const SizedBox(height: 16),
+        ],
         if (!article.imagesBelow) ...images,
         text,
         if (article.imagesBelow) ...images,
+        if (notice != null && notice.bottom) ...[
+          const SizedBox(height: 16),
+          _PostNotice(notice),
+        ],
       ],
+    );
+  }
+}
+
+/// 관리자가 이 게시판의 글마다 붙인 안내문.
+class _PostNotice extends StatelessWidget {
+  const _PostNotice(this.notice);
+
+  final PostNotice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      container: true,
+      label: '게시판 안내',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          border: Border.all(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: LinkedText(notice.parts,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(height: 1.5, color: colors.onSurfaceVariant)),
+      ),
     );
   }
 }

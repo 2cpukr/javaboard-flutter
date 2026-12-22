@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import 'paged_list.dart';
 
-/// 글·댓글 신고 창. [path]는 신고 주소(.../articles/12/report 또는
-/// .../comments/3/report). 신고 항목은 서버가 주고, "기타"는 사유를 꼭 적습니다.
+/// 글·댓글·쪽지 신고 창. [path]는 신고 주소(.../articles/12/report 등). 신고 항목은 서버가 주고, "기타"는 사유를 꼭 적습니다.
 Future<void> showReportDialog(
     BuildContext context, ApiClient api, String path) async {
   final Map<String, dynamic> target;
@@ -16,7 +15,7 @@ Future<void> showReportDialog(
   }
   if (!context.mounted) return;
   if (target['reported'] == true) {
-    toast(context, '이미 신고한 글입니다.');
+    toast(context, '이미 신고했습니다.');
     return;
   }
   if (target['refused'] == true) {

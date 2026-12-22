@@ -42,6 +42,20 @@ class TextPart {
       : const [];
 }
 
+/// 게시판의 글마다 본문 위나 아래에 보이는 안내문(관리자가 씀).
+class PostNotice {
+  const PostNotice(this.parts, {this.top = false, this.bottom = false});
+
+  static PostNotice? from(Object? json) => json is Map<String, dynamic>
+      ? PostNotice(TextPart.listFrom(json['parts']),
+          top: json['top'] == true, bottom: json['bottom'] == true)
+      : null;
+
+  final List<TextPart> parts;
+  final bool top;
+  final bool bottom;
+}
+
 class BoardItem {
   const BoardItem(this.code, this.name);
 
@@ -77,6 +91,7 @@ class BoardInfo {
     this.canWriteLine = false,
     this.commentPhotos = false,
     this.commentVideos = false,
+    this.writeTemplate = '',
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -97,6 +112,7 @@ class BoardInfo {
       canWriteLine: json['skin'] == 'oneline' && permissions['write'] == true,
       commentPhotos: board['commentPhotos'] == true,
       commentVideos: board['commentVideos'] == true,
+      writeTemplate: (json['writeTemplate'] as String?) ?? '',
     );
   }
 
@@ -129,6 +145,12 @@ class BoardInfo {
   /// 새 댓글에 동영상 링크 하나를 넣을 수 있는 게시판.
   final bool commentVideos;
 
+  /// 새 글의 내용 칸에 미리 채우는 글쓰기 양식. 없으면 빈 문자열.
+  final String writeTemplate;
+
+  /// 목록을 사진 카드로 보이는 갤러리 게시판.
+  bool get gallery => skin == 'gallery';
+
   /// 글 화면이 없는 한줄 게시판.
   bool get oneLine => skin == 'oneline';
 
@@ -155,13 +177,17 @@ class ArticleRow {
     this.boardCode,
     this.mine = false,
     this.badge,
+    this.picture,
     this.views = 0,
     this.recommends = 0,
     this.secret = false,
   });
 
   factory ArticleRow.from(Map<String, dynamic> json,
-          {bool notice = false, String? boardCode, Object? badges}) =>
+          {bool notice = false,
+          String? boardCode,
+          Object? badges,
+          Object? pictures}) =>
       ArticleRow(
         id: (json['id'] as num).toInt(),
         title: (json['title'] as String?) ?? '',
@@ -178,6 +204,7 @@ class ArticleRow {
         badge: badges is Map
             ? badges['${json['id']}'] as Map<String, dynamic>?
             : null,
+        picture: pictures is Map ? pictures['${json['id']}'] as String? : null,
       );
 
   final int id;
@@ -196,6 +223,9 @@ class ArticleRow {
 
   /// 스킨이 붙인 표시(text, done): 채택, 거래 상태, 마감.
   final Map<String, dynamic>? badge;
+
+  /// 갤러리 게시판: 글의 첫 사진 주소. 사진이 없거나 볼 수 없으면 null.
+  final String? picture;
 
   /// 조회수, 추천수(0이면 목록에 보이지 않음), 비밀글.
   final int views;
@@ -371,6 +401,7 @@ class ArticleDetail {
     this.skin = const {},
     this.extras = const [],
     this.manage = false,
+    this.notice,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -416,6 +447,7 @@ class ArticleDetail {
       extras: (((json['article'] as Map?)?['extras'] as List?) ?? const [])
           .cast<Map<String, dynamic>>(),
       manage: (json['permissions'] as Map?)?['manage'] == true,
+      notice: PostNotice.from(json['postNotice']),
     );
   }
 
@@ -471,6 +503,9 @@ class ArticleDetail {
 
   /// 내가 이 게시판을 관리할 수 있는지.
   final bool manage;
+
+  /// 게시판 안내문. 없으면 null.
+  final PostNotice? notice;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

@@ -49,7 +49,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   };
 
   late final _title = TextEditingController(text: widget.editing?.title ?? '');
-  late final _content = TextEditingController(text: widget.editing?.body ?? '');
+  late final _content = TextEditingController(
+      text: widget.editing?.body ??
+          (widget.replyTo == null ? widget.board.writeTemplate : ''));
   late bool _secret = widget.editing?.secret ?? false;
   final _files = <UploadFile>[];
   final _removed = <int>{};

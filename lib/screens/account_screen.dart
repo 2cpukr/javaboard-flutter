@@ -5,13 +5,22 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import 'owner_check_screen.dart';
 import 'username_screen.dart';
 
 /// 계정 정보: 닉네임·이메일·비밀번호 바꾸기, 이메일 인증, 서명, SNS 연동, 탈퇴.
+///
+/// 이메일·비밀번호·SNS 연동·탈퇴는 본인 확인을 거칩니다. 비밀번호가 있으면 비밀번호로, 없으면(SNS
+/// 가입) [OwnerCheckScreen]에서 확인합니다.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, required this.session});
+  const AccountScreen(
+      {super.key, required this.session, this.links, this.openBrowser});
 
   final Session session;
+
+  /// 테스트에서 바꿉니다([OwnerCheckScreen]).
+  final Stream<Uri>? links;
+  final Future<bool> Function(Uri)? openBrowser;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -31,7 +40,13 @@ class _AccountScreenState extends State<AccountScreen>
   String? _formError;
   bool _busy = false;
 
+  /// 비밀번호 없는 계정이 저장하려고 받아 둔 본인 확인 티켓. 칸이 틀려 거절되면 그대로 다시 씁니다.
+  String? _ticket;
+
   ApiClient get _api => widget.session.api;
+
+  Map get _profile => (_view?['profile'] as Map?) ?? const {};
+  bool get _hasPassword => _profile['hasPassword'] == true;
 
   @override
   void initState() {
@@ -96,6 +111,16 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _save() async {
+    final sensitive = _newPassword.text.isNotEmpty ||
+        _email.text.trim() != '${_profile['email'] ?? ''}';
+    if (!_hasPassword && sensitive && _ticket == null) {
+      final ticket = await _checkOwner(
+          title: '본인 확인',
+          text: '이메일을 바꾸거나 비밀번호를 정하려면 본인 확인이 필요합니다.',
+          action: '저장');
+      if (ticket == null || !mounted) return;
+      _ticket = ticket;
+    }
     setState(() {
       _busy = true;
       _formError = null;
@@ -110,7 +135,9 @@ class _AccountScreenState extends State<AccountScreen>
         },
         if (_currentPassword.text.isNotEmpty)
           'currentPassword': _currentPassword.text,
+        if (_ticket != null) 'reauthTicket': _ticket,
       }) as Map<String, dynamic>;
+      _ticket = null;
       // 비밀번호를 바꾸면 이 기기의 새 토큰이 옵니다(다른 기기는 로그아웃).
       final tokens = saved['tokens'];
       if (tokens is Map<String, dynamic>) await _api.tokens.save(tokens);
@@ -122,6 +149,10 @@ class _AccountScreenState extends State<AccountScreen>
       widget.session.updateMember({'nickname': _nickname.text.trim()});
       toast(context, '저장했습니다.');
     } catch (e) {
+      // 칸 때문에 거절된 것이 아니면 확인한 지 오래된 것: 다음에 다시 확인합니다.
+      if (e is ApiException && e.statusCode == 400 && e.fields.isEmpty) {
+        _ticket = null;
+      }
       if (mounted) setState(() => _formError = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -142,12 +173,11 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _changeUsername() async {
-    final profile = (_view?['profile'] as Map?) ?? const {};
     final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => UsernameScreen(
               session: widget.session,
-              username: '${profile['username'] ?? ''}',
-              hasPassword: profile['hasPassword'] == true,
+              username: '${_profile['username'] ?? ''}',
+              hasPassword: _hasPassword,
             )));
     if (changed != true || !mounted) return;
     toast(context, '아이디를 바꿨습니다.');
@@ -157,30 +187,63 @@ class _AccountScreenState extends State<AccountScreen>
   Future<void> _link(Map<String, dynamic> social) async {
     final provider = '${social['provider']}';
     final linked = social['linked'] == true;
-    // 연동된 SNS로는 바로 로그인되므로, 로그인된 폰을 잠깐 손에 넣은 사람이 바꾸지 못하게 비밀번호를 묻습니다.
-    final password = await _askPassword(
+    // 연동된 SNS로는 바로 로그인되므로, 로그인된 폰을 잠깐 손에 넣은 사람이 바꾸지 못하게 본인인지 확인합니다.
+    final owner = await _confirmOwner(
       title: linked ? '${social['label']} 연동 풀기' : '${social['label']} 연동하기',
       text: linked
           ? '연동을 풀면 ${social['label']} 계정으로 로그인할 수 없습니다.'
           : '연동하면 ${social['label']} 계정으로도 로그인할 수 있습니다.',
       action: linked ? '연동 풀기' : '연동하기',
     );
-    if (password == null || !mounted) return;
+    if (owner == null || !mounted) return;
     if (linked) {
       await _run(() async {
-        await _api
-            .delete('/api/v1/me/social/$provider', {'password': password});
+        await _api.delete('/api/v1/me/social/$provider', owner);
         await _reload();
       }, '연동을 풀었습니다.');
     } else {
       await _run(() async {
-        final json = await _api.post(
-                '/api/v1/me/social/$provider/link', {'password': password})
+        final json = await _api.post('/api/v1/me/social/$provider/link', owner)
             as Map<String, dynamic>;
         await openLink(_api, '${json['path']}');
       }, '브라우저에서 연동을 마치고 돌아와 주세요.');
     }
   }
+
+  /// 본인인지 확인하고 요청에 넣을 값(비밀번호나 본인 확인 티켓)을 돌려줍니다. 취소하면 null.
+  Future<Map<String, String>?> _confirmOwner({
+    required String title,
+    required String text,
+    required String action,
+    bool danger = false,
+  }) async {
+    if (_hasPassword) {
+      final password =
+          await _askPassword(title: title, text: text, action: action);
+      return password == null ? null : {'password': password};
+    }
+    final ticket = await _checkOwner(
+        title: title, text: text, action: action, danger: danger);
+    return ticket == null ? null : {'reauthTicket': ticket};
+  }
+
+  Future<String?> _checkOwner({
+    required String title,
+    required String text,
+    required String action,
+    bool danger = false,
+  }) =>
+      Navigator.of(context).push<String>(MaterialPageRoute(
+        builder: (_) => OwnerCheckScreen(
+          session: widget.session,
+          title: title,
+          text: text,
+          action: action,
+          danger: danger,
+          links: widget.links,
+          openBrowser: widget.openBrowser,
+        ),
+      ));
 
   /// 비밀번호를 한 번 더 묻습니다. 취소하면 null.
   Future<String?> _askPassword({
@@ -220,14 +283,15 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _withdraw() async {
-    final password = await _askPassword(
+    final owner = await _confirmOwner(
       title: '회원 탈퇴',
       text: '탈퇴하면 모든 기기에서 로그아웃되고, 되돌릴 수 없습니다. 쓴 글과 댓글은 남습니다.',
       action: '탈퇴하기',
+      danger: true,
     );
-    if (password == null || !mounted) return;
+    if (owner == null || !mounted) return;
     try {
-      await _api.delete('/api/v1/me', {'password': password});
+      await _api.delete('/api/v1/me', owner);
       await widget.session.forget();
       if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
@@ -239,8 +303,8 @@ class _AccountScreenState extends State<AccountScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final view = _view;
-    final profile = (view?['profile'] as Map?) ?? const {};
-    final hasPassword = profile['hasPassword'] == true;
+    final profile = _profile;
+    final hasPassword = _hasPassword;
     final socials =
         ((view?['social'] as List?) ?? const []).cast<Map<String, dynamic>>();
     return Scaffold(
@@ -296,28 +360,34 @@ class _AccountScreenState extends State<AccountScreen>
                             : '${profile['nicknameChangeableAt']}부터 바꿀 수 있습니다.',
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration:
+                          const InputDecoration(label: RequiredLabel('이메일')),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _newPassword,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                          labelText: hasPassword
+                              ? '새 비밀번호 (바꿀 때만)'
+                              : '비밀번호 정하기 (정할 때만)',
+                          helperMaxLines: 2,
+                          helperText: hasPassword
+                              ? null
+                              : 'SNS로 가입해 비밀번호가 없습니다. 정하면 아이디로도 로그인할 수 있습니다.'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _newPasswordConfirm,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                          labelText: hasPassword ? '새 비밀번호 확인' : '비밀번호 확인'),
+                    ),
                     if (hasPassword) ...[
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration:
-                            const InputDecoration(label: RequiredLabel('이메일')),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _newPassword,
-                        obscureText: true,
-                        decoration:
-                            const InputDecoration(labelText: '새 비밀번호 (바꿀 때만)'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _newPasswordConfirm,
-                        obscureText: true,
-                        decoration:
-                            const InputDecoration(labelText: '새 비밀번호 확인'),
-                      ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _currentPassword,
@@ -330,7 +400,7 @@ class _AccountScreenState extends State<AccountScreen>
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                            'SNS로 가입해 비밀번호가 없는 계정입니다. 이메일 바꾸기, 비밀번호 정하기, SNS 연동, 탈퇴는 웹의 내 정보에서 해 주세요.',
+                            '이메일을 바꾸거나 비밀번호를 정할 때 SNS나 이메일로 본인 확인을 합니다.',
                             style: theme.textTheme.bodySmall),
                       ),
                     if (_formError != null)
@@ -380,34 +450,28 @@ class _AccountScreenState extends State<AccountScreen>
                           subtitle: Text(social['linked'] == true
                               ? '연동됨 · ${social['connectedAt'] ?? ''}'
                               : '연동하지 않음'),
-                          trailing: !hasPassword
-                              ? null
-                              : social['linked'] == true
-                                  ? TextButton(
+                          trailing: social['linked'] == true
+                              ? TextButton(
+                                  onPressed: _busy ? null : () => _link(social),
+                                  child: const Text('연동 풀기'))
+                              : social['available'] == true
+                                  ? OutlinedButton(
                                       onPressed:
                                           _busy ? null : () => _link(social),
-                                      child: const Text('연동 풀기'))
-                                  : social['available'] == true
-                                      ? OutlinedButton(
-                                          onPressed: _busy
-                                              ? null
-                                              : () => _link(social),
-                                          child: const Text('연동하기'))
-                                      : null,
+                                      child: const Text('연동하기'))
+                                  : null,
                         ),
                     ],
-                    if (hasPassword) ...[
-                      const Divider(height: 40),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: _busy ? null : _withdraw,
-                          style: TextButton.styleFrom(
-                              foregroundColor: theme.colorScheme.error),
-                          child: const Text('회원 탈퇴'),
-                        ),
+                    const Divider(height: 40),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _busy ? null : _withdraw,
+                        style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error),
+                        child: const Text('회원 탈퇴'),
                       ),
-                    ],
+                    ),
                   ],
                 ),
     );
