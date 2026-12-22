@@ -36,6 +36,9 @@ class PagedListState<T> extends State<PagedList<T>> {
   int _turn = 0;
   Object? _error;
 
+  /// 지금까지 불러온 줄("모두 고르기" 등).
+  List<T> get items => List.unmodifiable(_items);
+
   @override
   void initState() {
     super.initState();
