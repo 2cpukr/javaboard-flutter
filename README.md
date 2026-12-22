@@ -107,7 +107,31 @@ SNS 로그인을 쓰려면 브라우저가 앱으로 돌아올 주소(`javaboard
 - 내 정보 > 선택 동의: 마케팅 수신 등 선택 동의와 받을 방법 바꾸기
 - 미니 게임: 첫 화면 게임 버튼, 게임 목록, 달팽이 경주
 
-아직 없는 것: 푸시 알림(Firebase 설정 필요).
+- 푸시 알림: 아래 "푸시 알림 켜기"대로 만든 앱에서만. 로그인하면 폰에 권한을 묻고 등록하고, 누르면 그 글이나 쪽지를 엶. 앱을 보고 있을 때 온 것은 화면 아래에 잠깐 알림. 내 정보에서 켜고 끔(회원의 모든 기기). 로그아웃하면 이 폰의 토큰을 버림
+
+## 푸시 알림 켜기
+
+푸시는 구글 Firebase를 거쳐 갑니다. 아래 값을 넣지 않고 만든 앱은 푸시 없이 그대로 동작합니다.
+
+1. [Firebase 콘솔](https://console.firebase.google.com/)에서 프로젝트를 만듭니다(구글 애널리틱스는 끕니다).
+2. 프로젝트에 Android 앱을 더합니다. 패키지 이름은 만든 안드로이드 폴더의 `android/app/build.gradle.kts`에 있는 `applicationId`입니다. `google-services.json`을 받습니다.
+3. 아이폰 앱도 낼 때는 iOS 앱을 더해 `GoogleService-Info.plist`를 받고, 애플 개발자 계정에서 만든 APNs 키(`.p8`)를 Firebase 프로젝트 설정 > 클라우드 메시징에 올립니다. Xcode에서는 Runner에 Push Notifications를 더하고 최소 버전을 iOS 15로 합니다.
+4. 이 폴더에 `push.json`(git 제외)을 만들고 받은 파일의 값을 옮깁니다. 안드로이드만 내면 `IOS` 칸은 빼도 됩니다.
+
+   ```json
+   {
+     "FIREBASE_PROJECT_ID": "project_info의 project_id",
+     "FIREBASE_SENDER_ID": "project_info의 project_number",
+     "FIREBASE_ANDROID_APP_ID": "client_info의 mobilesdk_app_id",
+     "FIREBASE_ANDROID_API_KEY": "api_key의 current_key",
+     "FIREBASE_IOS_APP_ID": "plist의 GOOGLE_APP_ID",
+     "FIREBASE_IOS_API_KEY": "plist의 API_KEY",
+     "FIREBASE_IOS_BUNDLE_ID": "plist의 BUNDLE_ID"
+   }
+   ```
+
+5. 앱을 만들 때 넣습니다: `flutter run --dart-define-from-file=push.json`, `flutter build apk --release --dart-define-from-file=push.json ...`
+6. 서버에는 Firebase 프로젝트 설정 > 서비스 계정 > **새 비공개 키 만들기**로 받은 파일을 두고 `JAVABOARD_FCM_CREDENTIALS_FILE`에 그 경로를 적습니다(javaboard INSTALL 4.2). 이 파일은 비밀이므로 앱이나 git에 넣지 않습니다.
 
 ## 사이트 앱 만들기 (코어와 사이트 앱 나누기)
 
@@ -142,7 +166,7 @@ Future<void> main() => runJavaboard(JavaboardConfig(
     ));
 ```
 
-`JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
+`JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면), 푸시 알림 값(`push`, 기본은 빌드 때 넣은 값). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
 
 ## 새 버전 내기
 
@@ -193,6 +217,7 @@ flutter test integration_test
 - `lib/javaboard_app.dart` 사이트 앱이 가져다 쓰는 공개 목록
 - `lib/api/` 서버 통신, 토큰 보관, JSON 모델
 - `lib/auth/` 로그인 상태
+- `lib/push/` 푸시 알림(Firebase)
 - `lib/screens/` 화면
 - `lib/screens/home_shell.dart` 아래 메뉴와 탭, `home_screen.dart` 홈 피드
 - `lib/widgets/` 화면 부품(닉네임·프로필 팝업·글 행·댓글·배너·팝업·투표·필수 표시 등)
