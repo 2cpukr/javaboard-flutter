@@ -269,17 +269,19 @@ class UploadFile {
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message);
+  ApiException(this.statusCode, this.message, {this.fields = const {}});
 
   /// 서버 오류(ProblemDetail의 detail)에서 사람이 읽을 문장을 꺼냅니다.
   factory ApiException.from(int status, String body) {
     String? message;
+    var fields = const <String>{};
     try {
       final json = jsonDecode(body);
       if (json is Map) {
         // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
         var errors = json['errors'];
         if (errors is Map) {
+          fields = {for (final name in errors.keys) '$name'};
           errors = [
             for (final e in errors.values) ...(e is List ? e : [e])
           ];
@@ -291,11 +293,15 @@ class ApiException implements Exception {
         }
       }
     } catch (_) {}
-    return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)');
+    return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)',
+        fields: fields);
   }
 
   final int statusCode;
   final String message;
+
+  /// 틀린 칸 이름들. 칸 때문이 아니면 비어 있습니다.
+  final Set<String> fields;
 
   bool get notFound => statusCode == 404;
 
