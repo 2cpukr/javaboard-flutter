@@ -281,6 +281,7 @@ class Comment {
     this.canReply = false,
     this.secret = false,
     this.edited = false,
+    this.byWriter = false,
     this.imageId,
     this.video,
   });
@@ -297,6 +298,7 @@ class Comment {
         canReply: json['canReply'] == true,
         secret: json['secret'] == true,
         edited: json['edited'] == true,
+        byWriter: json['byWriter'] == true,
         imageId: (json['imageId'] as num?)?.toInt(),
         video: json['video'] is Map
             ? CommentVideo.from(json['video'] as Map<String, dynamic>)
@@ -318,6 +320,9 @@ class Comment {
   final bool canReply;
   final bool secret;
   final bool edited;
+
+  /// 이 글을 쓴 사람의 댓글(이름 뒤에 흐린 점). 값을 안 주는 예전 서버면 false.
+  final bool byWriter;
 
   /// 댓글 사진(글의 댓글 사진 주소로 받음). 없으면 null.
   final int? imageId;

@@ -563,6 +563,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 child: Row(children: [
                   Flexible(
                     child: MemberName(c.author,
+                        writerMark: c.byWriter,
                         api: widget.session.api,
                         signedIn: widget.session.signedIn,
                         session: widget.session,
