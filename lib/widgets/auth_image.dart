@@ -169,3 +169,18 @@ class _AuthImageState extends State<AuthImage> {
         ),
       );
 }
+
+/// 사진을 화면 가득 엽니다(두 손가락으로 키움).
+Future<void> showPhoto(
+        BuildContext context, ApiClient api, String url, String label) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+            backgroundColor: Colors.black, foregroundColor: Colors.white),
+        body: Center(
+          child: InteractiveViewer(
+              maxScale: 8, child: AuthImage(url, api: api, label: label)),
+        ),
+      ),
+    ));

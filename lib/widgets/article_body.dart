@@ -27,7 +27,16 @@ class ArticleBody extends StatelessWidget {
         if (image.imageUrl != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: AuthImage(image.imageUrl!, api: api, label: image.name),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              AuthImage(image.imageUrl!, api: api, label: image.name),
+              if (image.originalUrl != null)
+                TextButton.icon(
+                    onPressed: () =>
+                        showPhoto(context, api, image.originalUrl!, image.name),
+                    icon: const Icon(Icons.zoom_in),
+                    label: const Text('원본 보기')),
+            ]),
           ),
     ];
     final html = article.html;

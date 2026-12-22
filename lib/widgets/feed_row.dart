@@ -17,10 +17,14 @@ class ArticleTile extends StatelessWidget {
     this.depth = 0,
     this.trailing,
     this.titleLines = 1,
+    this.category,
   });
 
   final String title;
   final Widget meta;
+
+  /// 제목 앞의 분류 이름.
+  final String? category;
 
   /// 누르면 할 일. null이면 누를 수 없음(한줄 게시판).
   final VoidCallback? onTap;
@@ -86,6 +90,7 @@ class ArticleTile extends StatelessWidget {
                           child: Icon(Icons.lock_outline,
                               size: 15, semanticLabel: '비밀글', color: muted),
                         ),
+                      if (category != null) CategoryMark(category!),
                       Expanded(
                         child: Text(title,
                             maxLines: titleLines,
@@ -112,6 +117,33 @@ class ArticleTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 제목 앞의 분류 이름(글 목록, 갤러리 카드).
+class CategoryMark extends StatelessWidget {
+  const CategoryMark(this.name, {super.key});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 120),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(4)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ArticleTile.metaStyle(context)),
+            ),
+          ),
+        ),
+      );
 }
 
 /// 첫 화면의 글 한 줄: 아래 줄은 게시판(대표 색)·글쓴이·날짜. 누르면 그 글을 엽니다.

@@ -223,6 +223,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             choices.contains(controller.text) ? controller.text : null,
         decoration: InputDecoration(label: label),
         items: [
+          if (field['required'] != true)
+            const DropdownMenuItem(value: '', child: Text('선택 안 함')),
           for (final choice in choices)
             DropdownMenuItem(value: choice, child: Text(choice)),
         ],
@@ -291,7 +293,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       if (_fields.isNotEmpty)
         'extras': {
           for (final entry in _extras.entries)
-            if (entry.value.text.trim().isNotEmpty)
+            // 고칠 때는 비운 칸도 보내야 지워집니다.
+            if (_editing != null || entry.value.text.trim().isNotEmpty)
               entry.key: entry.value.text.trim(),
         },
       if (_removed.isNotEmpty) 'removeFiles': _removed.toList(),

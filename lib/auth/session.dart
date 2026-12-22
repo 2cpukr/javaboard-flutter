@@ -39,6 +39,10 @@ class Session extends ChangeNotifier {
   /// 않고 숨깁니다(이미 차단한 회원은 차단 관리에서 풀 수 있음).
   bool get memberBlocks => _appInfo?['memberBlocks'] == true;
 
+  /// 이용약관·개인정보처리방침 주소(사이트 기준 경로). 없으면 null.
+  String? get termsUrl => _appInfo?['termsUrl'] as String?;
+  String? get privacyUrl => _appInfo?['privacyUrl'] as String?;
+
   /// 글 본문·댓글 최대 글자 수(관리자 설정). 모르면 0(세지 않음).
   int get maxContentLength =>
       (_appInfo?['maxContentLength'] as num?)?.toInt() ?? 0;

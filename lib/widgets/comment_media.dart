@@ -24,18 +24,7 @@ class CommentPhoto extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 240, maxHeight: 240),
           child: InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                backgroundColor: Colors.black,
-                appBar: AppBar(
-                    backgroundColor: Colors.black,
-                    foregroundColor: Colors.white),
-                body: Center(
-                  child: InteractiveViewer(
-                      child: AuthImage(address, api: api, label: '댓글 사진')),
-                ),
-              ),
-            )),
+            onTap: () => showPhoto(context, api, address, '댓글 사진'),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: AuthImage('$address?size=small', api: api, label: '댓글 사진'),

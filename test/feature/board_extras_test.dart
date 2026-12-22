@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
@@ -16,28 +13,6 @@ import '../support/fake_server.dart';
 
 /// 갤러리 목록, 게시판 안내문, 글쓰기 양식, 쪽지 신고.
 void main() {
-  /// [answers]에 있는 "METHOD 경로"에는 그 값을, 나머지는 [FakeServer]의 답을 주는 세션.
-  /// 바꾸는 요청은 [sent]에 "METHOD 경로 본문"으로 남깁니다.
-  Future<Session> session(Map<String, Object?> answers,
-      {List<String>? sent}) async {
-    final fake = FakeServer();
-    final session = Session(ApiClient(
-        baseUrl: 'http://server',
-        tokens: MemoryTokenStore(),
-        client: MockClient((http.Request req) async {
-          if (req.method != 'GET' && !req.url.path.contains('/auth/')) {
-            sent?.add('${req.method} ${req.url.path} ${req.body}');
-          }
-          final key = '${req.method} ${req.url.path}';
-          return answers.containsKey(key)
-              ? json(answers[key])
-              : fake.handle(req);
-        })));
-    await session.loadAppInfo();
-    await session.login('me', 'pw');
-    return session;
-  }
-
   const free = BoardItem('free', '자유게시판');
 
   testWidgets('갤러리 게시판은 공지만 줄로, 글은 사진 카드로 보인다', (tester) async {
@@ -48,7 +23,7 @@ void main() {
         tester,
         ArticleListScreen(
             board: free,
-            session: await session({
+            session: await sessionWith({
               'GET /api/v1/boards/free': {'board': {}, 'skin': 'gallery'},
               'GET /api/v1/boards/free/articles': {
                 'notices': [row(1, '공지글')],
@@ -82,7 +57,7 @@ void main() {
             key: UniqueKey(),
             boardCode: 'free',
             articleId: 7,
-            session: await session({
+            session: await sessionWith({
               'GET /api/v1/boards/free/articles/7': {
                 'article': {'id': 7, 'title': '제목', 'content': '본문 글'},
                 'postNotice': {
@@ -106,7 +81,7 @@ void main() {
 
   testWidgets('글쓰기 양식은 새 글에만 채우고, 그대로 나가면 묻지 않는다', (tester) async {
     const board = BoardInfo(canWrite: true, writeTemplate: '제조사:\n모델명:');
-    final me = await session({});
+    final me = await sessionWith({});
     Future<String> content(int? replyTo) async {
       await show(
           tester,
@@ -139,7 +114,7 @@ void main() {
         MessageScreen(
             key: UniqueKey(),
             id: 5,
-            session: await session({
+            session: await sessionWith({
               'GET /api/v1/messages/5': {
                 'box': 'inbox',
                 'title': '광고입니다',

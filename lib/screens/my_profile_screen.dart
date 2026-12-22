@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/consent_tiles.dart';
 import '../widgets/icon_editor.dart';
 import '../widgets/push_switch.dart';
 import 'account_screen.dart';
+import 'ai_apps_screen.dart';
 import 'blocks_screen.dart';
 import 'my_reports_screen.dart';
 import 'messages_screen.dart';
@@ -33,6 +35,9 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   List<MyConsent> _consents = const [];
   MyBio? _bio;
   bool _bioEnabled = true;
+
+  /// 사이트가 AI 앱 연결을 쓰는지. 아직 모르면 null.
+  bool? _ai;
   final _content = TextEditingController();
   bool _open = false;
   bool _saving = false;
@@ -63,8 +68,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         if (!e.notFound) rethrow;
         enabled = false;
       }
+      final ai = _ai ?? await AiAppsScreen.available(_api);
       if (!mounted) return;
       setState(() {
+        _ai = ai;
         _profile = profile['profile'] as Map<String, dynamic>?;
         _consents = ((profile['consents'] as List?) ?? const [])
             .map((c) => MyConsent.from(c as Map<String, dynamic>))
@@ -177,6 +184,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         '신고 내역',
                         (_) => MyReportsScreen(session: widget.session)
                       ),
+                      if (_ai == true)
+                        (
+                          Icons.smart_toy_outlined,
+                          'AI 앱 연결',
+                          (_) => AiAppsScreen(api: _api)
+                        ),
                     ])
                       ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -238,6 +251,17 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       ),
                     ],
                     RecentSignIns(api: _api),
+                    const Divider(height: 40),
+                    Wrap(alignment: WrapAlignment.center, children: [
+                      for (final (label, url) in [
+                        ('이용약관', widget.session.termsUrl),
+                        ('개인정보처리방침', widget.session.privacyUrl),
+                      ])
+                        if (url != null)
+                          TextButton(
+                              onPressed: () => openPolicy(_api, url),
+                              child: Text(label)),
+                    ]),
                   ],
                 ),
     );

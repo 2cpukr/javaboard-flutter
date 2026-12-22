@@ -43,9 +43,9 @@ void main() {
       ),
     );
     List<String> pages() => [
-      for (final a in server.asked)
-        if (a.startsWith('GET /api/v1/boards/free/articles?')) a,
-    ];
+          for (final a in server.asked)
+            if (a.startsWith('GET /api/v1/boards/free/articles?')) a,
+        ];
     expect(pages(), ['GET /api/v1/boards/free/articles?page=1']);
     for (var i = 0; i < 30; i++) {
       await tester.fling(

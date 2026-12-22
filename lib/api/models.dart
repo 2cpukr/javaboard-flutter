@@ -95,6 +95,8 @@ class BoardInfo {
     this.polls = false,
     this.giveaways = false,
     this.editor = false,
+    this.categories = const [],
+    this.canAsk = false,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -119,12 +121,27 @@ class BoardInfo {
       polls: board['polls'] == true,
       giveaways: board['giveaways'] == true,
       editor: json['editor'] == true,
+      categories: [
+        for (final each in (json['categories'] as List?) ?? const [])
+          (id: (each['id'] as num).toInt(), name: '${each['name']}'),
+      ],
+      canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
     );
   }
 
   /// 내 글에 투표, 나눔·사다리를 만들 수 있는 게시판.
   final bool polls;
   final bool giveaways;
+
+  /// 상담 문의 게시판에 문의할 수 있는지(글쓰기 화면 대신 문의 폼으로 씀). 비회원에게 열린 게시판이면 로그인 전에도 참.
+  final bool canAsk;
+
+  /// 글의 분류(글 목록 위의 단추). 안 쓰는 게시판은 빈 목록.
+  final List<({int id, String name})> categories;
+
+  /// 그 분류의 이름. 없으면 null.
+  String? categoryName(int? id) =>
+      categories.where((each) => each.id == id).firstOrNull?.name;
 
   /// 웹편집기로 쓰는 게시판(앱에서도 편집기를 열 수 있음).
   final bool editor;
@@ -194,6 +211,7 @@ class ArticleRow {
     this.views = 0,
     this.recommends = 0,
     this.secret = false,
+    this.categoryId,
   });
 
   factory ArticleRow.from(Map<String, dynamic> json,
@@ -214,6 +232,7 @@ class ArticleRow {
         views: (json['views'] as num?)?.toInt() ?? 0,
         recommends: (json['recommends'] as num?)?.toInt() ?? 0,
         secret: json['secret'] == true,
+        categoryId: (json['categoryId'] as num?)?.toInt(),
         badge: badges is Map
             ? badges['${json['id']}'] as Map<String, dynamic>?
             : null,
@@ -224,6 +243,9 @@ class ArticleRow {
   final String title;
   final Author author;
   final String date;
+
+  /// 글의 분류([BoardInfo.categories]의 번호).
+  final int? categoryId;
   final int comments;
   final int depth;
   final bool notice;
@@ -365,6 +387,7 @@ class Attachment {
     required this.size,
     this.imageUrl,
     this.downloadUrl,
+    this.originalUrl,
   });
 
   factory Attachment.from(Map<String, dynamic> json) => Attachment(
@@ -373,6 +396,7 @@ class Attachment {
         size: (json['size'] as String?) ?? '',
         imageUrl: json['imageUrl'] as String?,
         downloadUrl: json['downloadUrl'] as String?,
+        originalUrl: json['originalUrl'] as String?,
       );
 
   static List<Attachment> listFrom(Object? json) => json is List
@@ -384,6 +408,9 @@ class Attachment {
   final String size;
   final String? imageUrl;
   final String? downloadUrl;
+
+  /// 줄이지 않은 사진. 게시판이 원본을 보여 주고 받을 권한이 있을 때만.
+  final String? originalUrl;
 }
 
 class ArticleDetail {
