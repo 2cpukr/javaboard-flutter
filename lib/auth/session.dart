@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../push/push_alerts.dart';
 
 /// 로그인 상태. 닉네임 등 내 정보(/api/v1/me)를 들고 있습니다.
 class Session extends ChangeNotifier {
@@ -10,6 +11,10 @@ class Session extends ChangeNotifier {
   }
 
   final ApiClient api;
+
+  /// 푸시 알림. 푸시 없이 만든 앱이면 null.
+  PushAlerts? push;
+
   Map<String, dynamic>? _member;
 
   Map<String, dynamic>? _appInfo;

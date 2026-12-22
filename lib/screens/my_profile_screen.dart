@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/icon_editor.dart';
+import '../widgets/push_switch.dart';
 import 'account_screen.dart';
 import 'blocks_screen.dart';
 import 'my_reports_screen.dart';
@@ -177,6 +178,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                           _load();
                         },
                       ),
+                    if (widget.session.push case final push?)
+                      PushSwitch(push: push),
                     if (_bioEnabled && _bio != null) ...[
                       const Divider(height: 40),
                       Text('프로필', style: theme.textTheme.titleMedium),

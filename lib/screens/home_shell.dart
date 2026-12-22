@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
+import '../push/push_device.dart';
+import '../widgets/destination.dart';
 import '../widgets/favorite_boards.dart';
 import '../widgets/site_popups.dart';
 import 'board_list_screen.dart';
@@ -87,6 +91,8 @@ class _HomeShellState extends State<HomeShell> {
   /// 한 번 연 탭만 만듭니다(열지 않은 쪽지·내 정보는 서버에 묻지 않음).
   late final _opened = <int>{widget.initialTab};
 
+  StreamSubscription<PushMessage>? _pushes;
+
   int _unreadMessages = 0;
   int _unreadNotifications = 0;
 
@@ -97,6 +103,9 @@ class _HomeShellState extends State<HomeShell> {
     widget.session.addListener(_loadUnread);
     _loadUnread();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      widget.session.push?.onOpened = _openPush;
+      _pushes = widget.session.push?.arrived.listen(_tellPush);
       await widget.session.started;
       if (mounted) SitePopups.show(context, widget.session, home: true);
     });
@@ -105,8 +114,43 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.session.removeListener(_loadUnread);
+    widget.session.push?.onOpened = null;
+    _pushes?.cancel();
     _favorites.dispose();
     super.dispose();
+  }
+
+  /// 앱을 보고 있을 때 온 푸시는 폰이 보여 주지 않으므로 화면 아래에 잠깐 알립니다.
+  void _tellPush(PushMessage message) {
+    if (!mounted) return;
+    _loadUnread();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(
+          [message.title, message.body].where((t) => t.isNotEmpty).join('\n'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis),
+      persist: false,
+      action: SnackBarAction(label: '보기', onPressed: () => _openPush(message)),
+    ));
+  }
+
+  /// 푸시를 누르면 알림 목록에서 누른 것과 같게: 읽음으로 바꾸고 그 글이나 쪽지를 엽니다.
+  Future<void> _openPush(PushMessage message) async {
+    final id = message.notificationId;
+    if (id == null) return;
+    try {
+      await widget.session.started;
+      final to = await widget.session.api.post('/api/v1/notifications/$id/open')
+          as Map<String, dynamic>;
+      if (!mounted) return;
+      await openDestination(context, widget.session, to);
+      await _loadUnread();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
+    }
   }
 
   /// 안 읽은 알림·쪽지 수(아래 아이콘의 숫자). 로그인 상태가 바뀌거나 탭을 열 때 다시 셉니다.
