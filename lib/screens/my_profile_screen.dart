@@ -107,12 +107,23 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     }
   }
 
+  Future<void> _logout() async {
+    await widget.session.logout();
+    // 아래 메뉴의 탭이면 로그인 안내로 바뀌고, 따로 연 화면이면 닫습니다.
+    if (mounted) Navigator.of(context).maybePop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final profile = _profile;
     return Scaffold(
-      appBar: AppBar(title: const Text('내 정보')),
+      appBar: AppBar(title: const Text('내 정보'), actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: TextButton(onPressed: _logout, child: const Text('로그아웃')),
+        ),
+      ]),
       body: _error != null
           ? Center(child: Text('$_error'))
           : profile == null
@@ -227,15 +238,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       ),
                     ],
                     RecentSignIns(api: _api),
-                    const Divider(height: 40),
-                    OutlinedButton(
-                      onPressed: () async {
-                        await widget.session.logout();
-                        // 아래 메뉴의 탭이면 로그인 안내로 바뀌고, 따로 연 화면이면 닫습니다.
-                        if (context.mounted) Navigator.of(context).maybePop();
-                      },
-                      child: const Text('로그아웃'),
-                    ),
                   ],
                 ),
     );
