@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# 가상 폰 테스트가 쓸 javaboard 서버를 켭니다: 최신 릴리스 jar를 체험판(H2, 이 컴퓨터만)으로 켜고,
+# 가상 폰 테스트가 쓸 javaboard 서버를 켭니다: 최신 릴리스 jar를 도커의 빈 PostgreSQL로 켜고(이 컴퓨터만),
 # 관리자 화면 API로 게시판 하나(app_test)를 만듭니다. 시험할 때만 쓰고 버리는 서버입니다.
 #   tool/test_server.sh <빈 폴더>
-# Java 25가 필요합니다(JAVA_HOME_25_X64가 있으면 그것을, 없으면 PATH의 java). 켜진 서버는 계속 돕니다.
+# 도커와 Java 25가 필요합니다(JAVA_HOME_25_X64가 있으면 그것을, 없으면 PATH의 java). 켜진 서버와 DB는 계속 돕니다.
+# 끄기: 서버를 멈추고 docker rm -f javaboard-app-test. 다시 켜면 DB는 늘 빈 채로 시작합니다.
 set -euo pipefail
 
 mkdir -p "$1"
@@ -20,16 +21,29 @@ if [ ! -f javaboard.jar ]; then
   sha256sum -c javaboard.jar.sha256
 fi
 
-# 체험판은 처음 켤 때 첫 관리자의 아이디와 비밀번호(두 번)를 묻습니다.
-printf '%s\n' "$admin" "$password" "$password" > answers
-nohup "$java" -jar javaboard.jar < answers > server.log 2>&1 &
-# 관리자를 만든 뒤에 나오는 주소 줄까지 기다립니다.
-for _ in $(seq 120); do
-  grep -q "$site/admin/login" server.log && break
+# 시험용 PostgreSQL(이 컴퓨터에서만 열리고, 컨테이너를 지우면 데이터도 사라짐).
+db=javaboard-app-test
+docker rm -f "$db" > /dev/null 2>&1 || true
+POSTGRES_PASSWORD=$password docker run -d --name "$db" -e POSTGRES_PASSWORD -e POSTGRES_USER=app_user \
+  -e POSTGRES_DB=app_db -p 127.0.0.1:55432:5432 postgres:18 > /dev/null
+for _ in $(seq 60); do
+  # 처음 만드는 동안의 임시 서버는 TCP로 열리지 않으므로 -h로 진짜 서버를 기다립니다.
+  docker exec "$db" pg_isready -q -h 127.0.0.1 -U app_user -d app_db && break
   sleep 1
 done
-rm answers
-grep -q "$site/admin/login" server.log || { cat server.log; exit 1; }
+export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:55432/app_db
+export SPRING_DATASOURCE_USERNAME=app_user SPRING_DATASOURCE_PASSWORD=$password
+export SERVER_ADDRESS=127.0.0.1
+
+# 첫 관리자의 아이디와 비밀번호(두 번)를 묻습니다.
+printf '%s\n' "$admin" "$password" "$password" | "$java" -jar javaboard.jar --create-admin > admin.log 2>&1 \
+  || { cat admin.log; exit 1; }
+nohup "$java" -jar javaboard.jar < /dev/null > server.log 2>&1 &
+for _ in $(seq 120); do
+  curl -fsS -o /dev/null "$site/healthz" 2> /dev/null && break
+  sleep 1
+done
+curl -fsS -o /dev/null "$site/healthz" || { cat server.log; exit 1; }
 
 # 관리자로 로그인하고 게시판을 만듭니다(화면과 같은 세션과 CSRF 토큰).
 csrf() { awk '$6 == "XSRF-TOKEN" {print $7}' cookies; }
