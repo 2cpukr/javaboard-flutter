@@ -140,25 +140,57 @@ class Session extends ChangeNotifier {
         _appInfo = json;
         notifyListeners();
       }
-    } catch (_) {}
+    } catch (_) {
+      _failed = true;
+    }
   }
+
+  Future<void>? _started;
+  bool _restoring = false;
+  bool _failed = false;
+
+  /// 앱을 켤 때: 앱 설정과 저장된 로그인을 함께 불러옵니다. 화면은 기다리지 않고
+  /// 그리고, 끝난 뒤에 할 일은 [started]를 기다립니다.
+  Future<void> start() {
+    _failed = false;
+    _restoring = true;
+    return _started = Future.wait([loadAppInfo(), restore()]);
+  }
+
+  /// [start]가 끝나는 때. 부르지 않았으면 이미 끝난 것으로 봅니다.
+  Future<void> get started async => await _started;
+
+  /// 저장된 로그인을 아직 확인하는 중인지(로그인 안내를 미리 보이지 않게).
+  bool get restoring => _restoring;
+
+  /// 서버에 닿지 못해 앱 설정이나 로그인을 못 불러왔으면 다시 불러옵니다.
+  Future<void> restartIfFailed() => _failed ? start() : started;
 
   bool get signedIn => _member != null;
   String get nickname => (_member?['nickname'] as String?) ?? '';
 
   /// 앱을 켤 때: 저장된 토큰이 아직 쓸 수 있으면 로그인 상태로.
   Future<void> restore() async {
-    if (await api.tokens.refreshToken() == null) return;
+    try {
+      if (await api.tokens.refreshToken() != null) await _loadMember();
+    } finally {
+      _restoring = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadMember() async {
     try {
       _member = await api.get('/api/v1/me') as Map<String, dynamic>;
     } on ApiException {
       // 로그인 유지 토큰이 거절되면(401) ApiClient가 토큰을 지웁니다. 서버 오류·점검이면
       // 토큰은 두고 다음에 다시 시도합니다.
       _member = null;
+      _failed = await api.tokens.refreshToken() != null;
     } catch (_) {
       // 네트워크 오류: 토큰은 두고 다음에 다시.
+      _failed = true;
     }
-    notifyListeners();
   }
 
   Future<void> login(String username, String password) async {
