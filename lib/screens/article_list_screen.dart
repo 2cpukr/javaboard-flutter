@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
@@ -127,6 +128,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   }
 
   final _line = TextEditingController();
+  final _once = RequestKey();
 
   String get _lines => '/api/v1/boards/${widget.board.code}/lines';
 
@@ -135,7 +137,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final text = _line.text.trim();
     if (text.isEmpty) return;
     try {
-      await widget.session.api.post(_lines, {'text': text});
+      await widget.session.api.postOnce(_once, _lines, {'text': text});
       _line.clear();
       if (mounted) await _refresh();
     } catch (e) {

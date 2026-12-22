@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/models.dart';
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/attachment_list.dart';
@@ -153,6 +154,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  final _once = RequestKey();
+
   /// 댓글을 보냅니다(새 댓글, 답글, 수정). 실패하면 이유를 던집니다.
   Future<void> _sendComment(
       String content, bool secret, CommentMedia media) async {
@@ -170,10 +173,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
       };
       final photo = media.photo;
       await (photo == null
-          ? api.post('$_path/comments', comment)
+          ? api.postOnce(_once, '$_path/comments', comment)
           : api.sendWithFiles(
               'POST', '$_path/comments', 'comment', comment, [photo],
-              fileField: 'photo'));
+              fileField: 'photo', once: _once));
     }
     if (!mounted) return;
     setState(() {

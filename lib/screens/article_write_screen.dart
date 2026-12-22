@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
@@ -183,6 +184,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (leave && mounted) Navigator.of(context).pop();
   }
 
+  final _once = RequestKey();
+
   Future<void> _submit() async {
     if (_title.text.trim().isEmpty || _content.text.trim().isEmpty) {
       setState(() => _error = '제목과 내용을 입력해 주세요.');
@@ -220,9 +223,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       final dynamic res = _files.isEmpty
           ? await (editing != null
               ? api.put(path, article)
-              : api.post(path, article))
+              : api.postOnce(_once, path, article))
           : await api.sendWithFiles(method, path, 'article', article, _files,
-              onProgress: toast!.update);
+              onProgress: toast!.update, once: editing == null ? _once : null);
       final id = editing?.id ?? ((res as Map)['id'] as num).toInt();
       if (mounted) Navigator.of(context).pop(id);
     } catch (e) {

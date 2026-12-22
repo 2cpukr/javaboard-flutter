@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import 'login_screen.dart';
 
@@ -71,6 +72,8 @@ class _SnailScreenState extends State<SnailScreen>
   bool get _running => _run.isAnimating;
   bool get _finished => _race != null && !_running;
 
+  final _once = RequestKey();
+
   Future<void> _play() async {
     final rules = _rules!;
     final bet = int.tryParse(_bet.text.trim());
@@ -87,8 +90,8 @@ class _SnailScreenState extends State<SnailScreen>
       _error = null;
     });
     try {
-      final json = await widget.session.api
-              .post('/api/v1/games/snail', {'snail': _pick, 'bet': bet})
+      final json = await widget.session.api.postOnce(
+              _once, '/api/v1/games/snail', {'snail': _pick, 'bet': bet})
           as Map<String, dynamic>;
       if (!mounted) return;
       final race = SnailRace.from(json);

@@ -45,6 +45,7 @@ void main() {
         client: MockClient((req) {
           sent++;
           expect(req.url.path, '/api/v1/boards/free/articles/7/vote');
+          expect(req.method, 'PUT');
           expect(jsonDecode(req.body), {'type': 'UP'});
           return answer.future;
         }));
@@ -66,10 +67,26 @@ void main() {
     expect(find.byIcon(Icons.thumb_up), findsOneWidget);
   });
 
+  testWidgets('누른 것을 다시 누르면 취소를 보냄(다시 보내도 되는 DELETE)', (tester) async {
+    final sent = <String>[];
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          sent.add(req.method);
+          return _json({'message': '추천을 취소했습니다.', 'state': _votes(up: 3)});
+        }));
+    await _show(tester, api, _votes(up: 4, mine: 'UP'));
+    await tester.tap(find.byTooltip('추천'));
+    await tester.pumpAndSettle();
+    expect(sent, ['DELETE']);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.byIcon(Icons.thumb_up_outlined), findsOneWidget);
+  });
+
   testWidgets('다른 요청이 먼저 처리된 409는 문구를 보이고 글을 다시 읽어 맞춤', (tester) async {
     final api = ApiClient(
         baseUrl: 'http://server',
-        client: MockClient((req) async => req.method == 'POST'
+        client: MockClient((req) async => req.method == 'PUT'
             ? _json({'detail': '이미 처리된 비추천입니다. 화면을 새로 고쳐 확인하세요.'}, 409)
             : _json({'article': {}, 'votes': _votes(down: 1, mine: 'DOWN')})));
     await _show(tester, api, _votes(up: 1, mine: 'UP'));
