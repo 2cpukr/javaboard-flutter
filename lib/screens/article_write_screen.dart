@@ -15,8 +15,9 @@ import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
 import 'editor_screen.dart';
 
-/// 글쓰기·답글·수정 화면. 본문은 글자로 쓰거나(간단히), 웹편집기 게시판이면 웹과 같은 편집기로
-/// 씁니다(서식, 본문 속 사진). 편집기로 쓴 글을 고칠 때는 편집기로 시작합니다. 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
+/// 글쓰기·답글·수정 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(서식, 본문 속 사진)
+/// "간단히"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠 때는 간단히로 시작합니다.
+/// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
 class ArticleWriteScreen extends StatefulWidget {
   const ArticleWriteScreen({
     super.key,
@@ -103,7 +104,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     for (final field in [_title, _content, ..._extras.values]) {
       field.addListener(() => setState(() {}));
     }
-    if (widget.board.editor && _editing?.html != null) _startWithEditor();
+    if (widget.board.editor && (_editing == null || _editing!.html != null)) {
+      _startWithEditor();
+    }
   }
 
   @override
@@ -122,16 +125,21 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           ? '답글 쓰기'
           : '글쓰기';
 
-  /// 편집기로 쓴 글을 고칠 때: 그 글의 문서를 받아 편집기로 시작합니다. 못 받으면 간단히 고칩니다.
+  /// 편집기로 시작합니다: 새 글은 바로 편집기를 열고, 편집기로 쓴 글을 고칠 때는 그 글을 먼저
+  /// 보입니다. 편집기를 못 받으면 간단히 씁니다.
   Future<void> _startWithEditor() async {
-    final editing = _editing!;
     final form = await _loadEditor();
-    final doc = form?['doc'] as String?;
-    if (doc == null || !mounted) return;
+    if (form == null || !mounted) return;
+    final editing = _editing;
+    final start = editing == null
+        ? EditorText.plain(_content.text)
+        : EditorText(
+            doc: '${form['doc']}', text: editing.body, html: editing.html!);
     setState(() {
-      _rich = EditorText(doc: doc, text: editing.body, html: editing.html!);
-      _opened = _typed;
+      _rich = start;
+      _opened[1] = start.doc;
     });
+    if (editing == null) await _openEditor();
   }
 
   Future<Map<String, dynamic>?> _loadEditor() async {

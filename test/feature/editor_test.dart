@@ -62,6 +62,7 @@ void main() {
   late List<http.BaseRequest> sent;
   late List<String> bodies;
   late _FakeWeb web;
+  var editorStatus = 200;
 
   http.Response json(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -77,7 +78,11 @@ void main() {
           sent.add(request);
           bodies.add(utf8.decode(request.bodyBytes, allowMalformed: true));
           final path = request.url.path;
-          if (path.endsWith('/editor')) return json(_form);
+          if (path.endsWith('/editor')) {
+            return editorStatus == 200
+                ? json(_form)
+                : json({'detail': '편집기를 받지 못함'}, editorStatus);
+          }
           if (request.method == 'POST' && path.endsWith('/images')) {
             return json({'id': 8, 'url': '$path/8'}, 201);
           }
@@ -91,6 +96,7 @@ void main() {
   setUp(() {
     sent = [];
     bodies = [];
+    editorStatus = 200;
   });
 
   EditorWeb make(Uri page, EditorWebEvents events) =>
@@ -198,7 +204,9 @@ void main() {
   });
 
   Future<void> openWrite(WidgetTester tester,
-      {ArticleDetail? editing, bool editor = true}) async {
+      {ArticleDetail? editing,
+      bool editor = true,
+      String template = ''}) async {
     tester.view.physicalSize = const Size(1200, 3000);
     addTearDown(tester.view.reset);
     final api = await server();
@@ -206,38 +214,66 @@ void main() {
         home: ArticleWriteScreen(
             session: Session(api),
             boardCode: 'free',
-            board: BoardInfo(canWrite: true, editor: editor),
+            board: BoardInfo(
+                canWrite: true, editor: editor, writeTemplate: template),
             editing: editing,
             editorWeb: make)));
-    await tester.pumpAndSettle();
+    // 편집기 화면은 열릴 때까지 도는 표시가 있어 멈추기를 기다리지 않습니다.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
   }
 
-  testWidgets('새 글: 간단히에서 편집기로 바꿔 쓰고 문서를 함께 보낸다', (tester) async {
-    await openWrite(tester);
-    expect(sent, isEmpty, reason: '편집기를 고르기 전에는 받지 않는다');
-    await tester.enterText(find.byType(TextField).at(0), '제목');
-    await tester.enterText(find.byType(TextField).at(1), '첫 줄\n<둘째>');
-    await tester.tap(find.text('편집기'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+  const bold =
+      '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"굵게","marks":[{"type":"bold"}]}]}]}';
+
+  testWidgets('새 글은 편집기가 바로 열리고, 쓴 문서를 함께 보낸다', (tester) async {
+    await openWrite(tester, template: '첫 줄\n<둘째>');
+    expect(find.text('본문 쓰기'), findsOneWidget);
     web.say('ready');
     await tester.pumpAndSettle();
     final doc = jsonDecode((web.calls.first.$2.single as Map)['doc'] as String);
     expect(doc['content'][1]['content'][0]['text'], '<둘째>');
 
-    const bold =
-        '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"굵게","marks":[{"type":"bold"}]}]}]}';
     web.value = const EditorText(
         doc: bold, text: '굵게\n[이미지]', html: '<p><strong>굵게</strong></p>');
     await tester.tap(find.text('완료'));
     await tester.pumpAndSettle();
     expect(find.text('본문 고치기'), findsOneWidget);
 
+    await tester.enterText(find.byType(TextField).at(0), '제목');
     await tester.tap(find.text('올리기'));
     await tester.pumpAndSettle();
     final body = jsonDecode(bodies.last) as Map;
     expect(body['contentDoc'], bold);
     expect(body['content'], '굵게\n[이미지]');
+  });
+
+  testWidgets('편집기에서 그냥 나와 간단히로 쓸 수 있다', (tester) async {
+    await openWrite(tester);
+    web.say('ready');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('본문 쓰기'), findsNothing);
+    await tester.tap(find.text('간단히'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '제목');
+    await tester.enterText(find.byType(TextField).at(1), '내용');
+    await tester.tap(find.text('올리기'));
+    await tester.pumpAndSettle();
+    final body = jsonDecode(bodies.last) as Map;
+    expect(body['content'], '내용');
+    expect(body.containsKey('contentDoc'), isFalse);
+  });
+
+  testWidgets('편집기를 받지 못하면 이유를 알리고 간단히 쓴다', (tester) async {
+    editorStatus = 500;
+    await openWrite(tester);
+    expect(find.text('본문 쓰기'), findsNothing);
+    expect(find.text('편집기를 받지 못함'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '내용');
+    expect(find.text('내용'), findsWidgets);
   });
 
   testWidgets('편집기로 쓴 글은 편집기로 고친다', (tester) async {
