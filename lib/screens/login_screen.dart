@@ -1,12 +1,8 @@
-import 'dart:async';
-
-import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
-import '../auth/social_login.dart';
+import '../auth/social_browser.dart';
 import 'find_account_screen.dart';
 import 'register_screen.dart';
 
@@ -37,42 +33,27 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showPassword = false;
   String? _error;
 
-  SocialChallenge? _challenge;
-  StreamSubscription<Uri>? _links;
+  late final _browser = SocialBrowser(
+    widget.session,
+    links: widget.links,
+    openBrowser: widget.openBrowser,
+    onCode: _exchange,
+    onError: (message) {
+      if (mounted) setState(() => _error = message);
+    },
+  );
 
-  Future<void> _social(SocialProvider provider) async {
-    final challenge = _challenge = SocialChallenge();
+  Future<void> _social(SocialProvider provider) {
     setState(() => _error = null);
-    _links ??= (widget.links ?? AppLinks().uriLinkStream).listen(_returned);
-    final uri = Uri.parse(widget.session.api.resolve(provider.startPath))
-        .replace(queryParameters: {'challenge': challenge.challenge});
-    final open = widget.openBrowser ??
-        (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
-    try {
-      if (!await open(uri) && mounted) {
-        setState(() => _error = '브라우저를 열지 못했습니다.');
-      }
-    } catch (_) {
-      if (mounted) setState(() => _error = '브라우저를 열지 못했습니다.');
-    }
+    return _browser.open(provider);
   }
 
   /// 브라우저에서 돌아왔을 때: 받은 코드를 토큰으로 바꿉니다.
-  Future<void> _returned(Uri uri) async {
-    final result = readSignInCallback(uri, widget.session.signInCallback);
-    final challenge = _challenge;
-    if (result == null || challenge == null || !mounted) return;
-    _challenge = null;
-    final code = result.code;
-    if (code == null) {
-      setState(() => _error = result.error == 'cancelled'
-          ? 'SNS 로그인을 취소했습니다.'
-          : 'SNS 로그인을 마치지 못했습니다. 다시 시도해 주세요.');
-      return;
-    }
+  Future<void> _exchange(String code, String verifier) async {
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
-      await widget.session.socialExchange(code, challenge.verifier);
+      await widget.session.socialExchange(code, verifier);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -88,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _links?.cancel();
+    _browser.dispose();
     _username.dispose();
     _password.dispose();
     super.dispose();

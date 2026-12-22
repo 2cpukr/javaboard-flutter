@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/required_mark.dart';
 
@@ -63,6 +64,8 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
     }
   }
 
+  final _once = RequestKey();
+
   Future<void> _send() async {
     final recipients = _to.text
         .split(',')
@@ -80,7 +83,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
       _error = null;
     });
     try {
-      await widget.session.api.post('/api/v1/messages', {
+      await widget.session.api.postOnce(_once, '/api/v1/messages', {
         'recipients': recipients,
         'title': _title.text.trim(),
         'content': _content.text,

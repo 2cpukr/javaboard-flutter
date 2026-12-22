@@ -41,9 +41,11 @@ class _VoteButtonsState extends State<VoteButtons> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final json = await widget.api.post('${widget.articlePath}/vote', {
-        'type': type,
-      }) as Map<String, dynamic>;
+      // 답을 못 받고 다시 눌러도 추천이 취소되지 않게, 누르면 바뀌는 POST 대신 정한 상태를 보냅니다.
+      final path = '${widget.articlePath}/vote';
+      final json = await (_votes.mine == type
+          ? widget.api.delete(path)
+          : widget.api.put(path, {'type': type})) as Map<String, dynamic>;
       final state = json['state'];
       if (!mounted) return;
       if (state is Map<String, dynamic>) {

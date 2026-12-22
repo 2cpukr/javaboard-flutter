@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
@@ -56,6 +57,8 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
 
   int get _balance => (_info?['balance'] as num?)?.toInt() ?? 0;
 
+  final _once = RequestKey();
+
   Future<void> _give() async {
     final nickname = _nickname.text.trim();
     final points = int.tryParse(_points.text.trim());
@@ -69,7 +72,8 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
     });
     try {
       final message = _message.text.trim();
-      final result = await widget.session.api.post('/api/v1/me/points/gift', {
+      final result =
+          await widget.session.api.postOnce(_once, '/api/v1/me/points/gift', {
         'nickname': nickname,
         'points': points,
         if (message.isNotEmpty) 'message': message,

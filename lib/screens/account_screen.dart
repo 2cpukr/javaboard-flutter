@@ -5,6 +5,7 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import 'username_screen.dart';
 
 /// 계정 정보: 닉네임·이메일·비밀번호 바꾸기, 이메일 인증, 서명, SNS 연동, 탈퇴.
 class AccountScreen extends StatefulWidget {
@@ -140,6 +141,19 @@ class _AccountScreenState extends State<AccountScreen>
     }
   }
 
+  Future<void> _changeUsername() async {
+    final profile = (_view?['profile'] as Map?) ?? const {};
+    final changed = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => UsernameScreen(
+              session: widget.session,
+              username: '${profile['username'] ?? ''}',
+              hasPassword: profile['hasPassword'] == true,
+            )));
+    if (changed != true || !mounted) return;
+    toast(context, '아이디를 바꿨습니다.');
+    await _reload();
+  }
+
   Future<void> _link(Map<String, dynamic> social) async {
     final provider = '${social['provider']}';
     final linked = social['linked'] == true;
@@ -241,6 +255,19 @@ class _AccountScreenState extends State<AccountScreen>
                     Text(
                         '아이디 ${profile['username'] ?? ''} · 가입 ${profile['joinedAt'] ?? ''}',
                         style: theme.textTheme.bodySmall),
+                    if (profile['usernameChangeable'] == true)
+                      Card(
+                        margin: const EdgeInsets.only(top: 12),
+                        child: ListTile(
+                          leading: const Icon(Icons.badge_outlined),
+                          title: const Text('아이디를 바꿀 수 있습니다.'),
+                          subtitle: const Text('SNS 가입 뒤 한 번만 됩니다.'),
+                          trailing: TextButton(
+                            onPressed: _busy ? null : _changeUsername,
+                            child: const Text('바꾸기'),
+                          ),
+                        ),
+                      ),
                     if (view['emailVerificationPending'] == true)
                       Card(
                         margin: const EdgeInsets.only(top: 12),

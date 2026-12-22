@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 
 import 'app_version.dart';
 import 'photo_cache.dart';
+import 'request_key.dart';
 import 'token_store.dart';
 
 /// javaboard 서버(/api/v1)와 통신하는 곳.
@@ -23,6 +24,8 @@ class ApiClient {
     this.transferWithin = const Duration(minutes: 5),
   })  : _client = client ?? http.Client(),
         tokens = tokens ?? MemoryTokenStore();
+
+  static const _keyHeader = 'Idempotency-Key';
 
   final String baseUrl;
   final http.Client _client;
@@ -73,6 +76,14 @@ class ApiClient {
   Future<dynamic> post(String path, [Object? body]) =>
       _send('POST', path, body: body);
 
+  /// 두 번 되면 안 되는 POST. 답을 못 받아 같은 내용을 다시 보내면 서버가 한 번만 하고 처음 답을 줍니다.
+  Future<dynamic> postOnce(RequestKey key, String path, Object body) async {
+    final answer = await _send('POST', path,
+        body: body, key: key.forContent('$path ${jsonEncode(body)}'));
+    key.done();
+    return answer;
+  }
+
   Future<dynamic> put(String path, [Object? body]) =>
       _send('PUT', path, body: body);
 
@@ -90,21 +101,32 @@ class ApiClient {
 
   /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개([fileField], 기본 files)를 함께 보냅니다.
   /// [onProgress]를 주면 보낸 크기와 전체 크기(바이트)를 올리는 동안 알려 줍니다.
+  /// [once]를 주면 [postOnce]처럼 다시 보내도 한 번만 됩니다.
   Future<dynamic> sendWithFiles(String method, String path, String part,
-          Map<String, dynamic> json, List<UploadFile> files,
-          {UploadProgress? onProgress, String fileField = 'files'}) =>
-      _multipart(
-          method,
+      Map<String, dynamic> json, List<UploadFile> files,
+      {UploadProgress? onProgress,
+      String fileField = 'files',
+      RequestKey? once}) async {
+    final answer = await _multipart(
+        method,
+        path,
+        () => [
+              http.MultipartFile.fromString(part, jsonEncode(json),
+                  contentType: MediaType('application', 'json')),
+              for (final file in files)
+                http.MultipartFile(
+                    fileField, _chunks(file.bytes), file.bytes.length,
+                    filename: file.name),
+            ],
+        onProgress: onProgress,
+        key: once?.forContent([
           path,
-          () => [
-                http.MultipartFile.fromString(part, jsonEncode(json),
-                    contentType: MediaType('application', 'json')),
-                for (final file in files)
-                  http.MultipartFile(
-                      fileField, _chunks(file.bytes), file.bytes.length,
-                      filename: file.name),
-              ],
-          onProgress: onProgress);
+          jsonEncode(json),
+          for (final file in files) '${file.name} ${file.bytes.length}',
+        ].join(' ')));
+    once?.done();
+    return answer;
+  }
 
   /// 진행 표시가 한 번에 0에서 100으로 뛰지 않게 파일을 작은 조각으로 나눠 보냅니다.
   static Stream<List<int>> _chunks(List<int> bytes) async* {
@@ -117,12 +139,13 @@ class ApiClient {
 
   Future<dynamic> _multipart(
       String method, String path, List<http.MultipartFile> Function() parts,
-      {bool retried = false, UploadProgress? onProgress}) async {
+      {bool retried = false, UploadProgress? onProgress, String? key}) async {
     final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
+    if (key != null) request.headers[_keyHeader] = key;
     request.files.addAll(parts());
     final res = await _answer(
         onProgress == null ? request : _ProgressRequest(request, onProgress),
@@ -130,7 +153,7 @@ class ApiClient {
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
         return _multipart(method, path, parts,
-            retried: true, onProgress: onProgress);
+            retried: true, onProgress: onProgress, key: key);
       }
     }
     final text = utf8.decode(res.bodyBytes);
@@ -173,12 +196,13 @@ class ApiClient {
   }
 
   Future<dynamic> _send(String method, String path,
-      {Object? body, bool retried = false}) async {
+      {Object? body, bool retried = false, String? key}) async {
     final request = http.Request(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
+    if (key != null) request.headers[_keyHeader] = key;
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
@@ -186,7 +210,7 @@ class ApiClient {
     final res = await _answer(request);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
-        return _send(method, path, body: body, retried: true);
+        return _send(method, path, body: body, retried: true, key: key);
       }
     }
     final text = utf8.decode(res.bodyBytes);
@@ -245,17 +269,19 @@ class UploadFile {
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message);
+  ApiException(this.statusCode, this.message, {this.fields = const {}});
 
   /// 서버 오류(ProblemDetail의 detail)에서 사람이 읽을 문장을 꺼냅니다.
   factory ApiException.from(int status, String body) {
     String? message;
+    var fields = const <String>{};
     try {
       final json = jsonDecode(body);
       if (json is Map) {
         // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
         var errors = json['errors'];
         if (errors is Map) {
+          fields = {for (final name in errors.keys) '$name'};
           errors = [
             for (final e in errors.values) ...(e is List ? e : [e])
           ];
@@ -267,11 +293,15 @@ class ApiException implements Exception {
         }
       }
     } catch (_) {}
-    return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)');
+    return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)',
+        fields: fields);
   }
 
   final int statusCode;
   final String message;
+
+  /// 틀린 칸 이름들. 칸 때문이 아니면 비어 있습니다.
+  final Set<String> fields;
 
   bool get notFound => statusCode == 404;
 
