@@ -43,6 +43,7 @@ void main() {
     await start(tester, server);
     expect(find.text('javaboard'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.bySemanticsLabel('불러오는 중'), findsOneWidget);
     await tester.tap(find.byTooltip('알림'));
     await tester.pump();
     expect(find.text('로그인'), findsNothing);
@@ -51,6 +52,7 @@ void main() {
 
     answer.complete();
     await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
     expect(find.text('글 제목 1'), findsOneWidget);
     expect(find.byTooltip('출석체크'), findsOneWidget);
     expect(find.byTooltip('글쓰기'), findsOneWidget);

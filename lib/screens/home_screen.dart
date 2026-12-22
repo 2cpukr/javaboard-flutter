@@ -77,7 +77,7 @@ class HomeScreen extends StatelessWidget {
         future: data.home,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const _Waiting();
           }
           final home = snap.data;
           List<Map<String, dynamic>> rows(String key) =>
@@ -274,6 +274,58 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(_TabsHeader old) =>
       old.tabs != tabs || old.background != background;
+}
+
+/// 글이 오기 전: 바로가기·탭·글 두 줄이 들어올 자리에 회색 줄.
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  /// 제목 줄의 너비(화면 너비에 대한 비율). 길이가 다른 제목처럼 보이게.
+  static const _titles = [0.72, 0.58, 0.8, 0.5];
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    Widget block(double? width, double height, [double radius = 6]) =>
+        Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+              color: color, borderRadius: BorderRadius.circular(radius)),
+        );
+    return Semantics(
+      label: '불러오는 중',
+      child: ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
+        children: [
+          Row(children: [
+            for (var i = 0; i < 4; i++) ...[
+              block(46, 46, 14),
+              const SizedBox(width: 8),
+            ],
+          ]),
+          const SizedBox(height: 24),
+          Row(children: [
+            block(40, 16),
+            const SizedBox(width: 24),
+            block(70, 16),
+          ]),
+          const SizedBox(height: 28),
+          for (var i = 0; i < 12; i++) ...[
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: _titles[i % _titles.length],
+              child: block(null, 16),
+            ),
+            const SizedBox(height: 10),
+            Align(alignment: Alignment.centerLeft, child: block(140, 11)),
+            const SizedBox(height: 24),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// 인기·최근 탭: 첫 화면 글(GET /api/v1/home) 목록. 당겨서 새로 고침.
