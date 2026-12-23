@@ -38,8 +38,8 @@ export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:55432/app_db
 export SPRING_DATASOURCE_USERNAME=app_user SPRING_DATASOURCE_PASSWORD=$password
 export SERVER_ADDRESS=127.0.0.1
 
-# 첫 관리자의 아이디와 비밀번호(두 번)를 묻습니다.
-printf '%s\n' "$admin" "$password" "$password" | "$java" -jar javaboard.jar --create-admin > admin.log 2>&1 \
+# 첫 관리자의 아이디, 닉네임(아이디와 달라야 함), 비밀번호(두 번)를 묻습니다.
+printf '%s\n' "$admin" "시험운영" "$password" "$password" | "$java" -jar javaboard.jar --create-admin > admin.log 2>&1 \
   || { cat admin.log; exit 1; }
 nohup "$java" -jar javaboard.jar < /dev/null > server.log 2>&1 &
 for _ in $(seq 120); do
