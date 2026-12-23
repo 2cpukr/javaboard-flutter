@@ -29,7 +29,7 @@ class ArticleBody extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              AuthImage(image.imageUrl!, api: api, label: image.name),
+              TapPhoto(image.imageUrl!, api: api, label: image.name),
               if (image.originalUrl != null)
                 TextButton.icon(
                     onPressed: () =>
