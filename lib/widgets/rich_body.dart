@@ -94,7 +94,8 @@ class RichBody extends StatelessWidget {
         final src = element.attributes['src'];
         switch (element.localName) {
           case 'img' when src != null:
-            return AuthImage(src, api: api, label: element.attributes['alt']);
+            return TapPhoto(src,
+                api: api, label: element.attributes['alt'] ?? '');
           case 'iframe' when src != null:
             final id = _youtube.firstMatch(src)?.group(1);
             if (id == null) return const SizedBox.shrink();

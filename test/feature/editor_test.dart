@@ -12,6 +12,8 @@ import 'package:javaboard_app/screens/article_write_screen.dart';
 import 'package:javaboard_app/screens/editor_screen.dart';
 import 'package:javaboard_app/widgets/editor_web.dart';
 
+import '../support/photos.dart';
+
 /// 서버의 편집기 화면 대신: 앱이 부른 것을 적고, 시험이 화면의 말을 합니다.
 class _FakeWeb implements EditorWeb {
   _FakeWeb(this.page, this.events);
@@ -63,6 +65,8 @@ void main() {
   late List<String> bodies;
   late _FakeWeb web;
   var editorStatus = 200;
+  var nextImage = 8;
+  List<int> picture = const [0x89, 0x50, 1, 2];
 
   http.Response json(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status,
@@ -84,10 +88,11 @@ void main() {
                 : json({'detail': '편집기를 받지 못함'}, editorStatus);
           }
           if (request.method == 'POST' && path.endsWith('/images')) {
-            return json({'id': 8, 'url': '$path/8'}, 201);
+            final id = nextImage++;
+            return json({'id': id, 'url': '$path/$id'}, 201);
           }
           if (path.contains('/images/')) {
-            return http.Response.bytes([0x89, 0x50, 1, 2], 200);
+            return http.Response.bytes(picture, 200);
           }
           return json({'id': 77}, 201);
         }));
@@ -97,6 +102,8 @@ void main() {
     sent = [];
     bodies = [];
     editorStatus = 200;
+    nextImage = 8;
+    picture = const [0x89, 0x50, 1, 2];
   });
 
   EditorWeb make(Uri page, EditorWebEvents events) =>
@@ -161,6 +168,40 @@ void main() {
     expect(
         sent.every((r) => r.headers['Authorization'] == 'Bearer secret-token'),
         isTrue);
+  });
+
+  testWidgets('본문 사진을 돌려 새로 올리고, 올렸던 방향은 다시 올리지 않는다', (tester) async {
+    picture = jpegPhoto;
+    await openEditor(tester, await server());
+    web.say('ready');
+    await tester.pumpAndSettle();
+    expect((web.calls.first.$2.single as Map)['turnsImages'], isTrue);
+    int uploads() => sent.where((r) => r.method == 'POST').length;
+
+    Future<void> turn(int id, int quarters, int newId) async {
+      web.say('turnImage', {'id': id, 'quarters': quarters});
+      await tester.pumpAndSettle();
+      expect(web.calls.last.$1, 'replaceImage');
+      expect(web.calls.last.$2.take(2), [id, newId]);
+    }
+
+    await turn(7, 1, 8);
+    await turn(8, 1, 9);
+    expect(uploads(), 2);
+    await turn(9, 3, 8);
+    await turn(8, 3, 7);
+    expect(uploads(), 2);
+  });
+
+  testWidgets('돌릴 수 없는 본문 사진은 알린다', (tester) async {
+    picture = ascii.encode('GIF89a-------');
+    await openEditor(tester, await server());
+    web.say('ready');
+    await tester.pumpAndSettle();
+    web.say('turnImage', {'id': 7, 'quarters': 1});
+    await tester.pumpAndSettle();
+    expect(find.text('JPEG와 PNG 사진만 돌릴 수 있습니다.'), findsOneWidget);
+    expect(sent.any((r) => r.method == 'POST'), isFalse);
   });
 
   testWidgets('너무 큰 사진은 올리지 않고 알린다', (tester) async {

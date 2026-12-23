@@ -7,6 +7,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../photo_turn.dart';
 import '../widgets/editor_web.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/paged_list.dart';
@@ -27,6 +28,7 @@ class ArticleWriteScreen extends StatefulWidget {
     this.replyTo,
     this.editing,
     this.editorWeb = WebViewEditor.new,
+    this.pickFiles,
   });
 
   final Session session;
@@ -41,6 +43,9 @@ class ArticleWriteScreen extends StatefulWidget {
 
   /// 편집기 화면을 여는 웹뷰(시험에서 바꿈).
   final EditorWebMaker editorWeb;
+
+  /// 붙일 파일을 고릅니다(시험에서 바꿈).
+  final Future<List<UploadFile>> Function()? pickFiles;
 
   @override
   State<ArticleWriteScreen> createState() => _ArticleWriteScreenState();
@@ -189,12 +194,13 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (text != null && mounted) setState(() => _rich = text);
   }
 
+  static Future<List<UploadFile>> _pick() async => [
+        for (final file in await FilePicker.pickFiles())
+          UploadFile(file.name, await file.readAsBytes()),
+      ];
+
   Future<void> _pickFiles() async {
-    final picked = await FilePicker.pickFiles();
-    final files = [
-      for (final file in picked)
-        UploadFile(file.name, await file.readAsBytes()),
-    ];
+    final files = await (widget.pickFiles ?? _pick)();
     if (mounted) setState(() => _files.addAll(files));
   }
 
@@ -208,6 +214,18 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       }
     } catch (_) {
       if (mounted) setState(() => _error = '카메라를 쓸 수 없습니다. 카메라 권한을 확인해 주세요.');
+    }
+  }
+
+  /// 고른 사진을 90도 돌려 그 자리에 둡니다.
+  Future<void> _turn(UploadFile file) async {
+    final turned = await turnPhoto(file.bytes, 1);
+    if (!mounted) return;
+    final at = _files.indexOf(file);
+    if (turned == null) {
+      toast(context, '사진을 돌리지 못했습니다.');
+    } else if (at >= 0) {
+      setState(() => _files[at] = UploadFile(file.name, turned));
     }
   }
 
@@ -484,14 +502,22 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.upload_file),
+          leading: _FilePicture(file),
           title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(_size(file.bytes.length)),
-          trailing: IconButton(
-            tooltip: '첨부 빼기',
-            icon: const Icon(Icons.close),
-            onPressed: () => setState(() => _files.remove(file)),
-          ),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (canTurnPhoto(file.bytes))
+              IconButton(
+                tooltip: '오른쪽으로 90도 돌리기',
+                icon: const Icon(Icons.rotate_right),
+                onPressed: _busy ? null : () => _turn(file),
+              ),
+            IconButton(
+              tooltip: '첨부 빼기',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => _files.remove(file)),
+            ),
+          ]),
         ),
       const RequiredNote(),
       if (_busy)
@@ -555,6 +581,34 @@ class _RichContent extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 고른 파일의 작은 그림(사진이 아니면 아이콘).
+class _FilePicture extends StatelessWidget {
+  const _FilePicture(this.file);
+
+  final UploadFile file;
+
+  static const _icon = Icon(Icons.upload_file);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!canTurnPhoto(file.bytes)) return _icon;
+    final bytes = file.bytes;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Image.memory(
+        bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+        width: 44,
+        height: 44,
+        cacheWidth: 176,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (_, __, ___) => _icon,
       ),
     );
   }

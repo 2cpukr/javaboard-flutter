@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
+import '../photo_turn.dart';
 import '../widgets/editor_web.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/upload_toast.dart';
@@ -113,6 +114,9 @@ class _EditorScreenState extends State<EditorScreen> {
   bool _uploading = false;
   Completer<EditorText>? _answer;
 
+  /// 사진 번호마다: 같은 사진의 방향별 번호(0은 처음 사진)와 이 번호의 방향.
+  final _turns = <int, (Map<int, int>, int)>{};
+
   /// 편집기가 연 문서. 이것과 같으면 고친 것이 없습니다.
   late String _start = widget.doc;
 
@@ -152,6 +156,7 @@ class _EditorScreenState extends State<EditorScreen> {
             'features': widget.form['features'],
             'colors': widget.form['colors'],
             'uploadUrl': _uploadUrl,
+            'turnsImages': true,
             'doc': widget.doc,
           }
         ]);
@@ -164,6 +169,10 @@ class _EditorScreenState extends State<EditorScreen> {
         });
       case 'pickImages':
         _addPhotos();
+      case 'turnImage':
+        if (message case {'id': final num id, 'quarters': final num quarters}) {
+          _turnPhoto(id.toInt(), quarters.toInt());
+        }
       case 'needImage':
         if (message['id'] case final num id) _showPhoto(id.toInt());
       case 'value':
@@ -265,6 +274,43 @@ class _EditorScreenState extends State<EditorScreen> {
       if (mounted) toast(context, '$e');
     } finally {
       progress.close();
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  /// 본문 사진을 오른쪽으로 90도씩 [quarters]번 돌려 새로 올리고 그 자리에 넣습니다.
+  /// 늘 처음 사진에서 돌리고, 한 번 올린 방향은 다시 올리지 않습니다.
+  Future<void> _turnPhoto(int id, int quarters) async {
+    if (_uploading) return;
+    setState(() => _uploading = true);
+    UploadToast? progress;
+    try {
+      final (ids, at) = _turns[id] ?? (<int, int>{0: id}, 0);
+      final wanted = (at + quarters) % 4;
+      var turnedId = ids[wanted];
+      if (turnedId == null) {
+        final photo = await widget.api.getBytes('$_uploadUrl/${ids[0]}');
+        if (!canTurnPhoto(photo)) {
+          throw ApiException(415, 'JPEG와 PNG 사진만 돌릴 수 있습니다.');
+        }
+        final turned = await turnPhoto(photo, wanted);
+        if (turned == null) throw ApiException(415, '사진을 돌리지 못했습니다.');
+        if (!mounted) return;
+        progress = UploadToast.show(context);
+        final saved = await widget.api.upload(_uploadUrl, 'file', turned,
+            _mime(turned) == 'image/png' ? 'photo.png' : 'photo.jpg',
+            onProgress: progress.update) as Map<String, dynamic>;
+        turnedId = (saved['id'] as num).toInt();
+        ids[wanted] = turnedId;
+      }
+      _turns[id] = (ids, at);
+      _turns[turnedId] = (ids, wanted);
+      final shown = await _photo(turnedId);
+      if (mounted) await _web.call('replaceImage', [id, turnedId, shown]);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    } finally {
+      progress?.close();
       if (mounted) setState(() => _uploading = false);
     }
   }
