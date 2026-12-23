@@ -37,6 +37,8 @@ done
 export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:55432/app_db
 export SPRING_DATASOURCE_USERNAME=app_user SPRING_DATASOURCE_PASSWORD=$password
 export SERVER_ADDRESS=127.0.0.1
+# 시험 회원의 이메일(example.com)은 메일을 받지 못하는 도메인입니다.
+export JAVABOARD_EMAIL_DOMAIN_CHECK=false
 
 # 첫 관리자의 아이디, 닉네임(아이디와 달라야 함), 비밀번호(두 번)를 묻습니다.
 printf '%s\n' "$admin" "시험운영" "$password" "$password" | "$java" -jar javaboard.jar --create-admin > admin.log 2>&1 \
