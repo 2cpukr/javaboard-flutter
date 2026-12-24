@@ -68,9 +68,17 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 고른 분류. null이면 전체.
   int? _category;
 
+  /// 사진이 있는 글만 보는지.
+  bool _photos = false;
+
   void _pick(int? category) {
     if (_category == category) return;
     _category = category;
+    _refresh();
+  }
+
+  void _togglePhotos() {
+    _photos = !_photos;
     _refresh();
   }
 
@@ -236,6 +244,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             'page': '${_page + 1}',
             if (widget.author?.key != null) 'author': widget.author!.key!,
             if (_category != null) 'category': '$_category',
+            if (_photos) 'photos': 'true',
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
       if (!current()) return;
@@ -492,11 +501,14 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       session: widget.session,
                       slot: 'BOARD_TOP',
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
-                  if (_info.categories.isNotEmpty && widget.author == null)
-                    _Categories(
+                  if ((_info.categories.isNotEmpty || _info.photoFilter) &&
+                      widget.author == null)
+                    _Filters(
                         categories: _info.categories,
                         picked: _category,
-                        onPick: _pick),
+                        onPick: _pick,
+                        photos: _info.photoFilter ? _photos : null,
+                        onPhotos: _togglePhotos),
                 ]);
               }
               i -= 1;
@@ -559,14 +571,22 @@ class _AskSignedOut extends StatelessWidget {
       );
 }
 
-/// 글 목록 위의 분류 단추 줄(전체와 분류마다 하나). 많으면 옆으로 밉니다.
-class _Categories extends StatelessWidget {
-  const _Categories(
-      {required this.categories, required this.picked, required this.onPick});
+/// 글 목록 위의 단추 줄: "사진 글만"과 분류(전체와 분류마다 하나). 많으면 옆으로 밉니다.
+class _Filters extends StatelessWidget {
+  const _Filters(
+      {required this.categories,
+      required this.picked,
+      required this.onPick,
+      required this.photos,
+      required this.onPhotos});
 
   final List<({int id, String name})> categories;
   final int? picked;
   final ValueChanged<int?> onPick;
+
+  /// 사진 글만 보는 중인지. null이면 단추를 두지 않는 게시판.
+  final bool? photos;
+  final VoidCallback onPhotos;
 
   @override
   Widget build(BuildContext context) {
@@ -577,29 +597,48 @@ class _Categories extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(children: [
-          for (final (int? id, String name) in [
-            (null, '전체'),
-            for (final each in categories) (each.id, each.name),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(name),
-                selected: picked == id,
-                showCheckmark: false,
-                shape: const StadiumBorder(),
-                side: BorderSide(
-                    color:
-                        picked == id ? colors.primary : colors.outlineVariant),
-                selectedColor: colors.primary,
-                labelStyle: TextStyle(
-                    color: picked == id
-                        ? colors.onPrimary
-                        : colors.onSurfaceVariant),
-                onSelected: (_) => onPick(id),
-              ),
-            ),
+          if (photos != null)
+            _chip(colors,
+                label: '사진 글만',
+                icon: Icons.photo_outlined,
+                on: photos!,
+                onTap: onPhotos),
+          if (photos != null && categories.isNotEmpty)
+            Container(
+                width: 1,
+                height: 20,
+                margin: const EdgeInsets.only(right: 8),
+                color: colors.outlineVariant),
+          if (categories.isNotEmpty)
+            for (final (int? id, String name) in [
+              (null, '전체'),
+              for (final each in categories) (each.id, each.name),
+            ])
+              _chip(colors,
+                  label: name, on: picked == id, onTap: () => onPick(id)),
         ]),
+      ),
+    );
+  }
+
+  Widget _chip(ColorScheme colors,
+      {required String label,
+      required bool on,
+      required VoidCallback onTap,
+      IconData? icon}) {
+    final color = on ? colors.onPrimary : colors.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        avatar: icon == null ? null : Icon(icon, size: 18, color: color),
+        label: Text(label),
+        selected: on,
+        showCheckmark: false,
+        shape: const StadiumBorder(),
+        side: BorderSide(color: on ? colors.primary : colors.outlineVariant),
+        selectedColor: colors.primary,
+        labelStyle: TextStyle(color: color),
+        onSelected: (_) => onTap(),
       ),
     );
   }
