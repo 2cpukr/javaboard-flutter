@@ -75,6 +75,21 @@ void main() {
     expect(find.text('유튜브에서 보기'), findsOneWidget);
   });
 
+  testWidgets('틱톡은 세로 영상 자리로 보인다', (tester) async {
+    await show(
+        tester,
+        '<div class="editor-tiktok">'
+        '<iframe src="https://www.tiktok.com/player/v1/7234567890123456789"></iframe></div>'
+        '<iframe src="https://www.tiktok.com/player/v1/7/../../evil"></iframe>');
+    final video =
+        tester.widget<CommentVideoView>(find.byType(CommentVideoView)).video;
+    expect(video.url, 'https://www.tiktok.com/@/video/7234567890123456789');
+    expect(
+        video.embedUrl, 'https://www.tiktok.com/player/v1/7234567890123456789');
+    expect(video.vertical, isTrue);
+    expect(find.text('틱톡에서 보기'), findsOneWidget);
+  });
+
   testWidgets('표의 칸에 테두리가 있다', (tester) async {
     await show(
         tester,

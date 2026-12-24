@@ -87,6 +87,11 @@ void main() {
                 ? json(_form)
                 : json({'detail': '편집기를 받지 못함'}, editorStatus);
           }
+          if (path == '/api/v1/editor/video') {
+            return request.url.queryParameters['url']!.contains('good')
+                ? json({'id': '7234567890123456789'})
+                : json({'detail': '동영상을 찾지 못했습니다.'}, 400);
+          }
           if (request.method == 'POST' && path.endsWith('/images')) {
             final id = nextImage++;
             return json({'id': id, 'url': '$path/$id'}, 201);
@@ -191,6 +196,26 @@ void main() {
     await turn(9, 3, 8);
     await turn(8, 3, 7);
     expect(uploads(), 2);
+  });
+
+  testWidgets('틱톡의 짧은 주소는 서버에 물어 영상 번호를 넘기고, 못 찾으면 알린다', (tester) async {
+    await openEditor(tester, await server());
+    web.say('ready');
+    await tester.pumpAndSettle();
+    expect((web.calls.single.$2.single as Map)['readsVideos'], isTrue);
+    web.say('readVideo', {'address': 'https://vt.tiktok.com/good1/?a=1&b=2'});
+    await tester.pumpAndSettle();
+    expect(sent.last.url.queryParameters,
+        {'url': 'https://vt.tiktok.com/good1/?a=1&b=2'});
+    final (name, arguments) = web.calls.last;
+    expect((name, arguments.single), ('insertVideo', '7234567890123456789'));
+
+    web.say('readVideo', {'address': 'https://vt.tiktok.com/gone1/'});
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('찾지 못했습니다'), findsOneWidget);
+    expect(web.calls.where((call) => call.$1 == 'insertVideo'), hasLength(1));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('돌릴 수 없는 본문 사진은 알린다', (tester) async {
