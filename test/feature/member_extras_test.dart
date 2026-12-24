@@ -12,7 +12,7 @@ import 'package:javaboard_app/widgets/auth_image.dart';
 
 import '../support/fake_server.dart';
 
-/// 글 분류, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI 앱 연결.
+/// 글 분류, 사진 글만, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI 앱 연결.
 void main() {
   const free = BoardItem('free', '자유게시판');
   const boardPath = '/api/v1/boards/free';
@@ -55,6 +55,49 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, '전체'));
     await tester.pumpAndSettle();
     expect(asked.last, '$boardPath/articles?page=1');
+  });
+
+  testWidgets('사진 글만 단추는 켠 게시판에만 있고, 분류와 함께 걸린다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    Future<void> open(Map<String, dynamic> board) async => show(
+        tester,
+        ArticleListScreen(
+            key: UniqueKey(),
+            board: free,
+            session: await sessionWith({
+              'GET $boardPath': {'board': {}, ...board},
+              'GET $boardPath/articles': {
+                'rows': [row(1, '글')],
+                'page': 1,
+                'totalPages': 1,
+              },
+            }, asked: asked)));
+    final photos = find.widgetWithText(ChoiceChip, '사진 글만');
+
+    await open({});
+    expect(find.byType(ChoiceChip), findsNothing);
+
+    await open({'photoFilter': true});
+    expect(find.byType(ChoiceChip), findsOneWidget, reason: '분류가 없으면 단추 하나');
+    await tester.tap(photos);
+    await tester.pumpAndSettle();
+    expect(asked.last, '$boardPath/articles?page=1&photos=true');
+    await tester.tap(photos);
+    await tester.pumpAndSettle();
+    expect(asked.last, '$boardPath/articles?page=1');
+
+    await open({
+      'photoFilter': true,
+      'categories': [
+        {'id': 4, 'name': '리눅스'},
+      ],
+    });
+    await tester.tap(find.widgetWithText(ChoiceChip, '리눅스'));
+    await tester.pumpAndSettle();
+    await tester.tap(photos);
+    await tester.pumpAndSettle();
+    expect(asked.last, '$boardPath/articles?page=1&category=4&photos=true');
   });
 
   testWidgets('첨부 사진 아래 원본 보기를 누르면 원본을 화면 가득 연다', (tester) async {

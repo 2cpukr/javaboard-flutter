@@ -96,6 +96,7 @@ class BoardInfo {
     this.giveaways = false,
     this.editor = false,
     this.categories = const [],
+    this.photoFilter = false,
     this.canAsk = false,
   });
 
@@ -125,6 +126,7 @@ class BoardInfo {
         for (final each in (json['categories'] as List?) ?? const [])
           (id: (each['id'] as num).toInt(), name: '${each['name']}'),
       ],
+      photoFilter: json['photoFilter'] == true,
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
     );
   }
@@ -138,6 +140,9 @@ class BoardInfo {
 
   /// 글의 분류(글 목록 위의 단추). 안 쓰는 게시판은 빈 목록.
   final List<({int id, String name})> categories;
+
+  /// 글 목록에 "사진 글만" 단추를 두는 게시판.
+  final bool photoFilter;
 
   /// 그 분류의 이름. 없으면 null.
   String? categoryName(int? id) =>
