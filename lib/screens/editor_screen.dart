@@ -157,6 +157,7 @@ class _EditorScreenState extends State<EditorScreen> {
             'colors': widget.form['colors'],
             'uploadUrl': _uploadUrl,
             'turnsImages': true,
+            'readsVideos': true,
             'doc': widget.doc,
           }
         ]);
@@ -173,6 +174,8 @@ class _EditorScreenState extends State<EditorScreen> {
         if (message case {'id': final num id, 'quarters': final num quarters}) {
           _turnPhoto(id.toInt(), quarters.toInt());
         }
+      case 'readVideo':
+        _readVideo('${message['address']}');
       case 'needImage':
         if (message['id'] case final num id) _showPhoto(id.toInt());
       case 'value':
@@ -204,6 +207,18 @@ class _EditorScreenState extends State<EditorScreen> {
       if (mounted) await _web.call('showImage', [id, photo]);
     } catch (_) {
       // 지워졌거나 받지 못한 사진은 빈 자리로 둡니다.
+    }
+  }
+
+  /// 틱톡 앱에서 공유한 짧은 주소에는 영상 번호가 없어 서버에 물어 넣습니다.
+  Future<void> _readVideo(String address) async {
+    try {
+      final video = await widget.api.get(
+              '/api/v1/editor/video?url=${Uri.encodeQueryComponent(address)}')
+          as Map<String, dynamic>;
+      if (mounted) await _web.call('insertVideo', ['${video['id']}']);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
     }
   }
 

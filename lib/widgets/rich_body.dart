@@ -8,7 +8,7 @@ import 'auth_image.dart';
 import 'comment_media.dart';
 
 /// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 표 테두리,
-/// 할 일 목록, 인용, 코드, 유튜브 동영상(누르면 재생).
+/// 할 일 목록, 인용, 코드, 유튜브·틱톡 동영상(누르면 재생).
 class RichBody extends StatelessWidget {
   const RichBody(this.html, {super.key, required this.api, this.style});
 
@@ -31,6 +31,8 @@ class RichBody extends StatelessWidget {
 
   static final _youtube =
       RegExp(r'^https://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)');
+  static final _tiktok =
+      RegExp(r'^https://www\.tiktok\.com/player/v1/(\d+)$');
 
   static String _css(Color color) =>
       '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
@@ -97,6 +99,15 @@ class RichBody extends StatelessWidget {
             return TapPhoto(src,
                 api: api, label: element.attributes['alt'] ?? '');
           case 'iframe' when src != null:
+            if (_tiktok.firstMatch(src)?.group(1) case final id?) {
+              return CommentVideoView(
+                  api: api,
+                  video: CommentVideo(
+                      url: 'https://www.tiktok.com/@/video/$id',
+                      embedUrl: src,
+                      linkText: '틱톡에서 보기',
+                      vertical: true));
+            }
             final id = _youtube.firstMatch(src)?.group(1);
             if (id == null) return const SizedBox.shrink();
             return CommentVideoView(
