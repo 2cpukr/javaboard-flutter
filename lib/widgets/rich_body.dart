@@ -31,8 +31,7 @@ class RichBody extends StatelessWidget {
 
   static final _youtube =
       RegExp(r'^https://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)');
-  static final _tiktok =
-      RegExp(r'^https://www\.tiktok\.com/player/v1/(\d+)$');
+  static final _tiktok = RegExp(r'^https://www\.tiktok\.com/player/v1/(\d+)$');
 
   static String _css(Color color) =>
       '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';

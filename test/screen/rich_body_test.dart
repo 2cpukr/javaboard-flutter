@@ -84,8 +84,8 @@ void main() {
     final video =
         tester.widget<CommentVideoView>(find.byType(CommentVideoView)).video;
     expect(video.url, 'https://www.tiktok.com/@/video/7234567890123456789');
-    expect(video.embedUrl,
-        'https://www.tiktok.com/player/v1/7234567890123456789');
+    expect(
+        video.embedUrl, 'https://www.tiktok.com/player/v1/7234567890123456789');
     expect(video.vertical, isTrue);
     expect(find.text('틱톡에서 보기'), findsOneWidget);
   });
