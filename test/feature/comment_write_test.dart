@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:javaboard_app/screens/article_screen.dart';
 
 import '../support/fake_server.dart';
@@ -65,6 +68,19 @@ void main() {
     final field = tester.widget<TextField>(box);
     expect(field.controller!.text, isEmpty);
     expect(field.focusNode!.hasFocus, isFalse);
+  });
+
+  testWidgets('보낸 댓글을 보이는 동안 인터넷이 끊겨 글을 다시 받지 못하면 그렇다고 알린다', (tester) async {
+    final server = await open(tester);
+    await send(tester, '잘 읽었습니다');
+    server.wait = (_) async => throw http.ClientException('끊김');
+    final pull =
+        tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator));
+    unawaited(pull.show());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('서버에 연결하지 못했습니다'), findsOneWidget);
+    // 댓글을 찾아 두던 3초가 다 지나도 다른 오류가 없습니다.
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('보내지 못한 댓글은 칸에 남는다', (tester) async {

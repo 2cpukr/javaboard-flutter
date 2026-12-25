@@ -41,7 +41,10 @@ class RowFinder extends ChangeNotifier {
         timer.cancel();
         _lit = false;
         notifyListeners();
-      } else if (!_seeking && scroll.offset == _place && !_inView) {
+      } else if (!_seeking &&
+          scroll.hasClients &&
+          scroll.offset == _place &&
+          !_inView) {
         _seek(key);
       }
     });
