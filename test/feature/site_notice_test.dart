@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -136,5 +137,65 @@ void main() {
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
     expect(find.text('점검 안내입니다'), findsOneWidget);
+  });
+
+  testWidgets('팝업: 노출·클릭·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final opened = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') {
+        opened.add('${(call.arguments as Map)['url']}');
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final log = <String>[];
+    var version = 100;
+    final session = _session(
+        log,
+        (_) => {
+              'popups': [
+                {
+                  'id': 7,
+                  'key': '7-${version++}', // 고친 팝업도 통계에서는 같은 팝업
+                  'text': '행사 안내',
+                  'clickUrl': '/popups/7/click',
+                  'hideDays': 1,
+                  'hideLabel': '오늘 하루 보지 않기',
+                  'reportPath': '/popups/7',
+                }
+              ]
+            });
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      context = c;
+      return const Scaffold();
+    })));
+    Future<void> visit(DateTime now) async {
+      SitePopups.show(context, session, home: true, now: now);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('자세히 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('오늘 하루 보지 않기'));
+      await tester.pump();
+      await tester.tap(find.text('닫기'));
+      await tester.pumpAndSettle();
+    }
+
+    await visit(DateTime(2026, 12, 21, 10));
+    await visit(DateTime(2026, 12, 21, 23));
+    expect(log.where((line) => line.startsWith('POST')),
+        ['POST /popups/7/seen', 'POST /popups/7/hidden']);
+    expect(opened, [
+      'http://server/popups/7/click',
+      'http://server/popups/7/click?again=true',
+    ]);
+
+    await visit(DateTime(2026, 12, 22, 0, 1));
+    expect(log.where((line) => line.startsWith('POST')).length, 4);
+    expect(opened.last, 'http://server/popups/7/click');
   });
 }
