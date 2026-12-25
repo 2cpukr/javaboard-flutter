@@ -34,7 +34,9 @@ Future<Session> sessionWith(Map<String, Object?> answers,
         if (req.method == 'GET') {
           asked?.add('${req.url}'.replaceFirst('http://server', ''));
         } else if (!req.url.path.contains('/auth/')) {
-          sent?.add('${req.method} ${req.url.path} ${req.body}');
+          // 사진이 든 요청은 글자가 아닌 바이트도 있습니다.
+          sent?.add('${req.method} ${req.url.path} '
+              '${utf8.decode(req.bodyBytes, allowMalformed: true)}');
         }
         final key = '${req.method} ${req.url.path}';
         if (!answers.containsKey(key)) return fake.handle(req);
@@ -293,6 +295,7 @@ class FakeServer {
                 'readAt': null,
                 'received': true,
                 'kept': i == 1,
+                'photos': i.isEven,
               }
           ],
           'page': 1,
@@ -333,6 +336,8 @@ class FakeServer {
           'title': answer ? 'Re: $title' : '',
           'maxRecipients': 10,
           'dailyLimit': 100,
+          'photoMax': 3,
+          'photoMaxBytes': 10 * 1024 * 1024,
           'notice': '쪽지 내용은 암호화되어 저장되지 않습니다.',
           'recent': answer ? [] : ['산들바람', '$longNickname나'],
           'quote': answer ? '\n\n----- 이전 쪽지 -----\n이전 내용' : '',

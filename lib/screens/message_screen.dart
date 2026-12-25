@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/auth_image.dart';
 import '../widgets/article_body.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/no_seconds.dart';
@@ -138,6 +139,15 @@ class _MessageScreenState extends State<MessageScreen> {
                     const Divider(height: 32),
                     SelectableText((message['content'] as String?) ?? '',
                         style: theme.textTheme.bodyLarge),
+                    // 글 속 사진처럼 바로 보이고, 누르면 화면 가득.
+                    for (final photo
+                        in ((message['photos'] as List?) ?? const [])
+                            .cast<Map<String, dynamic>>())
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: TapPhoto('${photo['url']}',
+                            api: widget.session.api, label: '${photo['name']}'),
+                      ),
                     if (message['mailingUrl'] != null) ...[
                       const SizedBox(height: 16),
                       Align(

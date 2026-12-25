@@ -31,6 +31,7 @@ class MessageTile extends StatelessWidget {
     final received = message['received'] == true;
     final read = message['readAt'] != null;
     final unread = received && !read;
+    final photos = message['photos'] == true;
     final site = message['fromSite'] == true ? '[사이트] ' : '';
     return MergeSemantics(
       child: Material(
@@ -54,7 +55,16 @@ class MessageTile extends StatelessWidget {
                 child: TwoLines(
                   '${message['title'] ?? ''}',
                   strong: unread,
-                  mark: unread ? const NewMark('N', label: '안 읽음') : null,
+                  mark: unread || photos
+                      ? Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (photos)
+                            Icon(Icons.attach_file,
+                                size: 14,
+                                semanticLabel: '사진 있음',
+                                color: Theme.of(context).colorScheme.outline),
+                          if (unread) const NewMark('N', label: '안 읽음'),
+                        ])
+                      : null,
                   meta: [
                     '$site${message['counterpart'] ?? ''}',
                     '${message['sentAt'] ?? ''}',

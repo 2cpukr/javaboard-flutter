@@ -9,6 +9,7 @@ import '../auth/session.dart';
 import '../photo_fit.dart';
 import '../photo_pick.dart';
 import '../photo_turn.dart';
+import '../widgets/chosen_file.dart';
 import '../widgets/editor_web.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/form_parts.dart';
@@ -512,25 +513,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           ),
         ),
       for (final file in _files)
-        ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: _FilePicture(file),
-          title: Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(_size(file.bytes.length)),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (canTurnPhoto(file.bytes))
-              IconButton(
-                tooltip: '오른쪽으로 90도 돌리기',
-                icon: const Icon(Icons.rotate_right),
-                onPressed: _busy ? null : () => _turn(file),
-              ),
-            IconButton(
-              tooltip: '첨부 빼기',
-              icon: const Icon(Icons.close),
-              onPressed: () => setState(() => _files.remove(file)),
-            ),
-          ]),
+        ChosenFile(
+          file,
+          onTurn: _busy ? null : () => _turn(file),
+          onRemove: () => setState(() => _files.remove(file)),
         ),
       const RequiredNote(),
       if (_busy || _adding)
@@ -540,10 +526,6 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         ),
     ]);
   }
-
-  static String _size(int bytes) => bytes >= 1024 * 1024
-      ? '${(bytes / 1024 / 1024).toStringAsFixed(1)}MB'
-      : '${(bytes / 1024).ceil()}KB';
 }
 
 /// 편집기로 쓴 본문의 미리보기. 누르면 편집기를 엽니다.
@@ -594,34 +576,6 @@ class _RichContent extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// 고른 파일의 작은 그림(사진이 아니면 아이콘).
-class _FilePicture extends StatelessWidget {
-  const _FilePicture(this.file);
-
-  final UploadFile file;
-
-  static const _icon = Icon(Icons.upload_file);
-
-  @override
-  Widget build(BuildContext context) {
-    if (!canTurnPhoto(file.bytes)) return _icon;
-    final bytes = file.bytes;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: Image.memory(
-        bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
-        width: 44,
-        height: 44,
-        cacheWidth: 176,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        excludeFromSemantics: true,
-        errorBuilder: (_, __, ___) => _icon,
       ),
     );
   }
