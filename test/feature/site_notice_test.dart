@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -38,8 +39,25 @@ class _MemoryHidden implements HiddenPopups {
   Future<void> hide(String key, int until) async => values[key] = until;
 }
 
+/// 바깥 브라우저로 연 주소가 차례로 담깁니다.
+List<String> _openedLinks(WidgetTester tester) {
+  final opened = <String>[];
+  const channel = MethodChannel('plugins.flutter.io/url_launcher');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'launch') {
+      opened.add('${(call.arguments as Map)['url']}');
+    }
+    return true;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return opened;
+}
+
 void main() {
   testWidgets('배너: 그 위치의 배너를 받아 보이고, 보였다고 한 번 알린다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
     final session = _session(
         log,
@@ -68,6 +86,42 @@ void main() {
     expect(find.byType(InkWell), findsNWidgets(2));
   });
 
+  testWidgets('배너: 노출·클릭을 이 기기에서 하루에 한 번만 센다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final opened = _openedLinks(tester);
+    final log = <String>[];
+    final session = _session(
+        log,
+        (_) => {
+              'banners': [
+                {'id': 3, 'imageUrl': '/site-images/a.png', 'clickUrl': '/go/3'}
+              ],
+              'seenPath': '/go/seen',
+            });
+    Future<void> visit(DateTime now) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SiteBanners(
+                  key: UniqueKey(),
+                  session: session,
+                  slot: 'HOME_TOP',
+                  now: now))));
+      await tester.pumpAndSettle();
+      tester.widget<InkWell>(find.byType(InkWell)).onTap!();
+      await tester.pumpAndSettle();
+    }
+
+    await visit(DateTime(2026, 12, 21, 10));
+    await visit(DateTime(2026, 12, 21, 23));
+    expect(log.where((line) => line.startsWith('POST')), ['POST /go/seen?i=3']);
+    expect(opened, ['http://server/go/3', 'http://server/go/3?again=true']);
+
+    await visit(DateTime(2026, 12, 22, 0, 1));
+    expect(log.where((line) => line.startsWith('POST')).length, 2);
+    expect(opened.last, 'http://server/go/3');
+  });
+
   testWidgets('배너가 없으면 아무것도 그리지 않고 알리지도 않는다', (tester) async {
     final log = <String>[];
     final session =
@@ -85,7 +139,7 @@ void main() {
     SitePopups.store = hidden;
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
-    var key = '7-100';
+    var key = '7';
     final session = _session(
         log,
         (_) => {
@@ -119,10 +173,9 @@ void main() {
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     expect(log.last, 'POST /popups/7/hidden');
-    expect(
-        hidden.values['7-100'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
+    expect(hidden.values['7'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
 
-    // 같은 날에는 다시 띄우지 않고, 다음 날이나 팝업을 고친 뒤에는 다시 띄운다.
+    // 같은 날에는 다시 띄우지 않고, 다음 날이나 다른 팝업은 띄운다.
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
     expect(find.text('점검 안내입니다'), findsNothing);
@@ -132,9 +185,60 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
-    key = '7-200';
+    key = '8';
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
     expect(find.text('점검 안내입니다'), findsOneWidget);
+  });
+
+  testWidgets('팝업: 노출·클릭·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final opened = _openedLinks(tester);
+    final log = <String>[];
+    var version = 100;
+    final session = _session(
+        log,
+        (_) => {
+              'popups': [
+                {
+                  'id': 7,
+                  'key': '${version++}', // 숨긴 뒤에도 다시 띄워 세는 규칙만 봄
+                  'text': '행사 안내',
+                  'clickUrl': '/popups/7/click',
+                  'hideDays': 1,
+                  'hideLabel': '오늘 하루 보지 않기',
+                  'reportPath': '/popups/7',
+                }
+              ]
+            });
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      context = c;
+      return const Scaffold();
+    })));
+    Future<void> visit(DateTime now) async {
+      SitePopups.show(context, session, home: true, now: now);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('자세히 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('오늘 하루 보지 않기'));
+      await tester.pump();
+      await tester.tap(find.text('닫기'));
+      await tester.pumpAndSettle();
+    }
+
+    await visit(DateTime(2026, 12, 21, 10));
+    await visit(DateTime(2026, 12, 21, 23));
+    expect(log.where((line) => line.startsWith('POST')),
+        ['POST /popups/7/seen', 'POST /popups/7/hidden']);
+    expect(opened, [
+      'http://server/popups/7/click',
+      'http://server/popups/7/click?again=true',
+    ]);
+
+    await visit(DateTime(2026, 12, 22, 0, 1));
+    expect(log.where((line) => line.startsWith('POST')).length, 4);
+    expect(opened.last, 'http://server/popups/7/click');
   });
 }
