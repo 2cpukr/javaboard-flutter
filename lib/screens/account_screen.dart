@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import 'owner_check_screen.dart';
@@ -312,7 +313,7 @@ class _AccountScreenState extends State<AccountScreen>
                   padding: const EdgeInsets.all(16),
                   children: [
                     Text(
-                        '아이디 ${profile['username'] ?? ''} · 가입 ${profile['joinedAt'] ?? ''}',
+                        '아이디 ${profile['username'] ?? ''} · 가입 ${noSeconds(profile['joinedAt'])}',
                         style: theme.textTheme.bodySmall),
                     if (profile['usernameChangeable'] == true)
                       Card(
@@ -352,7 +353,7 @@ class _AccountScreenState extends State<AccountScreen>
                         label: const RequiredLabel('닉네임'),
                         helperText: profile['nicknameChangeableAt'] == null
                             ? null
-                            : '${profile['nicknameChangeableAt']}부터 바꿀 수 있습니다.',
+                            : '${noSeconds(profile['nicknameChangeableAt'])}부터 바꿀 수 있습니다.',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -443,7 +444,7 @@ class _AccountScreenState extends State<AccountScreen>
                           contentPadding: EdgeInsets.zero,
                           title: Text('${social['label'] ?? ''}'),
                           subtitle: Text(social['linked'] == true
-                              ? '연동됨 · ${social['connectedAt'] ?? ''}'
+                              ? '연동됨 · ${noSeconds(social['connectedAt'])}'
                               : '연동하지 않음'),
                           trailing: social['linked'] == true
                               ? TextButton(

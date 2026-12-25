@@ -2,100 +2,104 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/count_tab.dart';
 import '../widgets/destination.dart';
+import '../widgets/feed_row.dart';
+import '../widgets/paged_list.dart';
 
-/// 알림 목록(새것부터, 스크롤하면 더 불러오기). 누르면 읽음으로 바꾸고 그 글을 엽니다.
+/// 알림 목록(새것부터, 스크롤하면 더 불러오기). 누르면 읽음으로 바꾸고 그 댓글이나 화면을 엽니다.
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, required this.session});
+  const NotificationsScreen(
+      {super.key, required this.session, this.visits, this.onUnread});
 
   final Session session;
+
+  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그때 새 알림을 받습니다.
+  final Listenable? visits;
+
+  /// 목록을 받을 때마다 안 읽은 수를 알립니다.
+  final ValueChanged<int>? onUnread;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
-  final _items = <AppNotification>[];
-  int _page = 0;
-  int _totalPages = 1;
+  static const _tabs = [
+    ('', '전체', '알림이 없습니다.'),
+    ('&filter=unread', '안 읽음', '안 읽은 알림이 없습니다.'),
+  ];
+  final _lists = [
+    for (final _ in _tabs) GlobalKey<PagedListState<AppNotification>>()
+  ];
   int _unread = 0;
-  bool _unreadOnly = false;
-  bool _loading = false;
 
-  /// 처음부터 다시 불러올 때마다 1씩 늘립니다. 그 전에 물은 답은 버립니다.
-  int _turn = 0;
-  Object? _error;
+  /// 지운 알림의 번호. 지우는 동안 다시 받은 목록에 섞여 와도 다시 보이지 않게 합니다.
+  final _deleted = <int>{};
 
   @override
   void initState() {
     super.initState();
-    _more();
+    widget.visits?.addListener(_renew);
   }
 
-  Future<void> _more() async {
-    if (_loading || _page >= _totalPages) return;
-    final turn = _turn;
-    bool current() => mounted && turn == _turn;
-    setState(() => _loading = true);
-    try {
-      final json = await widget.session.api.get(
-              '/api/v1/notifications?page=${_page + 1}${_unreadOnly ? '&filter=unread' : ''}')
-          as Map<String, dynamic>;
-      if (!current()) return;
-      final nav = (json['nav'] as Map?) ?? const {};
-      setState(() {
-        _items.addAll(((json['items'] as List?) ?? const [])
-            .map((n) => AppNotification.from(n as Map<String, dynamic>)));
-        _page = (nav['current'] as num?)?.toInt() ?? _page + 1;
-        _totalPages = (nav['total'] as num?)?.toInt() ?? _page;
-        _unread = (json['unread'] as num?)?.toInt() ?? 0;
-        _error = null;
-      });
-    } catch (e) {
-      if (current()) setState(() => _error = e);
-    } finally {
-      if (current()) setState(() => _loading = false);
+  @override
+  void dispose() {
+    widget.visits?.removeListener(_renew);
+    super.dispose();
+  }
+
+  Future<PageData<AppNotification>> _load(String filter, int page) async {
+    final json = await widget.session.api
+        .get('/api/v1/notifications?page=$page$filter') as Map<String, dynamic>;
+    final unread = (json['unread'] as num?)?.toInt() ?? 0;
+    if (mounted) {
+      setState(() => _unread = unread);
+      widget.onUnread?.call(unread);
+    }
+    final nav = (json['nav'] as Map?) ?? const {};
+    final current = (nav['current'] as num?)?.toInt() ?? page;
+    return (
+      items: ((json['items'] as List?) ?? const [])
+          .map((n) => AppNotification.from(n as Map<String, dynamic>))
+          .where((n) => !_deleted.contains(n.id))
+          .toList(),
+      page: current,
+      totalPages: (nav['total'] as num?)?.toInt() ?? current,
+    );
+  }
+
+  /// 보던 자리 그대로 다시 받습니다.
+  void _renew() {
+    for (final list in _lists) {
+      list.currentState?.renew();
     }
   }
-
-  Future<void> _refresh() async {
-    setState(() {
-      _turn++;
-      _loading = false;
-      _error = null;
-      _items.clear();
-      _page = 0;
-      _totalPages = 1;
-    });
-    await _more();
-  }
-
-  void _toast(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _open(AppNotification n) async {
-    final api = widget.session.api;
     try {
-      final to = await api.post('/api/v1/notifications/${n.id}/open')
-          as Map<String, dynamic>;
+      final to = await widget.session.api
+          .post('/api/v1/notifications/${n.id}/open') as Map<String, dynamic>;
       if (!mounted) return;
       await openDestination(context, widget.session, to);
-      if (mounted) await _refresh();
     } catch (e) {
-      if (mounted) _toast('$e');
+      if (mounted) toast(context, '$e');
     }
+    if (mounted) _renew();
   }
 
   Future<void> _delete(AppNotification n) async {
-    setState(() => _items.remove(n));
+    _deleted.add(n.id);
+    for (final list in _lists) {
+      list.currentState?.remove(n);
+    }
     try {
       await widget.session.api.delete('/api/v1/notifications/${n.id}');
     } catch (e) {
-      if (mounted) {
-        _toast('$e');
-        await _refresh();
-      }
+      _deleted.remove(n.id);
+      if (mounted) toast(context, '$e');
     }
+    if (mounted) _renew();
   }
 
   Future<void> _all(String action) async {
@@ -104,137 +108,119 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (action == 'read') {
         await api.post('/api/v1/notifications/read-all');
       } else {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            content: const Text('알림을 모두 지울까요?'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text('취소')),
-              FilledButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text('모두 지우기')),
-            ],
-          ),
-        );
-        if (ok != true) return;
+        if (!await confirm(context, '알림을 모두 지울까요?', action: '모두 지우기')) return;
         await api.delete('/api/v1/notifications');
       }
-      if (mounted) await _refresh();
     } catch (e) {
-      if (mounted) _toast('$e');
+      if (mounted) toast(context, '$e');
     }
+    if (mounted) _renew();
   }
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+        length: _tabs.length,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('알림'),
+            actions: [
+              PopupMenuButton<String>(
+                tooltip: '알림 메뉴',
+                onSelected: _all,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'read', child: Text('모두 읽음')),
+                  PopupMenuItem(value: 'delete', child: Text('모두 지우기')),
+                ],
+              ),
+            ],
+            bottom: TabBar(tabs: [
+              for (final (filter, label, _) in _tabs)
+                CountTab(label, count: filter.isEmpty ? 0 : _unread),
+            ]),
+          ),
+          body: TabBarView(children: [
+            for (final (i, (filter, _, empty)) in _tabs.indexed)
+              PagedList<AppNotification>(
+                key: _lists[i],
+                emptyText: empty,
+                load: (page) => _load(filter, page),
+                itemBuilder: (_, n) => NotificationTile(n,
+                    onTap: () => _open(n), onDelete: () => _delete(n)),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// 알림 한 줄(글 목록과 같은 두 줄): 위 줄은 남긴 말이나 있었던 일, 아래 줄은 누가·무엇·언제·어느 글.
+class NotificationTile extends StatelessWidget {
+  const NotificationTile(this.notification,
+      {super.key, required this.onTap, required this.onDelete});
+
+  final AppNotification notification;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  /// 남긴 말이나 제목(summary)만으로 무슨 일인지 아는 종류. 그 밖에는 있었던 일을 문장으로 씁니다.
+  static const _said = {
+    'COMMENT',
+    'COMMENT_REPLY',
+    'ARTICLE_REPLY',
+    'MESSAGE',
+    'SITE_MESSAGE',
+    'MARKETING',
+    'MARKETING_CONSENT',
+    'NOTICE',
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final small = theme.textTheme.bodySmall;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_unread > 0 ? '알림 ($_unread)' : '알림'),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: '알림 메뉴',
-            onSelected: _all,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'read', child: Text('모두 읽음')),
-              PopupMenuItem(value: 'delete', child: Text('모두 지우기')),
-            ],
-          ),
-        ],
-      ),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('전체')),
-                  ButtonSegment(value: true, label: Text('안 읽음')),
-                ],
-                showSelectedIcon: false,
-                selected: {_unreadOnly},
-                onSelectionChanged: (v) {
-                  _unreadOnly = v.first;
-                  _refresh();
-                },
-              )),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                if (n.metrics.extentAfter < 400) _more();
-                return false;
-              },
-              child: ListView.separated(
-                physics: const AlwaysScrollableScrollPhysics(),
-                itemCount: _items.length + 1,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, i) {
-                  if (i == _items.length) {
-                    final text = _error != null
-                        ? '$_error'
-                        : _items.isEmpty && !_loading
-                            ? (_unreadOnly ? '안 읽은 알림이 없습니다.' : '알림이 없습니다.')
-                            : null;
-                    if (_loading) {
-                      return const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    return text == null
-                        ? const SizedBox(height: 24)
-                        : Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(text, textAlign: TextAlign.center),
-                          );
-                  }
-                  final n = _items[i];
-                  final about = n.post.isNotEmpty ? n.post : n.summary;
-                  return ListTile(
-                    leading: Icon(
-                      n.read
-                          ? Icons.notifications_none
-                          : Icons.notifications_active,
-                      color: n.read
-                          ? theme.disabledColor
-                          : theme.colorScheme.primary,
-                      semanticLabel: n.read ? '읽음' : '안 읽음',
-                    ),
-                    title: Text(
-                      '${n.actor} ${n.sentence}'.trim(),
-                      style: TextStyle(
-                          fontWeight:
-                              n.read ? FontWeight.normal : FontWeight.w600),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (about.isNotEmpty)
-                          Text(about,
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
-                        Text('${n.label} · ${n.createdAt}', style: small),
-                      ],
-                    ),
-                    trailing: IconButton(
-                      tooltip: '알림 지우기',
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => _delete(n),
-                    ),
-                    onTap: () => _open(n),
-                  );
-                },
+    final n = notification;
+    final said = _said.contains(n.type) && n.summary.isNotEmpty;
+    // 글 제목은 아래 줄에 나오므로, 글이 없는 알림만 내용(받은 포인트 등)을 덧붙입니다.
+    final text = said
+        ? n.summary
+        : '${n.actor}${n.sentence}${n.post.isEmpty ? ' ${n.summary}' : ''}'
+            .trim();
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16, top: 9, bottom: 9),
+        child: Row(children: [
+          Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                text,
+                semanticsLabel: n.read ? null : '안 읽음, $text',
+                // 사이트가 알리는 문장은 자르지 않습니다(AI 앱 연결 안내 등).
+                maxLines: said ? 1 : null,
+                overflow: said ? TextOverflow.ellipsis : null,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: n.read ? FontWeight.normal : FontWeight.w600),
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  if (said) n.actor,
+                  n.label,
+                  n.createdAt,
+                  if (n.post.isNotEmpty) n.post,
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ArticleTile.metaStyle(context),
+              ),
+            ]),
           ),
-        ),
-      ]),
+          IconButton(
+            tooltip: '알림 지우기',
+            icon: Icon(Icons.close, size: 18, color: theme.hintColor),
+            onPressed: onDelete,
+          ),
+        ]),
+      ),
     );
   }
 }

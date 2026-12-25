@@ -45,6 +45,10 @@ class ArticleTile extends StatelessWidget {
   /// 줄 끝에 붙는 것(스킨 딱지, 내 한줄 글 메뉴 등).
   final Widget? trailing;
 
+  /// 눈에 띄어야 하는 줄(공지, 찾아온 댓글, 순위의 내 줄)의 옅은 바탕.
+  static Color faintTone(BuildContext context) =>
+      Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.35);
+
   /// 아래 줄 글자 모양: 작고 흐린 회색.
   static TextStyle? metaStyle(BuildContext context) {
     final theme = Theme.of(context);
@@ -58,9 +62,7 @@ class ArticleTile extends StatelessWidget {
     final colors = theme.colorScheme;
     final muted = metaStyle(context)?.color;
     return Material(
-      color: notice
-          ? colors.secondaryContainer.withValues(alpha: 0.35)
-          : Colors.transparent,
+      color: notice ? faintTone(context) : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Container(

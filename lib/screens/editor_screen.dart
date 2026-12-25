@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
+import '../photo_fit.dart';
+import '../photo_pick.dart';
 import '../photo_turn.dart';
 import '../widgets/editor_web.dart';
+import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/upload_toast.dart';
 
@@ -63,14 +64,17 @@ class EditorText {
       .trim();
 }
 
-/// 웹과 같은 편집기를 화면 가득 엽니다(서버의 `/app/editor`를 웹뷰로). 사진은 앱이 고르고 올려서
-/// 넘겨주므로 로그인 토큰은 편집기 화면에 들어가지 않습니다. "완료"를 누르면 [EditorText]를 돌려줍니다.
+/// 웹과 같은 편집기를 화면 가득 엽니다(서버의 `/app/editor`를 웹뷰로). 제목은 편집기 위에서 함께 씁니다.
+/// 사진은 앱이 고르고 올려서 넘겨주므로 로그인 토큰은 편집기 화면에 들어가지 않습니다. "완료"를 누르면
+/// [EditorText]를 돌려줍니다.
 class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
     required this.api,
     required this.form,
     required this.doc,
+    required this.heading,
+    required this.title,
     this.web = WebViewEditor.new,
     this.pick,
     this.openWithin = const Duration(seconds: 20),
@@ -83,6 +87,12 @@ class EditorScreen extends StatefulWidget {
 
   /// 시작할 문서(편집기 JSON).
   final String doc;
+
+  /// 화면 이름(글쓰기, 글 수정 …).
+  final String heading;
+
+  /// 글쓰기 화면의 제목 칸과 같은 글자.
+  final TextEditingController title;
 
   final EditorWebMaker web;
 
@@ -222,22 +232,6 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  Future<List<UploadFile>> _pick({required bool camera}) async {
-    if (camera) {
-      final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-      return [
-        if (photo != null) UploadFile(photo.name, await photo.readAsBytes())
-      ];
-    }
-    final picked = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['png', 'jpg', 'jpeg', 'gif', 'webp']);
-    return [
-      for (final file in picked)
-        UploadFile(file.name, await file.readAsBytes()),
-    ];
-  }
-
   Future<void> _addPhotos() async {
     if (_uploading) return;
     final camera = await showModalBottomSheet<bool>(
@@ -259,21 +253,19 @@ class _EditorScreenState extends State<EditorScreen> {
     if (camera == null || !mounted) return;
     final List<UploadFile> photos;
     try {
-      photos = await (widget.pick ?? _pick)(camera: camera);
-    } catch (_) {
-      if (mounted) {
-        toast(context,
-            camera ? '카메라를 쓸 수 없습니다. 카메라 권한을 확인해 주세요.' : '사진을 읽지 못했습니다.');
-      }
+      photos = await (widget.pick ?? pickPhotos)(camera: camera);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
       return;
     }
     if (photos.isEmpty || !mounted) return;
-    final max = (widget.form['imageMaxBytes'] as num?)?.toInt() ?? 0;
+    final max = (widget.form['imageMaxBytes'] as num).toInt();
     setState(() => _uploading = true);
     final progress = UploadToast.show(context);
     try {
-      for (final photo in photos) {
-        if (max > 0 && photo.bytes.length > max) {
+      for (final picked in photos) {
+        final photo = await fitPhoto(picked, maxBytes: max);
+        if (photo.bytes.length > max) {
           throw ApiException(413,
               '${photo.name}: 사진은 ${(max / 1024 / 1024).toStringAsFixed(1)}MB까지 넣을 수 있습니다.');
         }
@@ -381,6 +373,17 @@ class _EditorScreenState extends State<EditorScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Widget _failure(BuildContext context) => ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('편집기를 열지 못했습니다.'),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _retry, child: const Text('다시 열기')),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => PopScope(
         canPop: false,
@@ -388,7 +391,12 @@ class _EditorScreenState extends State<EditorScreen> {
           if (!didPop) _leave();
         },
         child: Scaffold(
-          appBar: AppBar(title: const Text('본문 쓰기'), actions: [
+          appBar: AppBar(title: Text(widget.heading), actions: [
+            IconButton(
+              tooltip: '사진 넣기',
+              icon: const Icon(Icons.image_outlined),
+              onPressed: _opened && !_uploading ? _addPhotos : null,
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton(
@@ -398,24 +406,20 @@ class _EditorScreenState extends State<EditorScreen> {
           ]),
           body: SafeArea(
             top: false,
-            child: Stack(children: [
-              Positioned.fill(child: _web.view),
-              if (_failed)
-                Positioned.fill(
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Text('편집기를 열지 못했습니다.'),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                            onPressed: _retry, child: const Text('다시 열기')),
-                      ]),
-                    ),
-                  ),
-                )
-              else if (!_opened)
-                const Center(child: CircularProgressIndicator()),
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TitleField(widget.title),
+              ),
+              Expanded(
+                child: Stack(children: [
+                  Positioned.fill(child: _web.view),
+                  if (_failed)
+                    Positioned.fill(child: _failure(context))
+                  else if (!_opened)
+                    const Center(child: CircularProgressIndicator()),
+                ]),
+              ),
             ]),
           ),
         ),

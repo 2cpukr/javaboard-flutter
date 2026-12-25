@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+
+import '../support/fake_server.dart';
+
+/// 댓글 쓰기: 보낸 댓글을 찾아 보이고, 쓰던 댓글을 잃지 않습니다.
+void main() {
+  final box = find.byType(TextField);
+
+  /// 글 하나를 앞 화면 위에 엽니다(뒤로 갈 곳이 있게).
+  Future<FakeServer> open(WidgetTester tester,
+      {int comments = 3, Map<String, Object?> answers = const {}}) async {
+    phone(tester);
+    final server = FakeServer(comments: comments, commentsPerPage: 50);
+    final session = await sessionWith({
+      'GET /api/v1/boards/free': {
+        'board': {
+          'secretMode': 'OPTIONAL',
+          'listScope': 'ALL',
+          'commentPhotos': true,
+          'commentVideos': true
+        },
+        'permissions': {'comment': true},
+      },
+      ...answers,
+    }, server: server);
+    await show(
+        tester,
+        Builder(
+            builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => ArticleScreen(
+                        session: session, boardCode: 'free', articleId: 7))),
+                child: const Text('앞 화면'))));
+    await tester.tap(find.text('앞 화면'));
+    await tester.pumpAndSettle();
+    return server;
+  }
+
+  Future<void> send(WidgetTester tester, String text) async {
+    await tester.enterText(box, text);
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글 올리기'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('보낸 댓글이 뒤쪽 쪽에 실려도 찾아가 보인다', (tester) async {
+    final server = await open(tester, comments: 120);
+    expect(find.text('댓글 내용 121'), findsNothing);
+    server.asked.clear();
+    await send(tester, '잘 읽었습니다');
+    expect(find.text('댓글 내용 121').hitTestable(), findsOneWidget);
+    expect(server.asked.where((a) => a.contains('/articles/7')), [
+      'POST /api/v1/boards/free/articles/7/comments',
+      'GET /api/v1/boards/free/articles/7',
+      'GET /api/v1/boards/free/articles/7/comments?page=2',
+      'GET /api/v1/boards/free/articles/7/comments?page=3',
+    ]);
+    // 자판은 내려가고 칸은 비어 있습니다.
+    final field = tester.widget<TextField>(box);
+    expect(field.controller!.text, isEmpty);
+    expect(field.focusNode!.hasFocus, isFalse);
+  });
+
+  testWidgets('보내지 못한 댓글은 칸에 남는다', (tester) async {
+    await open(tester, answers: {
+      'POST /api/v1/boards/free/articles/7/comments':
+          json({'detail': '잠시 뒤에 다시 써 주세요.'}, 429),
+    });
+    await send(tester, '잘 읽었습니다');
+    expect(find.text('잠시 뒤에 다시 써 주세요.'), findsOneWidget);
+    expect(find.text('잘 읽었습니다'), findsOneWidget);
+  });
+
+  testWidgets('쓰던 댓글은 답글을 눌러도 남고, 뒤로 가면 버릴지 묻는다', (tester) async {
+    await open(tester);
+    await tester.enterText(box, '쓰던 말');
+    await tester.ensureVisible(find.byTooltip('답글').at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('답글').at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('회원2님에게 답글'), findsOneWidget);
+    expect(find.text('쓰던 말'), findsOneWidget);
+    expect(tester.widget<TextField>(box).focusNode!.hasFocus, isTrue);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 댓글을 버릴까요?'), findsOneWidget);
+    await tester.tap(find.text('계속 쓰기'));
+    await tester.pumpAndSettle();
+    expect(find.text('쓰던 말'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('버리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('앞 화면'), findsOneWidget);
+
+    // 아무것도 쓰지 않았으면 묻지 않습니다.
+    await tester.tap(find.text('앞 화면'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleScreen), findsNothing);
+  });
+
+  testWidgets('쓰는 동안에는 글자가 화면 폭을 다 쓰고, 아이콘은 아래 줄에 있다', (tester) async {
+    await open(tester);
+    final before = tester.getSize(box).width;
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(box).width, greaterThan(before * 2));
+    expect(tester.getSize(box).width, greaterThan(360));
+    for (final icon in ['사진 넣기', '동영상 링크 넣기', '비밀 댓글로 쓰기', '댓글 올리기']) {
+      expect(tester.getTopLeft(find.byTooltip(icon)).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(box).dy));
+    }
+  });
+}

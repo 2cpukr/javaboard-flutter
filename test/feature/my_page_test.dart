@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/account_screen.dart';
+import 'package:javaboard_app/screens/ai_apps_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/blocks_screen.dart';
+import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/screens/my_activity_screen.dart';
+import 'package:javaboard_app/screens/my_profile_screen.dart';
+import 'package:javaboard_app/screens/my_reports_screen.dart';
+import 'package:javaboard_app/screens/points_screen.dart';
+import 'package:javaboard_app/screens/rankings_screen.dart';
+import 'package:javaboard_app/widgets/feed_row.dart';
+
+import '../support/fake_server.dart';
+
+/// 내 정보와 거기서 여는 화면들: 한 화면 메뉴, 접어 둔 검색, 순위 탭, 짧은 시각.
+void main() {
+  testWidgets('내 정보: 메뉴가 모두 스크롤 없이 한 화면에 보인다', (tester) async {
+    phone(tester);
+    final session = await sessionWith({
+      'GET /api/v1/app': {
+        'termsUrl': '/legal/terms',
+        'privacyUrl': '/legal/privacy'
+      },
+    });
+    await show(tester, HomeShell(session: session, initialTab: 4));
+    final list = find.descendant(
+        of: find.byType(MyProfileScreen), matching: find.byType(Scrollable));
+    expect(tester.state<ScrollableState>(list).position.maxScrollExtent, 0);
+    for (final menu in [
+      '내 글·댓글·스크랩',
+      '포인트',
+      '회원 순위',
+      '계정 정보',
+      '자기소개·아이콘',
+      '로그인 기록',
+      'AI 앱 연결',
+      '차단한 회원',
+      '내 신고',
+      '선택 동의',
+      '이용약관',
+      '개인정보처리방침',
+    ]) {
+      expect(find.text(menu).hitTestable(), findsOneWidget, reason: menu);
+    }
+  });
+
+  testWidgets('내 활동: 스크랩에서만 돋보기로 검색을 펴고, 닫으면 다시 모두 보인다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    await show(
+        tester, MyActivityScreen(session: await sessionWith({}, asked: asked)));
+    expect(find.byTooltip('검색'), findsNothing);
+    await tester.tap(find.text('스크랩'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '제목');
+    await tester.tap(find.byTooltip('찾기'));
+    await tester.pumpAndSettle();
+    expect(asked.last,
+        '/api/v1/me/scraps?page=1&q=${Uri.encodeQueryComponent('제목')}');
+    await tester.tap(find.byTooltip('검색 닫기'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '/api/v1/me/scraps?page=1');
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('내 댓글을 누르면 그 댓글 자리가 열린다', (tester) async {
+    phone(tester);
+    await show(
+        tester,
+        MyActivityScreen(
+            initial: 1,
+            session: await sessionWith({}, server: FakeServer(comments: 40))));
+    await tester.tap(find.text('댓글 내용'));
+    await tester.pumpAndSettle();
+    expect(
+        tester.widget<ArticleScreen>(find.byType(ArticleScreen)).commentId, 3);
+    expect(find.text('댓글 내용 3').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('회원 순위: 포인트·게시글·댓글을 탭으로 나누고, 내 줄만 옅은 바탕, 기간을 바꿔도 탭은 그대로',
+      (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    await show(
+        tester, RankingsScreen(session: await sessionWith({}, asked: asked)));
+    Color? tone(String name) => tester
+        .widget<Container>(find
+            .ancestor(of: find.text(name), matching: find.byType(Container))
+            .first)
+        .color;
+    expect(find.text('2026-12-14 ~ 2026-12-20'), findsOneWidget);
+    expect(find.text('12000점'), findsOneWidget);
+    expect(tone('나'), ArticleTile.faintTone(tester.element(find.text('나'))));
+    expect(tone('영희'), isNull);
+
+    await tester.tap(find.text('댓글'));
+    await tester.pumpAndSettle();
+    expect(find.text('12000점'), findsNothing);
+    expect(find.text('12000개'), findsOneWidget);
+    await tester.tap(find.text('지난달'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '/api/v1/rankings?period=month');
+    expect(find.text('12000개'), findsOneWidget);
+  });
+
+  testWidgets('차단한 회원: 목록이 규칙과 입력 칸보다 위에 있다', (tester) async {
+    phone(tester);
+    await show(tester, BlocksScreen(session: await FakeServer().session()));
+    expect(tester.getTopLeft(find.text('차단 풀기')).dy,
+        lessThan(tester.getTopLeft(find.text('새로 차단')).dy));
+    expect(find.text('차단 규칙'), findsOneWidget);
+    expect(find.text('차단하기'), findsOneWidget);
+  });
+
+  testWidgets('시각은 분까지만 보인다', (tester) async {
+    phone(tester);
+    const at = '2026-12-21 10:00:27';
+    for (final (screen, path, answer)
+        in <(Widget Function(Session), String, Map<String, Object?>)>[
+      (
+        (s) => PointsScreen(session: s),
+        '/api/v1/me/points',
+        {
+          'rows': [
+            {'description': '출석체크', 'time': at, 'delta': 10}
+          ]
+        }
+      ),
+      (
+        (s) => MyReportsScreen(session: s),
+        '/api/v1/me/reports',
+        {
+          'rows': [
+            {'kind': '댓글', 'summary': '광고', 'reason': '광고', 'time': at}
+          ]
+        }
+      ),
+      (
+        (s) => AiAppsScreen(api: s.api),
+        '/api/v1/me/ai',
+        {
+          'apps': true,
+          'connected': [
+            {'id': 9, 'name': 'Claude', 'connectedAt': at, 'lastUsedAt': at}
+          ]
+        }
+      ),
+      (
+        (s) => AccountScreen(session: s),
+        '/api/v1/me/profile',
+        {
+          'profile': {'nickname': '나', 'username': 'me', 'joinedAt': at}
+        }
+      ),
+    ]) {
+      await show(tester, screen(await sessionWith({'GET $path': answer})));
+      expect(find.textContaining('2026-12-21 10:00'), findsOneWidget,
+          reason: path);
+      expect(find.textContaining(':27'), findsNothing, reason: path);
+    }
+  });
+}

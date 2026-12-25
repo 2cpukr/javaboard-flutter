@@ -117,6 +117,8 @@ void main() {
   Future<EditorText? Function()> openEditor(WidgetTester tester, ApiClient api,
       {List<UploadFile> photos = const []}) async {
     EditorText? result;
+    final title = TextEditingController();
+    addTearDown(title.dispose);
     await tester.pumpWidget(MaterialApp(
         home: Builder(
             builder: (context) => TextButton(
@@ -126,6 +128,8 @@ void main() {
                             api: api,
                             form: _form,
                             doc: '{"type":"doc"}',
+                            heading: '글쓰기',
+                            title: title,
                             web: make,
                             pick: ({required camera}) async => photos))),
                 child: const Text('열기')))));
@@ -153,9 +157,8 @@ void main() {
   });
 
   testWidgets('사진은 앱이 토큰으로 올리고 받아서 넘긴다', (tester) async {
-    await openEditor(tester, await server(), photos: [
-      const UploadFile('고양이.png', [1, 2, 3])
-    ]);
+    await openEditor(tester, await server(),
+        photos: [UploadFile('고양이.png', pngPhoto)]);
     web.say('ready');
     await tester.pumpAndSettle();
     web.say('needImage', {'id': 7});
@@ -164,12 +167,18 @@ void main() {
     expect(web.calls.last.$2.first, 7);
     expect('${web.calls.last.$2.last}', startsWith('data:image/png;base64,'));
 
-    web.say('pickImages');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('사진 고르기'));
-    await tester.pumpAndSettle();
-    expect(web.calls.last.$1, 'insertImage');
-    expect(web.calls.last.$2.take(2), [8, '고양이.png']);
+    // 편집기의 사진 도구와 머리줄의 사진 버튼은 같은 일을 합니다.
+    for (final (i, open) in [
+      () async => web.say('pickImages'),
+      () => tester.tap(find.byTooltip('사진 넣기')),
+    ].indexed) {
+      await open();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('사진 고르기'));
+      await tester.pumpAndSettle();
+      expect(web.calls.last.$1, 'insertImage');
+      expect(web.calls.last.$2.take(2), [8 + i, '고양이.png']);
+    }
     expect(
         sent.every((r) => r.headers['Authorization'] == 'Bearer secret-token'),
         isTrue);
@@ -229,13 +238,17 @@ void main() {
     expect(sent.any((r) => r.method == 'POST'), isFalse);
   });
 
-  testWidgets('너무 큰 사진은 올리지 않고 알린다', (tester) async {
+  testWidgets('줄여도 너무 큰 사진은 올리지 않고 알린다', (tester) async {
     await openEditor(tester, await server(),
         photos: [UploadFile('큰.png', List.filled(1001, 0))]);
     web.say('ready');
     web.say('pickImages');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('사진 고르기'));
+    // 사진은 시험 시계 밖에서 풀립니다.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('사진 고르기'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await tester.pumpAndSettle();
     expect(find.textContaining('까지 넣을 수 있습니다.'), findsOneWidget);
     expect(sent, isEmpty);
@@ -266,7 +279,7 @@ void main() {
     web.value = null;
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('본문 쓰기'), findsNothing);
+    expect(find.byType(EditorScreen), findsNothing);
   });
 
   Future<void> openWrite(WidgetTester tester,
@@ -293,9 +306,11 @@ void main() {
   const bold =
       '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"굵게","marks":[{"type":"bold"}]}]}]}';
 
-  testWidgets('새 글은 편집기가 바로 열리고, 쓴 문서를 함께 보낸다', (tester) async {
+  testWidgets('새 글은 편집기가 바로 열리고, 거기서 쓴 제목과 문서를 함께 보낸다', (tester) async {
     await openWrite(tester, template: '첫 줄\n<둘째>');
-    expect(find.text('본문 쓰기'), findsOneWidget);
+    expect(find.byType(EditorScreen), findsOneWidget);
+    expect(find.text('글쓰기'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '제목');
     web.say('ready');
     await tester.pumpAndSettle();
     final doc = jsonDecode((web.calls.first.$2.single as Map)['doc'] as String);
@@ -307,10 +322,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('본문 고치기'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).at(0), '제목');
     await tester.tap(find.text('올리기'));
     await tester.pumpAndSettle();
     final body = jsonDecode(bodies.last) as Map;
+    expect(body['title'], '제목');
     expect(body['contentDoc'], bold);
     expect(body['content'], '굵게\n[이미지]');
   });
@@ -321,7 +336,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('본문 쓰기'), findsNothing);
+    expect(find.byType(EditorScreen), findsNothing);
     await tester.tap(find.text('간단히'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '제목');
@@ -336,7 +351,7 @@ void main() {
   testWidgets('편집기를 받지 못하면 이유를 알리고 간단히 쓴다', (tester) async {
     editorStatus = 500;
     await openWrite(tester);
-    expect(find.text('본문 쓰기'), findsNothing);
+    expect(find.byType(EditorScreen), findsNothing);
     expect(find.text('편집기를 받지 못함'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(1), '내용');
     expect(find.text('내용'), findsWidgets);

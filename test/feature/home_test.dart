@@ -247,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.value, contains('"code":"hw"'));
     expect(find.byTooltip('내 게시판에서 빼기'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('홈'));
@@ -356,6 +356,8 @@ void main() {
     expect(find.text('오늘 1명 출석'), findsOneWidget);
     expect(find.text('12월 21일 출석 1명'), findsOneWidget);
     expect(find.text('412점 · 7일'), findsOneWidget);
+    // 덕담을 쓰기 전에 글자 한도가 보입니다.
+    expect(find.text('0/20'), findsOneWidget);
     await tester.enterText(find.byType(TextField), ' 반갑습니다 ');
     await tester.tap(find.text('출석하기'));
     await tester.pumpAndSettle();
@@ -417,7 +419,7 @@ void main() {
     expect(find.text('로그인하면 출석할 수 있습니다.'), findsOneWidget);
   });
 
-  testWidgets('신고 내역: 처리 상태를 보이고, 누르면 신고한 글이 열린다', (tester) async {
+  testWidgets('내 신고: 처리 상태를 보이고, 누르면 신고한 글이 열린다', (tester) async {
     final log = <String>[];
     final session = await _session(log, (req) async {
       if (req.url.path == '/api/v1/me/reports') {

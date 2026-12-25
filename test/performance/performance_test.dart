@@ -139,6 +139,42 @@ void main() {
     );
   }
 
+  testWidgets('알림이 알려 준 댓글로 갈 때 지나치는 본문 사진은 받지 않는다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/articles/7': {
+        'article': {
+          'id': 7,
+          'title': '사진 글',
+          'contentHtml': [
+            for (var i = 0; i < 20; i++) '<p>글</p><p><img src="/p/$i"></p>',
+          ].join(),
+        },
+        'comments': {
+          'items': [
+            for (var i = 1; i <= 30; i++)
+              {'id': i, 'author': '회원$i', 'content': '댓글 내용 $i'},
+          ],
+          'count': 30,
+        },
+      },
+    }, asked: asked);
+    await show(
+      tester,
+      ArticleScreen(
+        session: session,
+        boardCode: 'free',
+        articleId: 7,
+        commentId: 20,
+      ),
+    );
+    expect(find.text('댓글 내용 20').hitTestable(), findsOneWidget);
+    final photos = asked.where((a) => a.startsWith('/p/'));
+    expect(photos, isNot(contains('/p/10')));
+    expect(photos.length, lessThan(8));
+  });
+
   testWidgets('사진: 화면을 다시 그려도 한 번만 받는다', (tester) async {
     var asked = 0;
     final api = ApiClient(

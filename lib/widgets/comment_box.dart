@@ -1,10 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../photo_fit.dart';
+import '../photo_pick.dart';
 
 /// 새 댓글에 넣는 사진 한 장이나 동영상 링크 하나(둘 다는 안 됨). 둘 다 없을 수 있습니다.
 class CommentMedia {
@@ -17,11 +18,14 @@ class CommentMedia {
 }
 
 /// 글 보기 화면 아래의 댓글 쓰기 칸. 답글·수정 중이면 위에 누구에게 쓰는지 보여 줍니다.
+/// 쓰는 동안에는 글자가 화면 폭을 다 쓰고 아이콘은 그 아래 줄로 갑니다.
 class CommentBox extends StatefulWidget {
   const CommentBox({
     super.key,
+    required this.focusNode,
     required this.onSend,
     required this.onCancel,
+    this.onTyped,
     this.replyTo,
     this.editing,
     this.secretChoice = false,
@@ -31,10 +35,15 @@ class CommentBox extends StatefulWidget {
     this.pickPhoto,
   });
 
+  final FocusNode focusNode;
+
   /// 댓글을 보냅니다(내용, 비밀 여부, 사진이나 동영상 링크). 실패하면 예외를 던집니다.
   final Future<void> Function(String content, bool secret, CommentMedia media)
       onSend;
   final VoidCallback onCancel;
+
+  /// 쓰던 것이 생기거나 없어지면 알립니다(버리기 전에 묻게).
+  final ValueChanged<bool>? onTyped;
   final Comment? replyTo;
   final Comment? editing;
 
@@ -50,7 +59,7 @@ class CommentBox extends StatefulWidget {
   /// 새 댓글에 동영상 링크를 넣는 아이콘을 보일지(게시판 설정).
   final bool videos;
 
-  /// 사진을 고릅니다(시험에서 바꿈). 없으면 사진첩에서 고릅니다.
+  /// 사진을 고릅니다(시험에서 바꿈). 없으면 앨범에서 고릅니다.
   final Future<UploadFile?> Function()? pickPhoto;
 
   @override
@@ -58,6 +67,10 @@ class CommentBox extends StatefulWidget {
 }
 
 class _CommentBoxState extends State<CommentBox> {
+  /// 댓글 사진은 이보다 크면 줄여 보냅니다(웹과 같음).
+  static const _photoBytes = 1024 * 1024;
+  static const _photoWidth = 2000;
+
   late final _text = TextEditingController(text: widget.editing?.content ?? '');
   late bool _secret = widget.editing?.secret ?? false;
   final _video = TextEditingController();
@@ -65,15 +78,28 @@ class _CommentBoxState extends State<CommentBox> {
   bool _videoOpen = false;
   bool _busy = false;
   String? _error;
+  bool _typed = false;
 
   @override
   void initState() {
     super.initState();
-    _text.addListener(() => setState(() {}));
+    for (final field in [_text, _video, widget.focusNode]) {
+      field.addListener(_changed);
+    }
+  }
+
+  /// 쓰던 것(글, 사진, 동영상 링크)이 바뀌었습니다.
+  void _changed() {
+    setState(() {});
+    final typed = _photo != null ||
+        _video.text.trim().isNotEmpty ||
+        _text.text.trim() != (widget.editing?.content ?? '').trim();
+    if (typed != _typed) widget.onTyped?.call(_typed = typed);
   }
 
   @override
   void dispose() {
+    widget.focusNode.removeListener(_changed);
     _text.dispose();
     _video.dispose();
     super.dispose();
@@ -84,19 +110,18 @@ class _CommentBoxState extends State<CommentBox> {
 
   Future<void> _choosePhoto() async {
     try {
-      final photo = await (widget.pickPhoto ?? _galleryPhoto)();
-      if (photo != null && mounted) setState(() => _photo = photo);
-    } catch (_) {
-      if (mounted) setState(() => _error = '사진을 고를 수 없습니다. 사진 권한을 확인해 주세요.');
+      final photo = await (widget.pickPhoto ?? _fromAlbum)();
+      if (photo == null || !mounted) return;
+      _photo = photo;
+      _error = null;
+      _changed();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     }
   }
 
-  static Future<UploadFile?> _galleryPhoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-    return picked == null
-        ? null
-        : UploadFile(picked.name, await picked.readAsBytes());
-  }
+  static Future<UploadFile?> _fromAlbum() async =>
+      (await pickPhotos(many: false)).firstOrNull;
 
   Future<void> _send() async {
     final content = _text.text.trim();
@@ -107,22 +132,25 @@ class _CommentBoxState extends State<CommentBox> {
     });
     try {
       final video = _video.text.trim();
+      final photo = switch (_photo) {
+        null => null,
+        final picked =>
+          await fitPhoto(picked, maxBytes: _photoBytes, maxWidth: _photoWidth),
+      };
       await widget.onSend(
           content,
           _secret,
           _media
               ? CommentMedia(
-                  photo: _photo,
+                  photo: photo,
                   videoUrl: _videoOpen && video.isNotEmpty ? video : null)
               : CommentMedia.none);
       // 보내고 나면 이 칸은 새 key로 다시 만들어지거나 비워집니다.
       if (mounted) {
+        _photo = null;
+        _videoOpen = false;
         _text.clear();
         _video.clear();
-        setState(() {
-          _photo = null;
-          _videoOpen = false;
-        });
       }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -136,6 +164,50 @@ class _CommentBoxState extends State<CommentBox> {
     final theme = Theme.of(context);
     final length = _text.text.length;
     final over = widget.maxLength > 0 && length > widget.maxLength;
+    final icons = [
+      if (_media && widget.photos)
+        IconButton(
+          tooltip: '사진 넣기',
+          isSelected: _photo != null,
+          icon: const Icon(Icons.image_outlined),
+          selectedIcon: const Icon(Icons.image),
+          // 사진과 동영상 링크는 하나만.
+          onPressed: _videoOpen ? null : _choosePhoto,
+        ),
+      if (_media && widget.videos)
+        IconButton(
+          tooltip: _videoOpen ? '동영상 링크 빼기' : '동영상 링크 넣기',
+          isSelected: _videoOpen,
+          icon: const Icon(Icons.videocam_outlined),
+          selectedIcon: const Icon(Icons.videocam),
+          onPressed: _photo != null
+              ? null
+              : () => setState(() {
+                    _videoOpen = !_videoOpen;
+                    if (!_videoOpen) _video.clear();
+                  }),
+        ),
+      if (widget.secretChoice)
+        IconButton(
+          tooltip: _secret ? '비밀 댓글 끄기' : '비밀 댓글로 쓰기',
+          isSelected: _secret,
+          icon: const Icon(Icons.lock_open_outlined),
+          selectedIcon: const Icon(Icons.lock),
+          onPressed: () => setState(() => _secret = !_secret),
+        ),
+    ];
+    final send = IconButton(
+      tooltip: widget.editing != null ? '댓글 저장' : '댓글 올리기',
+      icon: _busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.send),
+      onPressed: _busy || over || _text.text.trim().isEmpty ? null : _send,
+    );
+    final wide = icons.isNotEmpty &&
+        (widget.focusNode.hasFocus || _text.text.isNotEmpty);
     final target = widget.editing != null
         ? '댓글 수정'
         : widget.replyTo != null
@@ -200,6 +272,7 @@ class _CommentBoxState extends State<CommentBox> {
                   Expanded(
                     child: TextField(
                       controller: _text,
+                      focusNode: widget.focusNode,
                       minLines: 1,
                       maxLines: 5,
                       decoration: InputDecoration(
@@ -216,50 +289,10 @@ class _CommentBoxState extends State<CommentBox> {
                       ),
                     ),
                   ),
-                  if (_media && widget.photos)
-                    IconButton(
-                      tooltip: '사진 넣기',
-                      isSelected: _photo != null,
-                      icon: const Icon(Icons.image_outlined),
-                      selectedIcon: const Icon(Icons.image),
-                      // 사진과 동영상 링크는 하나만.
-                      onPressed: _videoOpen ? null : _choosePhoto,
-                    ),
-                  if (_media && widget.videos)
-                    IconButton(
-                      tooltip: _videoOpen ? '동영상 링크 빼기' : '동영상 링크 넣기',
-                      isSelected: _videoOpen,
-                      icon: const Icon(Icons.videocam_outlined),
-                      selectedIcon: const Icon(Icons.videocam),
-                      onPressed: _photo != null
-                          ? null
-                          : () => setState(() {
-                                _videoOpen = !_videoOpen;
-                                if (!_videoOpen) _video.clear();
-                              }),
-                    ),
-                  if (widget.secretChoice)
-                    IconButton(
-                      tooltip: _secret ? '비밀 댓글 끄기' : '비밀 댓글로 쓰기',
-                      isSelected: _secret,
-                      icon: const Icon(Icons.lock_open_outlined),
-                      selectedIcon: const Icon(Icons.lock),
-                      onPressed: () => setState(() => _secret = !_secret),
-                    ),
-                  IconButton(
-                    tooltip: widget.editing != null ? '댓글 저장' : '댓글 올리기',
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send),
-                    onPressed: _busy || over || _text.text.trim().isEmpty
-                        ? null
-                        : _send,
-                  ),
+                  if (!wide) ...[...icons, send],
                 ],
               ),
+              if (wide) Row(children: [...icons, const Spacer(), send]),
             ],
           ),
         ),
@@ -284,7 +317,10 @@ class _CommentBoxState extends State<CommentBox> {
         ),
         label: const Text('사진 1장'),
         deleteButtonTooltipMessage: '사진 빼기',
-        onDeleted: () => setState(() => _photo = null),
+        onDeleted: () {
+          _photo = null;
+          _changed();
+        },
       ),
     );
   }

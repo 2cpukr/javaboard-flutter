@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.text('회원 탈퇴'));
     await tester.pumpAndSettle();
     expect(find.textContaining('되돌릴 수 없습니다'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(sent, hasLength(1), reason: '그만두면 보내지 않음');
     await tester.tap(find.text('회원 탈퇴'));

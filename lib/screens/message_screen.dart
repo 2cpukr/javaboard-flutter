@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/member_blocks.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/report_dialog.dart';
 import 'message_write_screen.dart';
@@ -48,7 +49,7 @@ class _MessageScreenState extends State<MessageScreen> {
         case 'answer':
           await Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => MessageWriteScreen(
-                  session: widget.session, replyTo: widget.id)));
+                  session: widget.session, to: name, replyTo: widget.id)));
         case 'keep':
           await api.post('/api/v1/messages/keep', {
             'ids': [widget.id],
@@ -139,8 +140,8 @@ class _MessageScreenState extends State<MessageScreen> {
                       style: theme.textTheme.bodySmall,
                     ),
                     Text(
-                      '${message['sentAt'] ?? ''}'
-                      '${received ? '' : message['readAt'] == null ? ' · 아직 읽지 않음' : ' · 읽음 ${message['readAt']}'}',
+                      '${noSeconds(message['sentAt'])}'
+                      '${received ? '' : message['readAt'] == null ? ' · 아직 읽지 않음' : ' · 읽음 ${noSeconds(message['readAt'])}'}',
                       style: theme.textTheme.bodySmall,
                     ),
                     const Divider(height: 32),

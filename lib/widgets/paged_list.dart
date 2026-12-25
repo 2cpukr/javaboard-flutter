@@ -79,6 +79,36 @@ class PagedListState<T> extends State<PagedList<T>> {
     await _more();
   }
 
+  /// 지금까지 불러온 쪽을 다시 받아 한 번에 바꿉니다. 목록이 비었다 차지 않아 보던 자리가 그대로입니다
+  /// (한 줄을 읽고 돌아왔을 때, 탭을 다시 열었을 때). 받지 못하면 보던 것을 그대로 둡니다.
+  Future<void> renew() async {
+    if (_page == 0) return _loading ? null : refresh();
+    final turn = ++_turn;
+    _loading = false;
+    final items = <T>[];
+    var page = 0;
+    var totalPages = 1;
+    try {
+      do {
+        final data = await widget.load(page + 1);
+        if (!mounted || turn != _turn) return;
+        items.addAll(data.items);
+        page = data.page;
+        totalPages = data.totalPages;
+      } while (page < _page && page < totalPages);
+    } catch (_) {
+      return;
+    }
+    setState(() {
+      _items
+        ..clear()
+        ..addAll(items);
+      _page = page;
+      _totalPages = totalPages;
+      _error = null;
+    });
+  }
+
   /// 서버에 다시 묻지 않고 한 줄을 뺍니다(지운 뒤).
   void remove(T item) => setState(() => _items.remove(item));
 

@@ -56,7 +56,7 @@ void main() {
     final fresh = _titleColor(tester, '일곱째 글');
     await tester.tap(find.text('일곱째 글'));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(_titleColor(tester, '일곱째 글'), isNot(fresh));
     expect(_titleColor(tester, '여덟째 글'), fresh);
