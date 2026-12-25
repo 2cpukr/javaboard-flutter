@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/comment_media.dart';
 import 'package:javaboard_app/widgets/rich_body.dart';
 
@@ -90,6 +91,43 @@ void main() {
       expect(find.text('틱톡에서 보기'), findsOneWidget);
     });
   }
+
+  testWidgets('글쓴이가 정한 크기의 사진은 글 폭의 그만큼으로 보인다', (tester) async {
+    await show(
+        tester,
+        '<img src="/a.png" class="rich-size-40"><img src="/b.png">'
+        '<img src="/c.png" class="rich-image rich-size-95">'
+        '<img src="/d.png" class="rich-size-400">');
+    final whole = tester.getSize(find.byType(RichBody)).width;
+    final photos = find.byType(AuthImage).evaluate().map((e) => e.size!.width);
+    expect(photos, [
+      moreOrLessEquals(whole * 0.4),
+      moreOrLessEquals(whole),
+      moreOrLessEquals(whole * 0.95),
+      moreOrLessEquals(whole),
+    ]);
+    expect(tester.getTopLeft(find.byType(AuthImage).first).dx,
+        tester.getTopLeft(find.byType(RichBody)).dx);
+  });
+
+  testWidgets('작은 사진은 정한 크기까지 키우지 않는다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: SingleChildScrollView(
+            child: SizedPhoto(['rich-size-50'],
+                child:
+                    SizedBox(width: 40, height: 20, child: Placeholder())))));
+    expect(tester.getSize(find.byType(Placeholder)), const Size(40, 20));
+  });
+
+  testWidgets('표 안의 사진도 크기를 정할 수 있다', (tester) async {
+    await show(
+        tester,
+        '<div class="rich-table"><table><tbody><tr>'
+        '<td><img src="/a.png" class="rich-size-40"></td><td>값</td>'
+        '</tr></tbody></table></div>');
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AuthImage), findsOneWidget);
+  });
 
   testWidgets('표의 칸에 테두리가 있다', (tester) async {
     await show(

@@ -5,6 +5,7 @@ import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart
 import '../auth/session.dart';
 import 'article_body.dart';
 import 'auth_image.dart';
+import 'rich_body.dart' show SizedPhoto;
 
 /// "보지 않기"를 고른 팝업을 기기에 기억합니다(팝업 key → 다시 보일 시각, 밀리초).
 abstract class HiddenPopups {
@@ -117,8 +118,9 @@ class _PopupDialogState extends State<_PopupDialog> {
                 customWidgetBuilder: (element) {
                   final src = element.attributes['src'];
                   if (element.localName != 'img' || src == null) return null;
-                  return AuthImage(src,
-                      api: api, label: element.attributes['alt']);
+                  return SizedPhoto(element.classes,
+                      child: AuthImage(src,
+                          api: api, label: element.attributes['alt']));
                 },
                 onTapUrl: (url) => openLink(api, url),
               )
