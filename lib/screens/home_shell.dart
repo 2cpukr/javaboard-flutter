@@ -16,7 +16,8 @@ import 'my_profile_screen.dart';
 import 'notifications_screen.dart';
 
 /// 앱의 뼈대: 아래 메뉴(홈·게시판·알림·쪽지·내 정보)와 그 화면들. 아이콘만 보이고 길게 누르면 이름이 나옵니다.
-/// 다른 탭에서 안드로이드의 뒤로 가기를 누르면 홈으로 갑니다(홈에서는 앱을 나감).
+/// 다른 탭에서 안드로이드의 뒤로 가기를 누르면 홈으로 갑니다(홈에서는 앱을 나감). 탭 안의 화면이 [PopScope]로
+/// 뒤로 가기를 쓰고 있으면(쪽지 고르기를 끝냄) 그 화면이 먼저입니다.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -41,6 +42,7 @@ class _HomeShellState extends State<HomeShell> {
 
   /// 한 번 연 탭만 만듭니다(열지 않은 쪽지·내 정보는 서버에 묻지 않음).
   late final _opened = <int>{widget.initialTab};
+  final _pages = List.generate(5, (_) => GlobalKey());
 
   StreamSubscription<PushMessage>? _pushes;
 
@@ -156,6 +158,18 @@ class _HomeShellState extends State<HomeShell> {
     return loaded;
   }
 
+  /// 지금 탭 안의 화면이 뒤로 가기를 쓰고 있는지. 같은 화면에 있는 [PopScope]는 모두 불리므로 따로 봅니다.
+  bool _backInUse() {
+    var inUse = false;
+    void look(Element element) {
+      if (element.widget case PopScope(canPop: false)) inUse = true;
+      if (!inUse) element.visitChildElements(look);
+    }
+
+    _pages[_tab].currentContext?.visitChildElements(look);
+    return inUse;
+  }
+
   void _select(int tab) {
     setState(() {
       _tab = tab;
@@ -205,14 +219,16 @@ class _HomeShellState extends State<HomeShell> {
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(0);
+        if (!didPop && !_backInUse()) _select(0);
       },
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
           children: [
             for (var i = 0; i < pages.length; i++)
-              _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
+              _opened.contains(i)
+                  ? KeyedSubtree(key: _pages[i], child: pages[i])
+                  : const SizedBox.shrink(),
           ],
         ),
         bottomNavigationBar: NavigationBar(

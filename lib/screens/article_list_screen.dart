@@ -361,6 +361,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 갤러리는 공지만 줄로, 글은 사진 카드로 보입니다(폭에 따라 2~4칸).
+    final gallery = _info.gallery || _rows.any((row) => row.picture != null);
+    final tiles = gallery ? _rows.where((row) => row.notice).toList() : _rows;
+    final posts =
+        gallery ? _rows.where((row) => !row.notice).toList() : <ArticleRow>[];
+    final columns = (MediaQuery.sizeOf(context).width ~/ 190).clamp(2, 4);
+    final lines = tiles.length + (posts.length / columns).ceil();
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.author == null
@@ -484,83 +491,59 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (n.metrics.extentAfter < 400) _more();
             return false;
           },
-          child: ListenableBuilder(
-              listenable: widget.session.hiddenNotices,
-              builder: (context, _) => _list(context)),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: lines + 2,
+            itemBuilder: (context, i) {
+              // 맨 위는 게시판 상단 배너와 분류 단추(없으면 빈 칸).
+              if (i == 0) {
+                return Column(children: [
+                  SiteBanners(
+                      session: widget.session,
+                      slot: 'BOARD_TOP',
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
+                  if ((_info.categories.isNotEmpty || _info.photoFilter) &&
+                      widget.author == null)
+                    _Filters(
+                        categories: _info.categories,
+                        picked: _category,
+                        onPick: _pick,
+                        photos: _info.photoFilter ? _photos : null,
+                        onPhotos: _togglePhotos),
+                ]);
+              }
+              i -= 1;
+              if (i == lines) {
+                if (_info.canAsk && !widget.session.signedIn) {
+                  return _AskSignedOut(
+                      onLogIn: _logIn,
+                      onWeb: () => openPolicy(widget.session.api,
+                          '/boards/${widget.board.code}/contact'));
+                }
+                if (_error != null) {
+                  return OpenFailure(_error!,
+                      onLogIn: widget.session.signedIn ? null : _logIn);
+                }
+                if (_loading) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return _rows.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('글이 없습니다.', textAlign: TextAlign.center),
+                      )
+                    : const SizedBox(height: 24);
+              }
+              return i < tiles.length
+                  ? _tile(context, tiles[i])
+                  : _cards(posts, (i - tiles.length) * columns, columns);
+            },
+          ),
         ),
       ),
-    );
-  }
-
-  Widget _list(BuildContext context) {
-    final hidden = widget.session.hiddenNotices;
-    final notices = [
-      for (final row in _rows)
-        if (row.notice) row.id
-    ];
-    final noticesHidden = notices.every(hidden.contains);
-    final rows = [
-      for (final row in _rows)
-        if (!row.notice || !hidden.contains(row.id)) row
-    ];
-    // 갤러리는 공지만 줄로, 글은 사진 카드로 보입니다(폭에 따라 2~4칸).
-    final gallery = _info.gallery || _rows.any((row) => row.picture != null);
-    final tiles = gallery ? rows.where((row) => row.notice).toList() : rows;
-    final posts =
-        gallery ? rows.where((row) => !row.notice).toList() : <ArticleRow>[];
-    final columns = (MediaQuery.sizeOf(context).width ~/ 190).clamp(2, 4);
-    final lines = tiles.length + (posts.length / columns).ceil();
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      itemCount: lines + 2,
-      itemBuilder: (context, i) {
-        // 맨 위는 게시판 상단 배너와 단추 줄(없으면 빈 칸).
-        if (i == 0) {
-          return Column(children: [
-            SiteBanners(
-                session: widget.session,
-                slot: 'BOARD_TOP',
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
-            _Filters(
-                categories: widget.author == null ? _info.categories : const [],
-                picked: _category,
-                onPick: _pick,
-                photos:
-                    _info.photoFilter && widget.author == null ? _photos : null,
-                onPhotos: _togglePhotos,
-                noticesHidden: notices.isEmpty ? null : noticesHidden,
-                onNotices: () => hidden.hide(notices, hidden: !noticesHidden)),
-          ]);
-        }
-        i -= 1;
-        if (i == lines) {
-          if (_info.canAsk && !widget.session.signedIn) {
-            return _AskSignedOut(
-                onLogIn: _logIn,
-                onWeb: () => openPolicy(widget.session.api,
-                    '/boards/${widget.board.code}/contact'));
-          }
-          if (_error != null) {
-            return OpenFailure(_error!,
-                onLogIn: widget.session.signedIn ? null : _logIn);
-          }
-          if (_loading) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          return rows.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('글이 없습니다.', textAlign: TextAlign.center),
-                )
-              : const SizedBox(height: 24);
-        }
-        return i < tiles.length
-            ? _tile(context, tiles[i])
-            : _cards(posts, (i - tiles.length) * columns, columns);
-      },
     );
   }
 }
@@ -587,17 +570,14 @@ class _AskSignedOut extends StatelessWidget {
       );
 }
 
-/// 글 목록 위의 단추 줄: "사진 글만", "공지 숨기기", 분류(전체와 분류마다 하나). 많으면 옆으로 밀고,
-/// 둘 것이 없으면 빈 칸입니다.
+/// 글 목록 위의 단추 줄: "사진 글만"과 분류(전체와 분류마다 하나). 많으면 옆으로 밉니다.
 class _Filters extends StatelessWidget {
   const _Filters(
       {required this.categories,
       required this.picked,
       required this.onPick,
       required this.photos,
-      required this.onPhotos,
-      required this.noticesHidden,
-      required this.onNotices});
+      required this.onPhotos});
 
   final List<({int id, String name})> categories;
   final int? picked;
@@ -607,23 +587,11 @@ class _Filters extends StatelessWidget {
   final bool? photos;
   final VoidCallback onPhotos;
 
-  /// 이 목록의 공지를 모두 숨겼는지. null이면 공지가 없는 목록.
-  final bool? noticesHidden;
-  final VoidCallback onNotices;
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (photos == null && noticesHidden == null && categories.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      decoration: noticesHidden == null
-          ? null
-          : BoxDecoration(
-              border: Border(
-                  bottom: BorderSide(color: colors.surfaceContainerHigh))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -634,9 +602,7 @@ class _Filters extends StatelessWidget {
                 icon: Icons.photo_outlined,
                 on: photos!,
                 onTap: onPhotos),
-          if (noticesHidden != null) _hideNotices(context),
-          if ((photos != null || noticesHidden != null) &&
-              categories.isNotEmpty)
+          if (photos != null && categories.isNotEmpty)
             Container(
                 width: 1,
                 height: 20,
@@ -650,32 +616,6 @@ class _Filters extends StatelessWidget {
               _chip(colors,
                   label: name, on: picked == id, onTap: () => onPick(id)),
         ]),
-      ),
-    );
-  }
-
-  /// 작은 체크 칸과 흐린 글자.
-  Widget _hideNotices(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return MergeSemantics(
-      child: InkWell(
-        onTap: onNotices,
-        child: SizedBox(
-          height: kMinInteractiveDimension,
-          child: Row(children: [
-            SizedBox.square(
-              dimension: 18,
-              child: Checkbox(
-                  value: noticesHidden,
-                  side: BorderSide(color: colors.outline, width: 1.5),
-                  onChanged: (_) => onNotices()),
-            ),
-            const SizedBox(width: 8),
-            Text('공지 숨기기',
-                style: ArticleTile.metaStyle(context)?.copyWith(fontSize: 13)),
-            const SizedBox(width: 12),
-          ]),
-        ),
       ),
     );
   }

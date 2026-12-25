@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../favorite_boards.dart';
-import '../hidden_notices.dart';
 import '../push/push_alerts.dart';
 import '../read_posts.dart';
 
@@ -20,9 +19,6 @@ class Session extends ChangeNotifier {
 
   /// 이 기기의 내 게시판(별, 로그인과 상관없이 기기에만 있음).
   late final favorites = FavoriteBoards()..load();
-
-  /// 이 기기에서 숨긴 공지(로그인과 상관없이 기기에만 있음).
-  late final hiddenNotices = HiddenNotices()..load();
 
   /// 푸시 알림. 푸시 없이 만든 앱이면 null.
   PushAlerts? push;

@@ -53,6 +53,8 @@ class ApiClient {
           .timeout(receiving ?? answerWithin);
     } on TimeoutException {
       throw ApiException(0, '서버가 답하지 않습니다. 잠시 뒤에 다시 시도해 주세요.');
+    } on http.ClientException {
+      throw ApiException(0, '서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
     }
   }
 
