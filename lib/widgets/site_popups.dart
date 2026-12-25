@@ -8,7 +8,7 @@ import 'article_body.dart';
 import 'auth_image.dart';
 import 'rich_body.dart' show SizedPhoto;
 
-/// "보지 않기"를 고른 팝업과 오늘 이미 센 팝업을 기기에 기억합니다(key → 언제까지, 밀리초).
+/// "보지 않기"를 고른 팝업과 오늘 이미 센 팝업·배너를 기기에 기억합니다(key → 언제까지, 밀리초).
 abstract class HiddenPopups {
   Future<int?> until(String key);
   Future<void> hide(String key, int until);
@@ -25,6 +25,23 @@ class DeviceHiddenPopups implements HiddenPopups {
   @override
   Future<void> hide(String key, int until) =>
       _storage.write(key: 'popupHidden.$key', value: '$until');
+}
+
+/// 이 기기에서 오늘 처음 하는 일([name])이면 true로 답하고 그날 자정까지 기억합니다.
+/// 하루에 한 번만 세는 배너·팝업 통계에 씁니다. 저장소를 못 쓰면 처음으로 봅니다.
+Future<bool> firstTodayOnDevice(String name, DateTime today) async {
+  final store = SitePopups.store;
+  try {
+    final until = await store.until(name);
+    if (until != null && today.millisecondsSinceEpoch < until) return false;
+    await store.hide(
+        name,
+        DateTime(today.year, today.month, today.day + 1)
+            .millisecondsSinceEpoch);
+  } catch (_) {
+    // 기억하지 못하면 다음에 한 번 더 셉니다.
+  }
+  return true;
 }
 
 /// 웹 관리자가 만든 팝업 공지를 차례로 띄웁니다([home]이면 첫 화면 팝업도).
@@ -61,7 +78,8 @@ class SitePopups {
       if (until != null && today.millisecondsSinceEpoch < until) continue;
       if (!context.mounted) return;
       final report = popup['reportPath'] as String?;
-      if (report != null && await _firstToday(report, 'seen', today)) {
+      if (report != null &&
+          await firstTodayOnDevice(_counted(popup, 'seen'), today)) {
         api.post('$report/seen').ignore();
       }
       if (!context.mounted) return;
@@ -77,34 +95,21 @@ class SitePopups {
         } catch (_) {
           // 기억하지 못해도 팝업은 닫습니다.
         }
-        if (report != null && await _firstToday(report, 'hidden', today)) {
+        if (report != null &&
+            await firstTodayOnDevice(_counted(popup, 'hidden'), today)) {
           api.post('$report/hidden').ignore();
         }
       }
     }
   }
 
-  /// 이 기기에서 오늘 처음이면 true(그날 자정까지 기억). 저장소를 못 쓰면 처음으로 봅니다.
-  static Future<bool> _firstToday(
-      String popup, String what, DateTime today) async {
-    final key = 'counted.${popup.split('/').last}.$what';
-    try {
-      final until = await store.until(key);
-      if (until != null && today.millisecondsSinceEpoch < until) return false;
-      await store.hide(
-          key,
-          DateTime(today.year, today.month, today.day + 1)
-              .millisecondsSinceEpoch);
-    } catch (_) {
-      // 기억하지 못하면 다음에 한 번 더 셉니다.
-    }
-    return true;
-  }
+  static String _counted(Map<String, dynamic> popup, String what) =>
+      'counted.${popup['id']}.$what';
 
   /// 팝업의 링크를 엽니다. 오늘 두 번째부터는 세지 말라고 붙입니다.
   static Future<void> _follow(
       ApiClient api, Map<String, dynamic> popup, DateTime today) async {
-    final first = await _firstToday('${popup['id']}', 'click', today);
+    final first = await firstTodayOnDevice(_counted(popup, 'click'), today);
     await openLink(api, '${popup['clickUrl']}${first ? '' : '?again=true'}');
   }
 }

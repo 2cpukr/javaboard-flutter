@@ -39,8 +39,25 @@ class _MemoryHidden implements HiddenPopups {
   Future<void> hide(String key, int until) async => values[key] = until;
 }
 
+/// 바깥 브라우저로 연 주소가 차례로 담깁니다.
+List<String> _openedLinks(WidgetTester tester) {
+  final opened = <String>[];
+  const channel = MethodChannel('plugins.flutter.io/url_launcher');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'launch') {
+      opened.add('${(call.arguments as Map)['url']}');
+    }
+    return true;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return opened;
+}
+
 void main() {
   testWidgets('배너: 그 위치의 배너를 받아 보이고, 보였다고 한 번 알린다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
     final session = _session(
         log,
@@ -67,6 +84,42 @@ void main() {
     expect(log.first, 'GET /api/v1/banners?slot=HOME_TOP');
     expect(log, contains('POST /go/seen?i=3,5'));
     expect(find.byType(InkWell), findsNWidgets(2));
+  });
+
+  testWidgets('배너: 노출·클릭을 이 기기에서 하루에 한 번만 센다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final opened = _openedLinks(tester);
+    final log = <String>[];
+    final session = _session(
+        log,
+        (_) => {
+              'banners': [
+                {'id': 3, 'imageUrl': '/site-images/a.png', 'clickUrl': '/go/3'}
+              ],
+              'seenPath': '/go/seen',
+            });
+    Future<void> visit(DateTime now) async {
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SiteBanners(
+                  key: UniqueKey(),
+                  session: session,
+                  slot: 'HOME_TOP',
+                  now: now))));
+      await tester.pumpAndSettle();
+      tester.widget<InkWell>(find.byType(InkWell)).onTap!();
+      await tester.pumpAndSettle();
+    }
+
+    await visit(DateTime(2026, 12, 21, 10));
+    await visit(DateTime(2026, 12, 21, 23));
+    expect(log.where((line) => line.startsWith('POST')), ['POST /go/seen?i=3']);
+    expect(opened, ['http://server/go/3', 'http://server/go/3?again=true']);
+
+    await visit(DateTime(2026, 12, 22, 0, 1));
+    expect(log.where((line) => line.startsWith('POST')).length, 2);
+    expect(opened.last, 'http://server/go/3');
   });
 
   testWidgets('배너가 없으면 아무것도 그리지 않고 알리지도 않는다', (tester) async {
@@ -142,16 +195,7 @@ void main() {
   testWidgets('팝업: 노출·클릭·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
     SitePopups.store = _MemoryHidden();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
-    final opened = <String>[];
-    const channel = MethodChannel('plugins.flutter.io/url_launcher');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'launch') {
-        opened.add('${(call.arguments as Map)['url']}');
-      }
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final opened = _openedLinks(tester);
     final log = <String>[];
     var version = 100;
     final session = _session(
