@@ -222,9 +222,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final phrases = rps && form is Map
         ? ((form['phrases'] as List?) ?? const []).cast<String>()
         : const <String>[];
-    final max = form is Map
-        ? (form[rps ? 'maxLength' : 'greetingLength'] as num?)?.toInt()
-        : null;
+    final max = form is Map ? (form['maxLength'] as num?)?.toInt() : null;
     return [
       if (rps) ...[
         SizedBox(

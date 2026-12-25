@@ -63,7 +63,7 @@ Map<String, dynamic> _attendance(
                 'phrases': ['좋은 하루'],
                 'maxLength': 20
               }
-            : {'greetingLength': 20},
+            : {'minLength': 5, 'maxLength': 20},
       },
       'attend': {
         'canAttend': !attended,
