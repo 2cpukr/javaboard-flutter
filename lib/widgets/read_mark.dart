@@ -58,7 +58,7 @@ class CommentCount extends StatelessWidget {
   }
 }
 
-/// 글 보기의 새 댓글 표시: 빨간 바탕의 작은 흰 글자(웹의 "N"과 같은 모양).
+/// 글 보기의 새 댓글 표시: 배경 없이 작은 빨간 글자를 위로 올림(웹의 "N"과 같은 모양).
 class NewMark extends StatelessWidget {
   const NewMark(this.text, {super.key, required this.label});
 
@@ -68,19 +68,15 @@ class NewMark extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-            color: const Color(0xFFE11D48),
-            borderRadius: BorderRadius.circular(4)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(text,
-              semanticsLabel: label,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  height: 1.45)),
-        ),
+  Widget build(BuildContext context) => Padding(
+        // 가운데로 맞춘 줄에서 글자가 위쪽에 오게.
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            semanticsLabel: label,
+            style: const TextStyle(
+                color: Color(0xFFE11D48),
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+                height: 1)),
       );
 }

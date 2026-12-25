@@ -618,7 +618,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
                       style: small),
                   if (_isNew(c)) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     const NewMark('N', label: '새 댓글'),
                   ],
                 ]),

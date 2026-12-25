@@ -4,6 +4,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/read_posts.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/widgets/read_mark.dart';
 
 import '../support/fake_server.dart';
 
@@ -83,6 +84,12 @@ void main() {
     ]));
     await show(tester, post(session));
     expect(find.text('N'), findsOneWidget);
+    // 이름과 시각보다 튀지 않게: 배경 없는 작은 글자.
+    expect(
+        find.descendant(
+            of: find.byType(NewMark), matching: find.byType(DecoratedBox)),
+        findsNothing);
+    expect(tester.widget<Text>(find.text('N')).style!.fontSize, lessThan(10));
     expect(session.reads[7], (comments: 4, last: 4));
 
     await tester.fling(find.text('본문'), const Offset(0, 400), 1000);
