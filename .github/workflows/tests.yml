@@ -132,7 +132,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: flutter test integration_test
+          # 앱이 켜지다 사라지면 테스트 출력만으로는 까닭을 몰라, 실패하면 폰의 기록(앱이 죽은 까닭, adb 연결)도 보입니다.
+          # 한 줄에 써야 합니다(이 액션은 줄마다 따로 돌림). 폰이 꺼졌으면 adb가 끝없이 기다려 1분만 기다립니다.
+          script: flutter test integration_test || { timeout 60 adb logcat -d -b all -v time | grep -aE 'am_(proc_start|proc_died|kill|crash|anr)|ActivityManager|lowmemorykiller|AndroidRuntime|DEBUG|Fatal|adbd|flutter' | tail -n 300; exit 1; }
       - name: 서버 기록(실패했을 때)
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/server/server.log"
