@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/favorite_boards.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/attendance_screen.dart';
-import 'package:javaboard_app/widgets/favorite_boards.dart';
 import 'package:javaboard_app/screens/my_reports_screen.dart';
 import 'package:javaboard_app/screens/search_screen.dart';
+
+import '../support/fake_server.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
       body == null ? const [] : utf8.encode(jsonEncode(body)),
@@ -121,16 +123,6 @@ Map<String, dynamic> _attendance(
       },
     };
 
-class _MemoryFavorites implements FavoriteStore {
-  String? value;
-
-  @override
-  Future<String?> read() async => value;
-
-  @override
-  Future<void> write(String v) async => value = v;
-}
-
 Map<String, dynamic> _homeRow(int id, String title) => {
       'boardCode': 'hw',
       'boardName': '하드웨어',
@@ -150,26 +142,7 @@ Future<http.Response> _homeServer(http.Request req) async {
       return _json({
         'recent': [for (var i = 1; i <= 6; i++) _homeRow(i, '최근 글 $i')],
         'popular': [_homeRow(9, '인기 있는 글')],
-        'groups': [
-          {
-            'groupName': '커뮤니티',
-            'boards': [
-              {
-                'code': 'hw',
-                'name': '하드웨어',
-                'articles': [
-                  {
-                    'id': 5,
-                    'title': '상자 글',
-                    'author': '글쓴이',
-                    'date': '어제',
-                    'comments': 2
-                  }
-                ]
-              }
-            ]
-          }
-        ]
+        'newest': [_homeRow(6, '게시판의 새 글')],
       });
     case '/api/v1/boards':
       return _json([
@@ -221,10 +194,9 @@ void main() {
     expect(log, contains('GET /api/v1/boards/hw/articles/6'));
   });
 
-  testWidgets('게시판 탭: 앱 설정 게시판은 최근 글 상자, 목록에서 별을 누르면 내 게시판 탭에 모인다',
-      (tester) async {
+  testWidgets('게시판 탭: 게시판마다 새 글 하나, 목록에서 별을 누르면 내 게시판 탭에 모인다', (tester) async {
     _tall(tester);
-    final store = _MemoryFavorites();
+    final store = MemoryValue();
     FavoriteBoards.store = store;
     final log = <String>[];
     final session = await _session(log, _homeServer);
@@ -233,11 +205,11 @@ void main() {
 
     await tester.tap(find.text('내 게시판'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('☆을 누른 게시판'), findsOneWidget);
+    expect(find.textContaining('☆을 누르면 그 게시판의 새 글을'), findsOneWidget);
 
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
-    expect(find.text('상자 글'), findsOneWidget);
+    expect(find.text('게시판의 새 글'), findsOneWidget);
     expect(find.text('자유게시판'), findsOneWidget);
     expect(find.byTooltip('내 게시판에 넣기'), findsNothing);
     // 별은 게시판 목록 화면 위에서 누릅니다.

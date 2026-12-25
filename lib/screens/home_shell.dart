@@ -2,69 +2,22 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../api/api_client.dart';
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
 import '../push/push_device.dart';
 import '../widgets/destination.dart';
-import '../widgets/favorite_boards.dart';
 import '../widgets/site_popups.dart';
 import 'board_list_screen.dart';
+import 'home_data.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 import 'messages_screen.dart';
 import 'my_profile_screen.dart';
 import 'notifications_screen.dart';
 
-/// 첫 화면과 게시판 탭이 함께 쓰는 서버 값: 첫 화면 글(GET /api/v1/home)과 게시판 목록.
-class HomeData {
-  HomeData(this.session) {
-    reload();
-  }
-
-  final Session session;
-  late Future<Map<String, dynamic>?> home;
-  late Future<List<BoardGroup>> boards;
-
-  void reload() {
-    home = _home();
-    // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
-    boards = _boards()..ignore();
-  }
-
-  /// 못 불러와도 다른 칸은 그대로 보이게 null.
-  Future<Map<String, dynamic>?> _home() async {
-    try {
-      final home = await _ask('/api/v1/home') as Map<String, dynamic>;
-      // 앱을 켤 때: 바로가기·글쓰기 버튼도 함께 나타나게 앱 설정·로그인까지 기다립니다.
-      await session.started;
-      return home;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// 앱을 켤 때 로그인을 확인하는 동안 먼저 묻습니다. 그사이 저장된 로그인이 끝난 것으로
-  /// 밝혀지면(401) 방문자로 한 번 더 묻습니다.
-  Future<dynamic> _ask(String path) async {
-    final starting = session.restoring;
-    try {
-      return await session.api.get(path);
-    } on ApiException catch (e) {
-      if (!starting || e.statusCode != 401) rethrow;
-      await session.started;
-      return session.api.get(path);
-    }
-  }
-
-  Future<List<BoardGroup>> _boards() async {
-    final json = await _ask('/api/v1/boards') as List;
-    return json.map((g) => BoardGroup.from(g as Map<String, dynamic>)).toList();
-  }
-}
-
 /// 앱의 뼈대: 아래 메뉴(홈·게시판·알림·쪽지·내 정보)와 그 화면들. 아이콘만 보이고 길게 누르면 이름이 나옵니다.
+/// 다른 탭에서 안드로이드의 뒤로 가기를 누르면 홈으로 갑니다(홈에서는 앱을 나감). 탭 안의 화면이 [PopScope]로
+/// 뒤로 가기를 쓰고 있으면(쪽지 고르기를 끝냄) 그 화면이 먼저입니다.
 class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
@@ -85,11 +38,11 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late final HomeData _data = HomeData(widget.session);
-  final _favorites = FavoriteBoards();
   late int _tab = widget.initialTab;
 
   /// 한 번 연 탭만 만듭니다(열지 않은 쪽지·내 정보는 서버에 묻지 않음).
   late final _opened = <int>{widget.initialTab};
+  final _pages = List.generate(5, (_) => GlobalKey());
 
   /// 알림·쪽지·내 정보 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그 화면이 새것을 받습니다.
   final _visits = {2: _Bell(), 3: _Bell(), 4: _Bell()};
@@ -100,12 +53,14 @@ class _HomeShellState extends State<HomeShell> {
   /// 아래 아이콘의 숫자(안 읽은 알림·쪽지).
   var _unread = (notifications: 0, messages: 0);
 
+  /// 지금 보이는 글을 받은 때의 로그인 상태. 앱을 켜고 저장된 로그인을 확인하는 동안은 null.
+  bool? _signedIn;
+
   @override
   void initState() {
     super.initState();
-    _favorites.load();
-    widget.session.addListener(_loadUnread);
-    _loadUnread();
+    widget.session.addListener(_sessionChanged);
+    _sessionChanged();
     _life = AppLifecycleListener(onShow: _renew);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -118,15 +73,28 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
-    widget.session.removeListener(_loadUnread);
+    widget.session.removeListener(_sessionChanged);
     widget.session.push?.onOpened = null;
     _pushes?.cancel();
     _life.dispose();
     for (final bell in _visits.values) {
       bell.dispose();
     }
-    _favorites.dispose();
     super.dispose();
+  }
+
+  /// 로그인하거나 로그아웃하면 볼 수 있는 게시판과 글이 달라져 첫 화면과 게시판을 다시 받습니다.
+  void _sessionChanged() {
+    final session = widget.session;
+    final before = _signedIn;
+    // 앱을 켤 때는 처음부터 저장된 로그인으로 물었으므로 다시 받지 않습니다.
+    _signedIn = session.restoring ? null : session.signedIn;
+    if (before != null && _signedIn != null && before != _signedIn) {
+      setState(() {
+        _data.reload();
+      });
+    }
+    _loadUnread();
   }
 
   /// 앱을 보고 있을 때 온 푸시는 폰이 보여 주지 않으므로 화면 아래에 잠깐 알립니다.
@@ -212,9 +180,23 @@ class _HomeShellState extends State<HomeShell> {
     _loadUnread();
   }
 
-  void _reload() {
+  Future<void> _reload() {
     widget.session.restartIfFailed();
-    setState(_data.reload);
+    final loaded = _data.reload();
+    setState(() {});
+    return loaded;
+  }
+
+  /// 지금 탭 안의 화면이 뒤로 가기를 쓰고 있는지. 같은 화면에 있는 [PopScope]는 모두 불리므로 따로 봅니다.
+  bool _backInUse() {
+    var inUse = false;
+    void look(Element element) {
+      if (element.widget case PopScope(canPop: false)) inUse = true;
+      if (!inUse) element.visitChildElements(look);
+    }
+
+    _pages[_tab].currentContext?.visitChildElements(look);
+    return inUse;
   }
 
   void _select(int tab) {
@@ -233,14 +215,9 @@ class _HomeShellState extends State<HomeShell> {
           session: session,
           config: widget.config,
           data: _data,
-          favorites: _favorites,
           onReload: _reload,
           onShowBoards: () => _select(1)),
-      BoardListScreen(
-          session: session,
-          data: _data,
-          favorites: _favorites,
-          onReload: _reload),
+      BoardListScreen(session: session, data: _data, onReload: _reload),
       ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.signedIn
@@ -278,39 +255,47 @@ class _HomeShellState extends State<HomeShell> {
                 text: '로그인하면 내 글·포인트·계정 정보를 볼 수 있어요.'),
       ),
     ];
-    return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          for (var i = 0; i < pages.length; i++)
-            _opened.contains(i) ? pages[i] : const SizedBox.shrink(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        height: 64,
-        selectedIndex: _tab,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        onDestinationSelected: _select,
-        destinations: [
-          const NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: '홈',
-              tooltip: '홈'),
-          const NavigationDestination(
-              icon: Icon(Icons.forum_outlined),
-              selectedIcon: Icon(Icons.forum),
-              label: '게시판',
-              tooltip: '게시판'),
-          _badged(Icons.notifications_outlined, Icons.notifications, '알림',
-              _unread.notifications),
-          _badged(Icons.mail_outline, Icons.mail, '쪽지', _unread.messages),
-          const NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: '내 정보',
-              tooltip: '내 정보'),
-        ],
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_backInUse()) _select(0);
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            for (var i = 0; i < pages.length; i++)
+              _opened.contains(i)
+                  ? KeyedSubtree(key: _pages[i], child: pages[i])
+                  : const SizedBox.shrink(),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          height: 64,
+          selectedIndex: _tab,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+          onDestinationSelected: _select,
+          destinations: [
+            const NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: '홈',
+                tooltip: '홈'),
+            const NavigationDestination(
+                icon: Icon(Icons.forum_outlined),
+                selectedIcon: Icon(Icons.forum),
+                label: '게시판',
+                tooltip: '게시판'),
+            _badged(Icons.notifications_outlined, Icons.notifications, '알림',
+                _unread.notifications),
+            _badged(Icons.mail_outline, Icons.mail, '쪽지', _unread.messages),
+            const NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: '내 정보',
+                tooltip: '내 정보'),
+          ],
+        ),
       ),
     );
   }

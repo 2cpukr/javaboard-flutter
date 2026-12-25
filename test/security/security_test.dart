@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,20 +13,6 @@ import 'package:javaboard_app/widgets/linked_text.dart';
 import '../support/fake_server.dart';
 
 const _tokens = {'accessToken': 'a', 'refreshToken': 'r'};
-
-/// 바깥으로 연 주소를 모읍니다(실제로 열지 않음).
-List<String> _opened(WidgetTester tester) {
-  final urls = <String>[];
-  const channel = MethodChannel('plugins.flutter.io/url_launcher');
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
-      (call) async {
-    if (call.method == 'launch') urls.add('${(call.arguments as Map)['url']}');
-    return true;
-  });
-  addTearDown(() => tester.binding.defaultBinaryMessenger
-      .setMockMethodCallHandler(channel, null));
-  return urls;
-}
 
 void main() {
   test('서버 주소: 출시 빌드는 https만, 개발 빌드는 http도', () {
@@ -139,7 +124,7 @@ void main() {
 
   testWidgets('글의 링크: http(s)만 열고 javascript·intent·file 주소는 열지 않는다',
       (tester) async {
-    final urls = _opened(tester);
+    final urls = openedLinks(tester);
     final api = ApiClient(baseUrl: 'http://server');
     for (final url in [
       'javascript:alert(1)',
@@ -156,7 +141,7 @@ void main() {
   });
 
   testWidgets('프로필 글의 위험한 주소는 링크가 되지 않는다', (tester) async {
-    final urls = _opened(tester);
+    final urls = openedLinks(tester);
     await show(tester,
         const Scaffold(body: LinkedText([TextPart('누르기', 'javascript:x')])));
     await tester.tap(find.text('누르기'));

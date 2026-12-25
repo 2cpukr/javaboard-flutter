@@ -56,6 +56,15 @@ class JavaboardConfig {
   /// 푸시 알림(Firebase) 값. 기본은 빌드할 때 넣은 값이고, 없으면 푸시 없이 동작합니다.
   final PushConfig push;
 
-  ThemeData get themeOrDefault =>
-      theme ?? ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
+  /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로입니다(테마가 따로 정했으면 그 값을 씀).
+  ThemeData get themeOrDefault {
+    final theme = this.theme ??
+        ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
+    final top = theme.appBarTheme;
+    return theme.copyWith(
+        appBarTheme: top.copyWith(
+            backgroundColor: top.backgroundColor ?? theme.colorScheme.surface,
+            surfaceTintColor: top.surfaceTintColor ?? Colors.transparent,
+            scrolledUnderElevation: top.scrolledUnderElevation ?? 0));
+  }
 }

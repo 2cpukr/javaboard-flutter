@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
-import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
+import '../widgets/word_text.dart';
 import 'article_list_screen.dart';
 import 'attendance_screen.dart';
 import 'games_screen.dart';
-import 'home_shell.dart';
+import 'home_data.dart';
 import 'my_activity_screen.dart';
 import 'rankings_screen.dart';
 import 'search_screen.dart';
@@ -21,7 +21,6 @@ class HomeScreen extends StatelessWidget {
     super.key,
     required this.session,
     required this.data,
-    required this.favorites,
     required this.onReload,
     required this.onShowBoards,
     this.config = const JavaboardConfig(),
@@ -30,8 +29,9 @@ class HomeScreen extends StatelessWidget {
   final Session session;
   final JavaboardConfig config;
   final HomeData data;
-  final FavoriteBoards favorites;
-  final VoidCallback onReload;
+
+  /// 첫 화면 글과 게시판을 다시 받습니다. 글이 오면 끝납니다.
+  final Future<void> Function() onReload;
 
   /// 내 게시판이 비었을 때 게시판 탭으로 가는 버튼.
   final VoidCallback onShowBoards;
@@ -73,23 +73,24 @@ class HomeScreen extends StatelessWidget {
               )
             : const SizedBox.shrink(),
       ),
-      body: FutureBuilder<Map<String, dynamic>?>(
+      body: FutureBuilder<HomePosts?>(
         future: data.home,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
+          final home = snap.data;
+          // 다시 받는 동안에는 보던 글을 그대로 둡니다.
+          if (home == null && snap.connectionState != ConnectionState.done) {
             return const _Waiting();
           }
-          final home = snap.data;
-          List<Map<String, dynamic>> rows(String key) =>
-              ((home?[key] as List?) ?? const []).cast<Map<String, dynamic>>();
-          final popular = rows('popular');
+          final popular = home?.popular ?? const [];
           final tabs = <(String, Widget)>[
             if (popular.isNotEmpty) ('인기', _Feed(session, popular, onReload)),
             (
               '최근',
-              _Feed(session, rows('recent'), onReload, failed: home == null)
+              home == null
+                  ? _Failed(onReload)
+                  : _RecentFeed(session, home.recent, onReload)
             ),
-            ('내 게시판', _FavoriteFeed(session, favorites, onShowBoards)),
+            ('내 게시판', _FavoriteFeed(session, data.favorites, onShowBoards)),
           ];
           return DefaultTabController(
             key: ValueKey(tabs.length),
@@ -137,6 +138,7 @@ class HomeScreen extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
+    final favorites = session.favorites.boards;
     final board = await showModalBottomSheet<BoardItem>(
       context: context,
       isScrollControlled: true,
@@ -148,7 +150,7 @@ class HomeScreen extends StatelessWidget {
           controller: controller,
           children: [
             for (final (name, boards) in [
-              if (favorites.boards.isNotEmpty) ('내 게시판', favorites.boards),
+              if (favorites.isNotEmpty) ('내 게시판', favorites),
               for (final group in groups) (group.name, group.boards),
             ]) ...[
               if (name.isNotEmpty) _GroupLabel(name),
@@ -163,10 +165,8 @@ class HomeScreen extends StatelessWidget {
       ),
     );
     if (board == null || !context.mounted) return;
-    _push(
-        context,
-        (_) => ArticleListScreen(
-            session: session, board: board, write: true, favorites: favorites));
+    _push(context,
+        (_) => ArticleListScreen(session: session, board: board, write: true));
   }
 }
 
@@ -320,7 +320,7 @@ class _Waiting extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Align(alignment: Alignment.centerLeft, child: block(140, 11)),
-            const SizedBox(height: 24),
+            const SizedBox(height: 44),
           ],
         ],
       ),
@@ -328,114 +328,150 @@ class _Waiting extends StatelessWidget {
   }
 }
 
-/// 인기·최근 탭: 첫 화면 글(GET /api/v1/home) 목록. 당겨서 새로 고침.
+/// 인기·최근 탭의 글 목록. 당겨서 새로 고침.
 class _Feed extends StatelessWidget {
-  const _Feed(this.session, this.rows, this.onReload, {this.failed = false});
+  const _Feed(this.session, this.rows, this.onReload,
+      {this.tail = const SizedBox(height: _gap)});
+
+  /// 마지막 글이 글쓰기 버튼에 가리지 않을 빈 자리.
+  static const _gap = 88.0;
 
   final Session session;
   final List<Map<String, dynamic>> rows;
-  final VoidCallback onReload;
+  final Future<void> Function() onReload;
 
-  /// 글이 없는 것이 아니라 서버에서 불러오지 못했는지.
-  final bool failed;
+  /// 목록 끝에 두는 것.
+  final Widget tail;
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
-        onRefresh: () async => onReload(),
-        child: failed
-            ? ListView(padding: const EdgeInsets.all(32), children: [
-                const Text('서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                Center(
-                    child: TextButton(
-                        onPressed: onReload, child: const Text('다시 시도'))),
+        onRefresh: onReload,
+        child: rows.isEmpty
+            ? ListView(children: const [
+                Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
+                ),
               ])
-            : rows.isEmpty
-                ? ListView(children: const [
-                    Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text('아직 글이 없습니다.', textAlign: TextAlign.center),
-                    ),
-                  ])
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 88),
-                    children: [
-                      for (final row in rows) FeedRow.fromHome(session, row),
-                    ],
-                  ),
+            : ListView.builder(
+                // 탭을 옮겼다 돌아와도 보던 자리에. 새로 받으면 맨 위부터.
+                key: PageStorageKey(identityHashCode(rows)),
+                padding: EdgeInsets.zero,
+                itemCount: rows.length + 1,
+                itemBuilder: (context, i) => i < rows.length
+                    ? FeedRow.fromHome(session, rows[i])
+                    : tail),
       );
 }
 
-/// 내 게시판 탭: 별을 누른 게시판들의 첫 쪽을 모아 새 글부터(글 번호는 사이트 전체에서 늘어남).
-class _FavoriteFeed extends StatefulWidget {
-  const _FavoriteFeed(this.session, this.favorites, this.onShowBoards);
+/// 최근 탭: 첫 화면에 온 글 뒤로, 끝이 가까워지면 다음 글을 이어 받습니다.
+class _RecentFeed extends StatelessWidget {
+  const _RecentFeed(this.session, this.posts, this.onReload);
 
   final Session session;
-  final FavoriteBoards favorites;
+  final RecentPosts posts;
+  final Future<void> Function() onReload;
+
+  bool _nearEnd(Notification n) {
+    final near = switch (n) {
+      ScrollNotification(:final metrics) => metrics.extentAfter < 400,
+      // 화면이 커서 내릴 것이 없으면(태블릿) 누르지 않아도 이어 받습니다.
+      ScrollMetricsNotification(:final metrics) => metrics.extentAfter == 0,
+      _ => false,
+    };
+    if (near) posts.more();
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<Notification>(
+        onNotification: _nearEnd,
+        child: ListenableBuilder(
+          listenable: posts,
+          builder: (context, _) => _Feed(session, posts.rows, onReload,
+              tail: posts.failed
+                  ? _Retry('글을 더 불러오지 못했습니다.', posts.retry)
+                  : SizedBox(
+                      height: _Feed._gap,
+                      child: posts.loading
+                          ? const Center(child: CircularProgressIndicator())
+                          : null)),
+        ),
+      );
+}
+
+/// 글이 없는 것이 아니라 서버에서 불러오지 못한 때.
+class _Failed extends StatelessWidget {
+  const _Failed(this.onReload);
+
+  final Future<void> Function() onReload;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+        onRefresh: onReload,
+        child: ListView(children: [
+          _Retry('서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.', onReload),
+        ]),
+      );
+}
+
+/// 불러오지 못한 이유와 "다시 시도".
+class _Retry extends StatelessWidget {
+  const _Retry(this.text, this.onRetry);
+
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(children: [
+          Text(text, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
+        ]),
+      );
+}
+
+/// 내 게시판 탭: 별을 누른 게시판들의 새 글.
+class _FavoriteFeed extends StatefulWidget {
+  const _FavoriteFeed(this.session, this.posts, this.onShowBoards);
+
+  final Session session;
+  final FavoritePosts posts;
   final VoidCallback onShowBoards;
 
   @override
   State<_FavoriteFeed> createState() => _FavoriteFeedState();
 }
 
-class _FavoriteFeedState extends State<_FavoriteFeed>
-    with AutomaticKeepAliveClientMixin {
-  /// 한 번에 보이는 글 수.
-  static const _shown = 30;
-
-  late Future<List<(BoardItem, ArticleRow)>> _rows = _load();
-  String _loadedFor = '';
-
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.favorites.addListener(_changed);
+class _FavoriteFeedState extends State<_FavoriteFeed> {
+  Future<void> _reload() {
+    widget.posts.forget();
+    setState(() {});
+    return widget.posts.rows;
   }
 
   @override
-  void dispose() {
-    widget.favorites.removeListener(_changed);
-    super.dispose();
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: widget.session.favorites,
+      builder: (context, _) => widget.session.favorites.boards.isEmpty
+          ? _noBoards(context)
+          : RefreshIndicator(
+              onRefresh: _reload,
+              child: FutureBuilder<List<(BoardItem, ArticleRow)>>(
+                future: widget.posts.rows,
+                builder: (context, snap) => !snap.hasData
+                    ? const Center(child: CircularProgressIndicator())
+                    : _list(snap.data!),
+              ),
+            ));
 
-  String get _codes => widget.favorites.boards.map((b) => b.code).join(',');
-
-  void _changed() {
-    if (_codes == _loadedFor) return;
-    setState(() {
-      _rows = _load();
-    });
-  }
-
-  Future<List<(BoardItem, ArticleRow)>> _load() async {
-    _loadedFor = _codes;
-    final pages = await Future.wait([
-      for (final board in widget.favorites.boards)
-        widget.session.api
-            .get('/api/v1/boards/${board.code}/articles')
-            .then((json) => [
-                  for (final r in ((json as Map)['rows'] as List?) ?? const [])
-                    (board, ArticleRow.from(r as Map<String, dynamic>))
-                ])
-            .catchError((_) => <(BoardItem, ArticleRow)>[]),
-    ]);
-    final all = pages.expand((rows) => rows).toList()
-      ..sort((a, b) => b.$2.id.compareTo(a.$2.id));
-    return all.take(_shown).toList();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    if (widget.favorites.boards.isEmpty) {
-      return ListView(children: [
+  Widget _noBoards(BuildContext context) => ListView(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 40, 32, 12),
-          child: Text('게시판 탭에서 ☆을 누른 게시판의 새 글을 여기에 모아 보여 드려요.',
+          child: WordText(
+              '자주 보는 게시판을 열고 오른쪽 위 ☆을 누르면 그 게시판의 새 글을 여기에 모아 보여 드려요.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium),
         ),
@@ -444,41 +480,26 @@ class _FavoriteFeedState extends State<_FavoriteFeed>
               onPressed: widget.onShowBoards, child: const Text('게시판 보기')),
         ),
       ]);
-    }
-    return RefreshIndicator(
-      onRefresh: () async {
-        setState(() {
-          _rows = _load();
-        });
-        await _rows;
-      },
-      child: FutureBuilder<List<(BoardItem, ArticleRow)>>(
-        future: _rows,
-        builder: (context, snap) {
-          if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 88),
-            children: [
-              for (final (board, row) in snap.data!)
-                FeedRow(
-                  session: widget.session,
-                  boardCode: board.code,
-                  boardName: board.name,
-                  article: {
-                    'id': row.id,
-                    'title': row.title,
-                    'author': row.author.name,
-                    'date': row.date,
-                    'comments': row.comments,
-                    'secret': row.secret,
-                  },
-                ),
-            ],
+
+  Widget _list(List<(BoardItem, ArticleRow)> rows) => ListView.builder(
+        key: PageStorageKey(identityHashCode(rows)),
+        padding: const EdgeInsets.only(bottom: _Feed._gap),
+        itemCount: rows.length,
+        itemBuilder: (context, i) {
+          final (board, row) = rows[i];
+          return FeedRow(
+            session: widget.session,
+            boardCode: board.code,
+            boardName: board.name,
+            article: {
+              'id': row.id,
+              'title': row.title,
+              'author': row.author.name,
+              'date': row.date,
+              'comments': row.comments,
+              'secret': row.secret,
+            },
           );
         },
-      ),
-    );
-  }
+      );
 }

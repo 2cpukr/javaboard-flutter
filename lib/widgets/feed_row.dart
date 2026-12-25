@@ -1,11 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../read_posts.dart';
 import '../screens/article_screen.dart';
+import 'member_name.dart';
 import 'read_mark.dart';
+import 'word_text.dart';
 
-/// 글 목록 한 줄(첫 화면·게시판 목록이 함께 씀): 위 줄은 제목과 댓글 수, 아래 줄은 [meta].
+/// 글 목록 한 줄(첫 화면·게시판 목록이 함께 씀): 위는 제목(두 줄까지)과 댓글 수, 아래 줄은 [meta].
+/// 높이는 늘 제목이 두 줄인 글과 같고, 제목이 한 줄이면 가운데로 모읍니다.
 /// 공지는 옅은 바탕에 정보(i) 아이콘, 답글은 들여 쓰고 ↳. 회원 레벨은 보이지 않습니다.
 class ArticleTile extends StatelessWidget {
   const ArticleTile({
@@ -18,8 +23,9 @@ class ArticleTile extends StatelessWidget {
     this.notice = false,
     this.depth = 0,
     this.trailing,
-    this.titleLines = 1,
+    this.whole = false,
     this.category,
+    this.mark,
     this.read,
   });
 
@@ -28,6 +34,9 @@ class ArticleTile extends StatelessWidget {
 
   /// 제목 앞의 분류 이름.
   final String? category;
+
+  /// 아래 줄 오른쪽 끝의 작은 표시(스킨이 붙인 "보류", "채택 완료").
+  final String? mark;
 
   /// 누르면 할 일. null이면 누를 수 없음(한줄 게시판).
   final VoidCallback? onTap;
@@ -39,10 +48,10 @@ class ArticleTile extends StatelessWidget {
   final bool notice;
   final int depth;
 
-  /// 제목 줄 수(한줄 게시판은 글 전체가 제목이라 여러 줄).
-  final int titleLines;
+  /// 글 전체가 제목인 줄(한줄 게시판): 네 줄까지 보이고, 높이는 글 길이만큼입니다.
+  final bool whole;
 
-  /// 줄 끝에 붙는 것(스킨 딱지, 내 한줄 글 메뉴 등).
+  /// 줄 끝에 붙는 것(내 한줄 글 메뉴).
   final Widget? trailing;
 
   /// 눈에 띄어야 하는 줄(공지, 찾아온 댓글, 순위의 내 줄)의 옅은 바탕.
@@ -58,62 +67,54 @@ class ArticleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final muted = metaStyle(context)?.color;
+    final colors = Theme.of(context).colorScheme;
+    // 닉네임 아이콘이나 작은 표시가 있는 줄도 없는 줄과 높이가 같게.
+    final metaLine = math.max(MemberName.iconHeight,
+        MediaQuery.textScalerOf(context).scale(12) * 4 / 3 + 4);
+    final column = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PostHeading(title,
+              lines: whole ? 4 : 2,
+              comments: comments,
+              read: read,
+              reply: depth > 0,
+              notice: notice,
+              secret: secret,
+              category: category),
+          SizedBox(
+            height: metaLine,
+            child: Row(children: [
+              Expanded(
+                  child: DefaultTextStyle.merge(
+                      style: metaStyle(context), child: meta)),
+              if (mark != null)
+                Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: SmallMark(mark!)),
+            ]),
+          ),
+        ]);
     return Material(
       color: notice ? faintTone(context) : Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Container(
           padding: EdgeInsets.fromLTRB(
-              16.0 + 14 * depth.clamp(0, 4), 9, trailing == null ? 16 : 8, 9),
+              16.0 + 14 * depth.clamp(0, 4), 9, trailing == null ? 16 : 8, 7),
           decoration: BoxDecoration(
             border:
                 Border(bottom: BorderSide(color: colors.surfaceContainerHigh)),
           ),
           child: Row(children: [
-            if (depth > 0)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: Icon(Icons.subdirectory_arrow_right,
-                    size: 16, semanticLabel: '답글', color: muted),
-              ),
             Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      if (notice)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Icon(Icons.info_outline,
-                              size: 18,
-                              semanticLabel: '공지',
-                              color: colors.primary),
-                        ),
-                      if (secret)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Icon(Icons.lock_outline,
-                              size: 15, semanticLabel: '비밀글', color: muted),
-                        ),
-                      if (category != null) CategoryMark(category!),
-                      Expanded(
-                        child: Text(title,
-                            maxLines: titleLines,
-                            overflow: TextOverflow.ellipsis,
-                            style: postTitleStyle(
-                                context, theme.textTheme.bodyLarge,
-                                read: read != null)),
-                      ),
-                      CommentCount(comments,
-                          read: read, style: theme.textTheme.bodyMedium),
-                    ]),
-                    const SizedBox(height: 2),
-                    DefaultTextStyle.merge(
-                        style: metaStyle(context), child: meta),
-                  ]),
+              child: whole
+                  ? column
+                  : SizedBox(
+                      height: (PostHeading.lineHeight(context) * 2 + metaLine)
+                          .ceilToDouble(),
+                      child: column),
             ),
             if (trailing != null) trailing!,
           ]),
@@ -121,6 +122,111 @@ class ArticleTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 목록의 글 제목(글 한 줄, 갤러리 카드): 앞에 아이콘과 분류, 뒤에 댓글 수. 제목은 [lines]줄까지.
+class PostHeading extends StatelessWidget {
+  const PostHeading(
+    this.title, {
+    super.key,
+    this.lines = 2,
+    this.comments = 0,
+    this.read,
+    this.reply = false,
+    this.notice = false,
+    this.secret = false,
+    this.category,
+  });
+
+  final String title;
+  final int lines;
+  final int comments;
+  final ReadPost? read;
+  final bool reply;
+  final bool notice;
+  final bool secret;
+  final String? category;
+
+  static const _size = 16.0;
+  static const _line = 1.35;
+
+  /// 제목 한 줄의 높이(폰의 글자 크기 설정을 따라 커짐).
+  static double lineHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(_size) * _line;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    // 앞의 것은 제목 첫 줄의 가운데에.
+    Widget onFirstLine(Widget child, {double right = 0}) => SizedBox(
+        height: lineHeight(context),
+        child: Padding(
+            padding: EdgeInsets.only(right: right),
+            child: Align(widthFactor: 1, child: child)));
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (reply)
+        onFirstLine(
+            Icon(Icons.subdirectory_arrow_right,
+                size: 16, semanticLabel: '답글', color: muted),
+            right: 6),
+      if (notice)
+        onFirstLine(
+            Icon(Icons.info_outline,
+                size: 18,
+                semanticLabel: '공지',
+                color: theme.colorScheme.primary),
+            right: 6),
+      if (secret)
+        onFirstLine(
+            Icon(Icons.lock_outline,
+                size: 15, semanticLabel: '비밀글', color: muted),
+            right: 4),
+      if (category != null) onFirstLine(CategoryMark(category!)),
+      Expanded(
+        child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Expanded(
+                child: WordText(title,
+                    maxLines: lines,
+                    // 영문과 한글의 글꼴이 달라도 줄 높이가 같게.
+                    strut: const StrutStyle(
+                        fontSize: _size, height: _line, forceStrutHeight: true),
+                    style: postTitleStyle(
+                        context,
+                        theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: _size, height: _line, letterSpacing: 0),
+                        read: read != null)),
+              ),
+              CommentCount(comments,
+                  read: read, style: theme.textTheme.bodyMedium),
+            ]),
+      ),
+    ]);
+  }
+}
+
+/// 작은 회색 표시 하나(분류 이름, 스킨이 붙인 "보류").
+class SmallMark extends StatelessWidget {
+  const SmallMark(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(4)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ArticleTile.metaStyle(context)),
+        ),
+      );
 }
 
 /// 제목 앞의 분류 이름(글 목록, 갤러리 카드).
@@ -134,18 +240,7 @@ class CategoryMark extends StatelessWidget {
         padding: const EdgeInsets.only(right: 6),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 120),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(4)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              child: Text(name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ArticleTile.metaStyle(context)),
-            ),
-          ),
+          child: SmallMark(name),
         ),
       );
 }
@@ -192,7 +287,10 @@ class FeedRow extends StatelessWidget {
               secret: article['secret'] == true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ArticleScreen(
-                    session: session, boardCode: boardCode, articleId: id),
+                    session: session,
+                    boardCode: boardCode,
+                    boardName: boardName,
+                    articleId: id),
               )),
               meta: Text.rich(
                 TextSpan(children: [

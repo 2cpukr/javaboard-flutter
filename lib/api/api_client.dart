@@ -53,6 +53,8 @@ class ApiClient {
           .timeout(receiving ?? answerWithin);
     } on TimeoutException {
       throw ApiException(0, '서버가 답하지 않습니다. 잠시 뒤에 다시 시도해 주세요.');
+    } on http.ClientException {
+      throw ApiException(0, '서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
     }
   }
 
@@ -279,19 +281,21 @@ class ApiException implements Exception {
   /// 서버 오류(ProblemDetail의 detail)에서 사람이 읽을 문장을 꺼냅니다.
   factory ApiException.from(int status, String body) {
     String? message;
-    var fields = const <String>{};
+    var fields = const <String, String>{};
     try {
       final json = jsonDecode(body);
       if (json is Map) {
         // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
-        var errors = json['errors'];
+        final errors = json['errors'];
         if (errors is Map) {
-          fields = {for (final name in errors.keys) '$name'};
-          errors = [
-            for (final e in errors.values) ...(e is List ? e : [e])
-          ];
+          fields = {
+            for (final MapEntry(:key, :value) in errors.entries)
+              '$key': value is List ? value.join('\n') : '$value'
+          };
         }
-        if (errors is List && errors.isNotEmpty) {
+        if (fields.isNotEmpty) {
+          message = fields.values.join('\n');
+        } else if (errors is List && errors.isNotEmpty) {
           message = errors.join('\n');
         } else {
           message = (json['detail'] ?? json['message'])?.toString();
@@ -305,10 +309,13 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
 
-  /// 틀린 칸 이름들. 칸 때문이 아니면 비어 있습니다.
-  final Set<String> fields;
+  /// 틀린 칸 이름과 그 이유. 칸 때문이 아니면 비어 있습니다.
+  final Map<String, String> fields;
 
   bool get notFound => statusCode == 404;
+
+  /// 볼 권한이 없음(로그인하지 않은 때면 로그인하면 될 수도 있음).
+  bool get refused => statusCode == 401 || statusCode == 403;
 
   @override
   String toString() => message;

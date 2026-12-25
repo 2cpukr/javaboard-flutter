@@ -7,8 +7,8 @@ import 'auth_image.dart';
 import 'linked_text.dart';
 import 'rich_body.dart';
 
-/// 글 본문. 편집기로 쓴 글은 서식·사진·링크를 그대로, 일반 글은 글자로 보여 줍니다.
-/// 첨부 사진은 게시판 설정에 따라 본문 위나 아래에 둡니다.
+/// 글 본문. 편집기로 쓴 글은 서식·사진·링크를 그대로, 일반 글은 글자로(주소는 링크로) 보여 줍니다.
+/// 길게 눌러 글자를 복사할 수 있고, 첨부 사진은 게시판 설정에 따라 본문 위나 아래에 둡니다.
 class ArticleBody extends StatelessWidget {
   const ArticleBody({super.key, required this.article, required this.api});
 
@@ -40,9 +40,10 @@ class ArticleBody extends StatelessWidget {
           ),
     ];
     final html = article.html;
-    final Widget text = html == null
-        ? SelectableText(article.body, style: _bodyStyle(theme))
-        : RichBody(html, api: api, style: _bodyStyle(theme));
+    final text = SelectionArea(
+        child: html == null
+            ? LinkedText(linkParts(article.body), style: _bodyStyle(theme))
+            : RichBody(html, api: api, style: _bodyStyle(theme)));
     final notice = article.notice;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

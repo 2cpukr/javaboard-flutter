@@ -181,9 +181,9 @@ class _MessagesScreenState extends State<MessagesScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final picked = _picked;
-    // 뒤로 가기는 고르는 중이면 고르기만 끝냅니다.
+    // 뒤로 가기는 고르는 중이면 고르기만 끝냅니다(다른 탭을 보는 중이면 빼고).
     return PopScope(
-      canPop: picked == null,
+      canPop: picked == null || !Visibility.of(context),
       onPopInvokedWithResult: (popped, _) {
         if (!popped) setState(() => _picked = null);
       },

@@ -1,39 +1,21 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-import '../api/models.dart';
+import 'api/models.dart';
+import 'device_value.dart';
 
-/// 별을 누른 게시판을 기기에 기억하는 곳(서버에는 보내지 않습니다).
-abstract class FavoriteStore {
-  Future<String?> read();
-  Future<void> write(String value);
-}
-
-class DeviceFavoriteStore implements FavoriteStore {
-  static const _storage = FlutterSecureStorage();
-  static const _key = 'favoriteBoards';
-
-  @override
-  Future<String?> read() => _storage.read(key: _key);
-
-  @override
-  Future<void> write(String value) => _storage.write(key: _key, value: value);
-}
-
-/// 내 게시판(즐겨찾기). 첫 화면의 "내 게시판" 탭과 게시판 탭의 별이 함께 씁니다.
+/// 내 게시판(즐겨찾기). 첫 화면의 "내 게시판" 탭과 글 목록 위의 별이 함께 씁니다.
 class FavoriteBoards extends ChangeNotifier {
-  FavoriteBoards([FavoriteStore? store])
-      : _store = store ?? FavoriteBoards.store;
+  FavoriteBoards([DeviceValue? store]) : _store = store ?? FavoriteBoards.store;
 
   /// 테스트에서 바꿔 끼울 수 있는 기본 저장소.
-  static FavoriteStore store = DeviceFavoriteStore();
+  static DeviceValue store = const StoredValue('favoriteBoards');
 
   /// 한 번에 모아 보는 게시판 수의 한도(요청이 너무 많아지지 않게).
   static const max = 10;
 
-  final FavoriteStore _store;
+  final DeviceValue _store;
   List<BoardItem> _boards = const [];
 
   List<BoardItem> get boards => _boards;

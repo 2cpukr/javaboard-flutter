@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../favorite_boards.dart';
 import '../widgets/consent_tiles.dart';
-import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/gallery_card.dart';
 import '../widgets/member_name.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/read_mark.dart';
 import '../widgets/site_banners.dart';
@@ -23,8 +24,7 @@ class ArticleListScreen extends StatefulWidget {
       required this.session,
       required this.board,
       this.author,
-      this.write = false,
-      this.favorites});
+      this.write = false});
 
   final Session session;
   final BoardItem board;
@@ -34,9 +34,6 @@ class ArticleListScreen extends StatefulWidget {
 
   /// 열자마자 글쓰기 화면을 엽니다(첫 화면의 글쓰기 버튼에서 게시판을 고른 때).
   final bool write;
-
-  /// 주면 앱 바에 내 게시판 별을 둡니다.
-  final FavoriteBoards? favorites;
 
   @override
   State<ArticleListScreen> createState() => _ArticleListScreenState();
@@ -142,8 +139,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
       builder: (_) => ArticleScreen(
           session: widget.session,
           boardCode: boardCode ?? widget.board.code,
+          // 다른 게시판의 공지는 그 게시판 정보와 이름을 글 화면이 불러옵니다.
+          boardName: boardCode == null ? widget.board.name : '',
+          fromList: boardCode == null && widget.author == null,
           articleId: id,
-          // 다른 게시판의 공지는 그 게시판 정보를 글 화면이 불러옵니다.
           board: boardCode == null ? _info : null),
     ));
     if (deleted == true && mounted) await _refresh();
@@ -295,7 +294,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         builder: (context, read) => ArticleTile(
               read: read,
               title: row.title,
-              titleLines: oneLine ? 4 : 1,
+              whole: oneLine,
+              mark: row.badge == null ? null : '${row.badge!['text']}',
               comments: row.comments,
               secret: row.secret,
               notice: row.notice,
@@ -330,22 +330,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         PopupMenuItem(value: 'delete', child: Text('삭제')),
                       ],
                     )
-                  : row.badge == null
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text('${row.badge!['text']}'),
-                            backgroundColor: row.badge!['done'] == true
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .tertiaryContainer,
-                          ),
-                        ),
+                  : null,
               // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
               onTap: oneLine ? null : () => _open(row.id, row.boardCode),
             ));
@@ -389,17 +374,19 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             ? widget.board.name
             : '${widget.author!.name}님의 글'),
         actions: [
-          if (widget.favorites != null && widget.author == null)
+          // 내 게시판에 넣고 빼는 별.
+          if (widget.author == null)
             ListenableBuilder(
-              listenable: widget.favorites!,
+              listenable: widget.session.favorites,
               builder: (context, _) {
-                final on = widget.favorites!.contains(widget.board.code);
+                final favorites = widget.session.favorites;
+                final on = favorites.contains(widget.board.code);
                 return IconButton(
                   tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
                   icon: Icon(on ? Icons.star : Icons.star_border,
                       color: on ? Theme.of(context).colorScheme.primary : null),
                   onPressed: () async {
-                    if (!await widget.favorites!.toggle(widget.board) &&
+                    if (!await favorites.toggle(widget.board) &&
                         context.mounted) {
                       toast(
                           context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
@@ -534,10 +521,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                           '/boards/${widget.board.code}/contact'));
                 }
                 if (_error != null) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('$_error', textAlign: TextAlign.center),
-                  );
+                  return OpenFailure(_error!,
+                      onLogIn: widget.session.signedIn ? null : _logIn);
                 }
                 if (_loading) {
                   return const Padding(
@@ -640,7 +625,7 @@ class _Filters extends StatelessWidget {
       required bool on,
       required VoidCallback onTap,
       IconData? icon}) {
-    final color = on ? colors.onPrimary : colors.onSurfaceVariant;
+    final color = on ? colors.onSecondaryContainer : colors.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
@@ -649,8 +634,9 @@ class _Filters extends StatelessWidget {
         selected: on,
         showCheckmark: false,
         shape: const StadiumBorder(),
-        side: BorderSide(color: on ? colors.primary : colors.outlineVariant),
-        selectedColor: colors.primary,
+        side: BorderSide(
+            color: on ? colors.secondaryContainer : colors.outlineVariant),
+        selectedColor: colors.secondaryContainer,
         labelStyle: TextStyle(color: color),
         onSelected: (_) => onTap(),
       ),
