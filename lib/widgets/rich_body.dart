@@ -7,6 +7,29 @@ import 'article_body.dart' show openLink;
 import 'auth_image.dart';
 import 'comment_media.dart';
 
+/// 글쓴이가 정한 크기의 사진: 글 폭의 몇 %인지 클래스로 옵니다(`rich-size-40`, 웹의 `rich.css`).
+/// 원래 크기보다 키우지 않고, 정하지 않은 사진은 그대로 둡니다.
+class SizedPhoto extends StatelessWidget {
+  const SizedPhoto(this.classes, {super.key, required this.child});
+
+  final Iterable<String> classes;
+  final Widget child;
+
+  static final _size = RegExp(r'^rich-size-([2-9][05])$');
+
+  @override
+  Widget build(BuildContext context) {
+    final percent =
+        classes.map((name) => _size.firstMatch(name)?.group(1)).nonNulls;
+    if (percent.isEmpty) return child;
+    return FractionallySizedBox(
+      alignment: Alignment.topLeft,
+      widthFactor: int.parse(percent.first) / 100,
+      child: Align(alignment: Alignment.topLeft, heightFactor: 1, child: child),
+    );
+  }
+}
+
 /// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 표 테두리,
 /// 할 일 목록, 인용, 코드, 유튜브·틱톡 동영상(누르면 재생).
 class RichBody extends StatelessWidget {
@@ -97,8 +120,9 @@ class RichBody extends StatelessWidget {
         final src = element.attributes['src'];
         switch (element.localName) {
           case 'img' when src != null:
-            return TapPhoto(src,
-                api: api, label: element.attributes['alt'] ?? '');
+            return SizedPhoto(element.classes,
+                child: TapPhoto(src,
+                    api: api, label: element.attributes['alt'] ?? ''));
           case 'iframe' when src != null:
             if (_tiktok.firstMatch(src)?.group(1) case final id?) {
               return CommentVideoView(

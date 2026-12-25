@@ -163,7 +163,9 @@ class _AuthImageState extends State<AuthImage> {
             Icon(Icons.broken_image_outlined, color: theme.disabledColor),
             if (!widget.cover) ...[
               const SizedBox(width: 8),
-              Text('사진을 불러오지 못했습니다.', style: theme.textTheme.bodySmall),
+              Flexible(
+                  child: Text('사진을 불러오지 못했습니다.',
+                      style: theme.textTheme.bodySmall)),
             ],
           ],
         ),
