@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../read_posts.dart';
 import '../widgets/article_body.dart';
 import '../widgets/attachment_list.dart';
 import '../widgets/comment_box.dart';
@@ -14,6 +15,7 @@ import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/poll_panel.dart';
+import '../widgets/read_mark.dart';
 import '../widgets/report_dialog.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
@@ -206,6 +208,43 @@ class _ArticleScreenState extends State<ArticleScreen> {
     await _load();
   }
 
+  /// 지난번에 이 글을 읽었을 때의 기록. 이번에 들어와 있는 동안 그대로 두고, 그 뒤의 댓글에 "N"을 붙입니다.
+  ReadPost? _before;
+  bool _opened = false;
+
+  /// 지금까지 본 댓글을 읽은 글 기록에 남깁니다. 더 불러온 댓글도 본 것이 됩니다.
+  void _markRead(int count) {
+    final reads = widget.session.reads;
+    if (!reads.ready) {
+      // 앱을 켜자마자(푸시 등) 연 글: 기기의 기록을 읽은 뒤에. 글은 기다리지 않고 보입니다.
+      reads.loaded.then((_) {
+        if (mounted) setState(() => _markRead(count));
+      });
+      return;
+    }
+    if (!_opened) {
+      _opened = true;
+      _before = reads[widget.articleId];
+    }
+    // 댓글이 있는데 하나도 안 보이면(회원에게만 보이는 댓글) 수만 압니다.
+    var last = reads[widget.articleId]?.last ?? (count == 0 ? 0 : null);
+    for (final c in _comments) {
+      if (last == null || c.id > last) last = c.id;
+    }
+    reads.add(widget.articleId, (comments: count, last: last));
+  }
+
+  bool _isNew(Comment c) {
+    final last = _before?.last;
+    return last != null && c.id > last && !c.mine && !c.deleted;
+  }
+
+  /// 당겨서 새로 고침: 지금까지 보던 댓글은 모두 본 것입니다.
+  Future<void> _refresh() {
+    _opened = false;
+    return _load();
+  }
+
   Future<void> _load() async {
     try {
       final json = await widget.session.api.get(_path) as Map<String, dynamic>;
@@ -220,6 +259,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
         _commentPage = article.comments.current;
         _commentPages = article.comments.total;
         _error = null;
+        _markRead(article.comments.count);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -253,6 +293,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
         _comments.addAll(page.items);
         _commentPage = page.current;
         _commentPages = page.total;
+        _markRead(page.count);
       });
     } catch (_) {
       // 다음 스크롤에 다시 시도합니다.
@@ -346,7 +387,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
           : article == null
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
-                  onRefresh: _load,
+                  onRefresh: _refresh,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) {
                       if (n.metrics.extentAfter < 400) _moreComments();
@@ -576,6 +617,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   Text(
                       '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
                       style: small),
+                  if (_isNew(c)) ...[
+                    const SizedBox(width: 6),
+                    const NewMark('N', label: '새 댓글'),
+                  ],
                 ]),
               ),
               if (SkinPanel.chosenId(skin) == c.id)

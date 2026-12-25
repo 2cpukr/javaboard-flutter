@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../read_posts.dart';
 import 'auth_image.dart';
 import 'feed_row.dart';
+import 'read_mark.dart';
 
 /// 갤러리 게시판의 글 하나: 첫 사진(없으면 빈 그림), 제목, 글쓴이와 날짜.
 class GalleryCard extends StatelessWidget {
@@ -12,7 +14,8 @@ class GalleryCard extends StatelessWidget {
       required this.row,
       required this.api,
       required this.onTap,
-      this.category});
+      this.category,
+      this.read});
 
   final ArticleRow row;
   final ApiClient api;
@@ -20,6 +23,9 @@ class GalleryCard extends StatelessWidget {
 
   /// 제목 앞의 분류 이름.
   final String? category;
+
+  /// 읽은 글이면 그 기록.
+  final ReadPost? read;
 
   @override
   Widget build(BuildContext context) {
@@ -57,16 +63,11 @@ class GalleryCard extends StatelessWidget {
             child: Text(row.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyLarge),
+                style: postTitleStyle(context, theme.textTheme.bodyLarge,
+                    read: read != null)),
           ),
-          if (row.comments > 0)
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text('${row.comments}',
-                  semanticsLabel: '댓글 ${row.comments}',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: colors.primary)),
-            ),
+          CommentCount(row.comments,
+              read: read, style: theme.textTheme.bodyMedium),
         ]),
         Text('${row.author.name}  ${row.date}',
             maxLines: 1, overflow: TextOverflow.ellipsis, style: small),

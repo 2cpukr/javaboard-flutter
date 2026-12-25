@@ -9,6 +9,7 @@ import '../widgets/feed_row.dart';
 import '../widgets/gallery_card.dart';
 import '../widgets/member_name.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/read_mark.dart';
 import '../widgets/site_banners.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
@@ -288,57 +289,66 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final api = widget.session.api;
     final small = ArticleTile.metaStyle(context);
     final oneLine = _info.oneLine && row.boardCode == null;
-    return ArticleTile(
-      title: row.title,
-      titleLines: oneLine ? 4 : 1,
-      comments: row.comments,
-      secret: row.secret,
-      notice: row.notice,
-      // 다른 게시판의 공지는 분류가 다릅니다.
-      category:
-          row.boardCode == null ? _info.categoryName(row.categoryId) : null,
-      depth: row.depth,
-      meta: Row(children: [
-        Flexible(
-            child: MemberName(row.author,
-                api: api,
-                // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
-                // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
-                signedIn: oneLine && widget.session.signedIn,
-                session: widget.session,
-                board: widget.board,
-                style: small)),
-        Text(
-            '  ${row.date}'
-            '${_info.oneLine ? '' : '  조회 ${row.views}'}',
-            style: small),
-        if (row.recommends > 0) MetaCount.recommends(row.recommends),
-      ]),
-      trailing: oneLine && row.mine
-          ? PopupMenuButton<String>(
-              tooltip: '내 글',
-              onSelected: (v) =>
-                  v == 'edit' ? _editLine(row) : _deleteLine(row),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'edit', child: Text('수정')),
-                PopupMenuItem(value: 'delete', child: Text('삭제')),
-              ],
-            )
-          : row.badge == null
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('${row.badge!['text']}'),
-                    backgroundColor: row.badge!['done'] == true
-                        ? Theme.of(context).colorScheme.surfaceContainerHighest
-                        : Theme.of(context).colorScheme.tertiaryContainer,
-                  ),
-                ),
-      // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
-      onTap: oneLine ? null : () => _open(row.id, row.boardCode),
-    );
+    return ReadBuilder(
+        reads: widget.session.reads,
+        post: row.id,
+        builder: (context, read) => ArticleTile(
+              read: read,
+              title: row.title,
+              titleLines: oneLine ? 4 : 1,
+              comments: row.comments,
+              secret: row.secret,
+              notice: row.notice,
+              // 다른 게시판의 공지는 분류가 다릅니다.
+              category: row.boardCode == null
+                  ? _info.categoryName(row.categoryId)
+                  : null,
+              depth: row.depth,
+              meta: Row(children: [
+                Flexible(
+                    child: MemberName(row.author,
+                        api: api,
+                        // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
+                        // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
+                        signedIn: oneLine && widget.session.signedIn,
+                        session: widget.session,
+                        board: widget.board,
+                        style: small)),
+                Text(
+                    '  ${row.date}'
+                    '${_info.oneLine ? '' : '  조회 ${row.views}'}',
+                    style: small),
+                if (row.recommends > 0) MetaCount.recommends(row.recommends),
+              ]),
+              trailing: oneLine && row.mine
+                  ? PopupMenuButton<String>(
+                      tooltip: '내 글',
+                      onSelected: (v) =>
+                          v == 'edit' ? _editLine(row) : _deleteLine(row),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('수정')),
+                        PopupMenuItem(value: 'delete', child: Text('삭제')),
+                      ],
+                    )
+                  : row.badge == null
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('${row.badge!['text']}'),
+                            backgroundColor: row.badge!['done'] == true
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                : Theme.of(context)
+                                    .colorScheme
+                                    .tertiaryContainer,
+                          ),
+                        ),
+              // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
+              onTap: oneLine ? null : () => _open(row.id, row.boardCode),
+            ));
   }
 
   /// 갤러리 게시판의 사진 카드 한 줄: [start]번째 글부터 [columns]개.
@@ -349,11 +359,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (i > start) const SizedBox(width: 12),
             Expanded(
               child: i < posts.length
-                  ? GalleryCard(
-                      row: posts[i],
-                      api: widget.session.api,
-                      category: _info.categoryName(posts[i].categoryId),
-                      onTap: () => _open(posts[i].id))
+                  ? ReadBuilder(
+                      reads: widget.session.reads,
+                      post: posts[i].id,
+                      builder: (context, read) => GalleryCard(
+                          read: read,
+                          row: posts[i],
+                          api: widget.session.api,
+                          category: _info.categoryName(posts[i].categoryId),
+                          onTap: () => _open(posts[i].id)))
                   : const SizedBox.shrink(),
             ),
           ],
