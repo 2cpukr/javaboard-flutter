@@ -247,7 +247,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         controller: _greeting,
         maxLength: max,
         decoration: InputDecoration(
-          labelText: rps ? '한마디' : '덕담',
+          labelText: '덕담',
           border: const OutlineInputBorder(),
           errorText: _refusal,
           errorMaxLines: 3,
