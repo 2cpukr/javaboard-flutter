@@ -9,14 +9,19 @@ class CountTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tab(
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Flexible(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        child: SizedBox(
+          width: double.infinity,
+          // 글자를 크게 키운 폰에서는 이름을 자르지 않고, 들어갈 만큼만 줄입니다.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(children: [
+              Text(label),
+              if (count > 0) ...[
+                const SizedBox(width: 6),
+                Badge(label: Text('$count')),
+              ],
+            ]),
           ),
-          if (count > 0) ...[
-            const SizedBox(width: 6),
-            Badge(label: Text('$count')),
-          ],
-        ]),
+        ),
       );
 }

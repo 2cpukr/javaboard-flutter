@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import 'login_screen.dart';
 
@@ -55,7 +56,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     if (!mounted) return;
     setState(() {
       _view = view;
-      _error = null;
       if (!more) _rows.clear();
       _rows.addAll(((view['greetings'] as List?) ?? const [])
           .cast<Map<String, dynamic>>());
@@ -63,6 +63,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _load({int page = 1}) async {
+    if (_error != null) setState(() => _error = null);
     try {
       final view = await widget.session.api.get('$_path?${_query(page: page)}')
           as Map<String, dynamic>;
@@ -110,12 +111,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('출석체크')),
       body: view == null
-          ? Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text('$_error', textAlign: TextAlign.center)))
+          ? LoadingBody(error: _error, onRetry: _load)
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(

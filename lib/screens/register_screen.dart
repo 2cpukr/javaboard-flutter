@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/password_field.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/signup_agreement.dart';
@@ -114,14 +115,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _load() async {
+    if (_loadError != null) setState(() => _loadError = null);
     try {
       final json = await widget.session.api.get('/api/v1/auth/register')
           as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() {
-        _agreement = SignupAgreement(SignupForm.from(json));
-        _loadError = null;
-      });
+      setState(() => _agreement = SignupAgreement(SignupForm.from(json)));
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
@@ -322,23 +321,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('회원가입')),
       body: agreement == null
-          ? Center(
-              child: _loadError == null
-                  ? const CircularProgressIndicator()
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '가입 화면을 불러오지 못했습니다.\n$_loadError',
-                          textAlign: TextAlign.center,
-                        ),
-                        TextButton(
-                          onPressed: _load,
-                          child: const Text('다시 시도'),
-                        ),
-                      ],
-                    ),
-            )
+          ? LoadingBody(error: _loadError, onRetry: _load)
           : SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
               child: Column(

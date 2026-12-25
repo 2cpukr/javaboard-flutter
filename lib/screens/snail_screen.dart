@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../widgets/open_failure.dart';
 import 'login_screen.dart';
 
 /// 달팽이 경주(웹 /games/snail과 같은 규칙): 달팽이 한 마리를 골라 포인트를 걸면
@@ -55,13 +56,13 @@ class _SnailScreenState extends State<SnailScreen>
   }
 
   Future<void> _load() async {
+    if (_loadError != null) setState(() => _loadError = null);
     try {
       final json = await widget.session.api.get('/api/v1/games/snail')
           as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
         _rules = SnailRules.from(json);
-        _loadError = null;
         if (_bet.text.isEmpty) _bet.text = '${_rules!.minBet}';
       });
     } catch (e) {
@@ -165,17 +166,8 @@ class _SnailScreenState extends State<SnailScreen>
   }
 
   Widget _body(BuildContext context) {
-    if (_loadError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child:
-              Text('게임을 불러오지 못했습니다.\n$_loadError', textAlign: TextAlign.center),
-        ),
-      );
-    }
     final rules = _rules;
-    if (rules == null) return const Center(child: CircularProgressIndicator());
+    if (rules == null) return LoadingBody(error: _loadError, onRetry: _load);
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [

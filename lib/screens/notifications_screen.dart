@@ -189,30 +189,19 @@ class NotificationTile extends StatelessWidget {
         padding: const EdgeInsets.only(left: 16, top: 9, bottom: 9),
         child: Row(children: [
           Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                text,
-                semanticsLabel: n.read ? null : '안 읽음, $text',
-                // 사이트가 알리는 문장은 자르지 않습니다(AI 앱 연결 안내 등).
-                maxLines: said ? 1 : null,
-                overflow: said ? TextOverflow.ellipsis : null,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: n.read ? FontWeight.normal : FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  if (said) n.actor,
-                  n.label,
-                  n.createdAt,
-                  if (n.post.isNotEmpty) n.post,
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ArticleTile.metaStyle(context),
-              ),
-            ]),
+            child: TwoLines(
+              text,
+              semanticsLabel: n.read ? null : '안 읽음, $text',
+              strong: !n.read,
+              // 사이트가 알리는 문장은 자르지 않습니다(AI 앱 연결 안내 등).
+              lines: said ? 1 : null,
+              meta: [
+                if (said) n.actor,
+                n.label,
+                n.createdAt,
+                if (n.post.isNotEmpty) n.post,
+              ],
+            ),
           ),
           IconButton(
             tooltip: '알림 지우기',

@@ -186,8 +186,6 @@ void main() {
     answer = json({'detail': '파일을 받을 권한이 없습니다.'}, 403);
     await tester.tap(find.text('드라이버.zip'));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
     expect(saved, hasLength(1));
     expect(find.text('파일을 받을 권한이 없습니다.'), findsOneWidget);
   });

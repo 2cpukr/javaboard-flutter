@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,23 @@ void main() {
     await session.api.loadPhoto('/a.png');
     await session.login('other', 'pw');
     expect(session.api.photo('/a.png'), isNull);
+  });
+
+  test('연결하지 못한 까닭(영어와 서버 주소)은 보이지 않는다', () async {
+    for (final reason in <Exception>[
+      http.ClientException('Connection closed', Uri.parse('http://server/a')),
+      const SocketException('Connection reset by peer', port: 443),
+      const HandshakeException('CERTIFICATE_VERIFY_FAILED'),
+    ]) {
+      final api = ApiClient(
+          baseUrl: 'http://server',
+          client: MockClient((_) async => throw reason));
+      await expectLater(
+          api.get('/a'),
+          throwsA(isA<ApiException>().having((e) => '$e', '보이는 말',
+              '서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.')),
+          reason: '$reason');
+    }
   });
 
   test('SNS 로그인 확인 값: 43자, challenge는 verifier의 SHA-256', () {

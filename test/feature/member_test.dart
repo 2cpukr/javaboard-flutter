@@ -140,13 +140,15 @@ void main() {
     await tester
         .pumpWidget(MaterialApp(home: MessageScreen(session: session, id: 7)));
     await tester.pumpAndSettle();
-    for (final (item, button, expected) in [
-      ('보관하기', null, 'POST /api/v1/messages/keep {"ids":[7],"keep":true}'),
-      ('이 회원 차단', '차단', 'POST /api/v1/messages/blocks {"nickname":"철수"}'),
-      ('삭제', '삭제', 'DELETE /api/v1/messages/7'),
+    for (final (menu, item, button, expected) in [
+      (false, '보관', null, 'POST /api/v1/messages/keep {"ids":[7],"keep":true}'),
+      (true, '이 회원 차단', '차단', 'POST /api/v1/messages/blocks {"nickname":"철수"}'),
+      (false, '삭제', '삭제', 'DELETE /api/v1/messages/7'),
     ]) {
-      await tester.tap(find.byTooltip('쪽지 메뉴'));
-      await tester.pumpAndSettle();
+      if (menu) {
+        await tester.tap(find.byTooltip('쪽지 메뉴'));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text(item));
       await tester.pumpAndSettle();
       if (button != null) {

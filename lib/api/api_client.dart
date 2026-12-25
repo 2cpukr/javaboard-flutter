@@ -53,8 +53,9 @@ class ApiClient {
           .timeout(receiving ?? answerWithin);
     } on TimeoutException {
       throw ApiException(0, '서버가 답하지 않습니다. 잠시 뒤에 다시 시도해 주세요.');
-    } on http.ClientException {
-      throw ApiException(0, '서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.');
+    } on Exception {
+      // 끊긴 인터넷, 받다가 끊김, 보안 연결 실패(로그인해야 쓰는 와이파이). 까닭에는 서버 주소가 들어 있어 버립니다.
+      throw ApiException.unreachable();
     }
   }
 
@@ -306,6 +307,11 @@ class ApiException implements Exception {
         fields: fields);
   }
 
+  /// 서버에 닿지 못함.
+  ApiException.unreachable()
+      : this(0, '서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.');
+
+  /// 서버의 답(HTTP 상태). 답을 받지 못했으면 0.
   final int statusCode;
   final String message;
 
@@ -316,6 +322,10 @@ class ApiException implements Exception {
 
   /// 볼 권한이 없음(로그인하지 않은 때면 로그인하면 될 수도 있음).
   bool get refused => statusCode == 401 || statusCode == 403;
+
+  /// 다시 하면 될 수도 있음(답을 받지 못함, 요청이 몰림, 서버 문제).
+  bool get temporary =>
+      statusCode == 0 || statusCode == 429 || statusCode >= 500;
 
   @override
   String toString() => message;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -95,6 +96,32 @@ void main() {
     await client
         .sendWithFiles('PUT', '/a', 'article', {}, [const UploadFile('a', [])]);
     expect(keys, [null, null]);
+  });
+
+  testWidgets('닉네임을 확인하는 동안 보내기를 눌러도, 한 사람에게 한 번만 보낸다', (tester) async {
+    final slow = Completer<void>();
+    final sent = <String>[];
+    final session = Session(ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          if (req.method == 'POST') {
+            sent.add(req.body);
+            return json({'sent': 1}, 201);
+          }
+          if (req.url.path.endsWith('/check')) await slow.future;
+          return json({'nickname': '이웃', 'available': true});
+        })));
+    await show(tester, MessageWriteScreen(session: session));
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '이웃');
+    // 칸을 떠나면서 한 번, 보내면서 또 한 번 확인합니다.
+    await tester.enterText(fields.at(1), '제목');
+    await tester.enterText(fields.at(2), '내용');
+    await tester.tap(find.text('보내기'));
+    await tester.pump();
+    slow.complete();
+    await tester.pumpAndSettle();
+    expect(sent, ['{"recipients":["이웃"],"title":"제목","content":"내용"}']);
   });
 
   testWidgets('쪽지 화면에서 보내기를 다시 눌러도 같은 값', (tester) async {

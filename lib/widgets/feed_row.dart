@@ -156,6 +156,16 @@ class PostHeading extends StatelessWidget {
   static double lineHeight(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(_size) * _line;
 
+  /// 목록 제목의 글자 모양(글, 알림, 쪽지).
+  static TextStyle? textStyle(BuildContext context) => Theme.of(context)
+      .textTheme
+      .bodyLarge
+      ?.copyWith(fontSize: _size, height: _line, letterSpacing: 0);
+
+  /// 영문과 한글의 글꼴이 달라도 줄 높이가 같게.
+  static const strut =
+      StrutStyle(fontSize: _size, height: _line, forceStrutHeight: true);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -193,13 +203,8 @@ class PostHeading extends StatelessWidget {
               Expanded(
                 child: WordText(title,
                     maxLines: lines,
-                    // 영문과 한글의 글꼴이 달라도 줄 높이가 같게.
-                    strut: const StrutStyle(
-                        fontSize: _size, height: _line, forceStrutHeight: true),
-                    style: postTitleStyle(
-                        context,
-                        theme.textTheme.bodyLarge?.copyWith(
-                            fontSize: _size, height: _line, letterSpacing: 0),
+                    strut: strut,
+                    style: postTitleStyle(context, textStyle(context),
                         read: read != null)),
               ),
               CommentCount(comments,
@@ -228,6 +233,68 @@ class SmallMark extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: ArticleTile.metaStyle(context)),
         ),
+      );
+}
+
+/// 알림·쪽지 목록의 두 줄: 위는 글 목록과 같은 모양의 제목, 아래는 작고 흐린 [meta](가운뎃점으로 이음).
+class TwoLines extends StatelessWidget {
+  const TwoLines(
+    this.title, {
+    super.key,
+    required this.meta,
+    this.strong = false,
+    this.lines = 1,
+    this.mark,
+    this.semanticsLabel,
+  });
+
+  final String title;
+  final List<String> meta;
+
+  /// 굵은 제목(안 읽음).
+  final bool strong;
+
+  /// 제목 줄 수. null이면 자르지 않습니다.
+  final int? lines;
+
+  /// 제목 바로 뒤의 작은 표시.
+  final Widget? mark;
+
+  /// 제목 대신 읽어 줄 말.
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Flexible(
+              child: Text(
+                title,
+                semanticsLabel: semanticsLabel,
+                maxLines: lines,
+                overflow: lines == null ? null : TextOverflow.ellipsis,
+                strutStyle: PostHeading.strut,
+                style: PostHeading.textStyle(context)?.copyWith(
+                    fontWeight: strong ? FontWeight.w600 : FontWeight.normal),
+              ),
+            ),
+            if (mark != null)
+              Padding(padding: const EdgeInsets.only(left: 3), child: mark),
+          ]),
+          SizedBox(
+            height: ArticleTile._metaLine(context),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                meta.join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ArticleTile.metaStyle(context),
+              ),
+            ),
+          ),
+        ],
       );
 }
 

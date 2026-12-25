@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/widgets/search_row.dart';
 
 import '../support/fake_server.dart';
 
@@ -106,7 +107,8 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
 
-  testWidgets('쪽지를 고르는 중의 뒤로 가기: 고르기만 끝나고, 한 번 더 누르면 홈으로 간다', (tester) async {
+  testWidgets('쪽지를 고르거나 찾는 중의 뒤로 가기: 그것만 끝나고, 한 번 더 누르면 홈으로 간다',
+      (tester) async {
     phone(tester);
     await show(tester,
         HomeShell(session: await FakeServer().session(), initialTab: 3));
@@ -121,12 +123,23 @@ void main() {
     Future<void> pick() async {
       await tester.longPress(find.text('글 제목 1'));
       await tester.pumpAndSettle();
-      expect(find.text('1통 선택'), findsOneWidget);
+      expect(find.byTooltip('고르기 끝내기'), findsOneWidget);
     }
 
     await pick();
     expect(await back(), isTrue);
-    expect(find.text('1통 선택'), findsNothing);
+    expect(find.byTooltip('고르기 끝내기'), findsNothing);
+    expect(tab(), 3);
+    expect(await back(), isTrue);
+    expect(tab(), 0);
+
+    await tester.tap(find.byTooltip('쪽지 (안 읽음 2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchRow), findsOneWidget);
+    expect(await back(), isTrue);
+    expect(find.byType(SearchRow), findsNothing);
     expect(tab(), 3);
     expect(await back(), isTrue);
     expect(tab(), 0);

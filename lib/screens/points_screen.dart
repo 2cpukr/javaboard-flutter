@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/no_seconds.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import 'point_gift_screen.dart';
 
@@ -102,10 +103,19 @@ class _PointsScreenState extends State<PointsScreen> {
 }
 
 /// 포인트 정책(웹의 포인트 정책 화면과 같은 내용).
-class PointPolicyScreen extends StatelessWidget {
+class PointPolicyScreen extends StatefulWidget {
   const PointPolicyScreen({super.key, required this.session});
 
   final Session session;
+
+  @override
+  State<PointPolicyScreen> createState() => _PointPolicyScreenState();
+}
+
+class _PointPolicyScreenState extends State<PointPolicyScreen> {
+  late Future<dynamic> _policy = _load();
+
+  Future<dynamic> _load() => widget.session.api.get('/api/v1/points/policy');
 
   @override
   Widget build(BuildContext context) {
@@ -113,17 +123,13 @@ class PointPolicyScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('포인트 정책')),
       body: FutureBuilder<dynamic>(
-        future: session.api.get('/api/v1/points/policy'),
+        future: _policy,
         builder: (context, snap) {
-          if (snap.hasError) {
-            return Center(
-                child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('${snap.error}', textAlign: TextAlign.center),
-            ));
-          }
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return LoadingBody.of(snap,
+                onRetry: () => setState(() {
+                      _policy = _load()..ignore();
+                    }));
           }
           final sections = (((snap.data as Map)['sections'] as List?) ?? [])
               .cast<Map<String, dynamic>>();

@@ -7,6 +7,7 @@ import 'package:javaboard_app/screens/bio_screen.dart';
 import 'package:javaboard_app/screens/blocks_screen.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
+import 'package:javaboard_app/screens/message_screen.dart';
 import 'package:javaboard_app/screens/message_write_screen.dart';
 import 'package:javaboard_app/screens/messages_screen.dart';
 import 'package:javaboard_app/screens/my_activity_screen.dart';
@@ -53,6 +54,7 @@ final mainScreens = <String, Widget Function(Session)>{
         'refusal': '이 계정은 비밀번호가 없습니다. 연동된 SNS로 로그인한 뒤 내 정보에서 연동하세요.'
       })),
   '쪽지함': (s) => MessagesScreen(session: s),
+  '쪽지 읽기': (s) => MessageScreen(session: s, id: 1),
   '쪽지 쓰기': (s) => MessageWriteScreen(session: s, toKey: 'key1'),
   '쪽지 답장': (s) =>
       MessageWriteScreen(session: s, to: FakeServer.longNickname, replyTo: 1),

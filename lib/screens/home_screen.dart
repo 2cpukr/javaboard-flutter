@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../config.dart';
 import '../widgets/feed_row.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/word_text.dart';
@@ -432,7 +434,7 @@ class _RecentFeedState extends State<_RecentFeed> {
       onNotification: _nearEnd,
       child: _Feed(widget.session, posts.rows, widget.onReload,
           tail: posts.failed
-              ? _Retry('글을 더 불러오지 못했습니다.', posts.retry)
+              ? OpenFailure('글을 더 불러오지 못했습니다.', onRetry: posts.retry)
               : SizedBox(
                   height: _Feed._gap,
                   child: posts.loading
@@ -452,25 +454,7 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: onReload,
         child: ListView(children: [
-          _Retry('서버에 연결하지 못했습니다.\n인터넷 연결을 확인하고 다시 시도해 주세요.', onReload),
-        ]),
-      );
-}
-
-/// 불러오지 못한 이유와 "다시 시도".
-class _Retry extends StatelessWidget {
-  const _Retry(this.text, this.onRetry);
-
-  final String text;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(children: [
-          Text(text, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
+          OpenFailure(ApiException.unreachable(), onRetry: onReload),
         ]),
       );
 }

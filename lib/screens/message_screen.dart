@@ -4,12 +4,14 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/no_seconds.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/report_dialog.dart';
+import '../widgets/word_text.dart';
 import 'message_write_screen.dart';
 
-/// 쪽지 한 통 읽기. 답장, 보관, 삭제, 신고, 보낸 회원 차단(차단 조건을 채울 때만)을 할
-/// 수 있습니다.
+/// 쪽지 한 통 읽기. 아래 버튼으로 삭제·보관·답장, ⋮에서 신고와 보낸 회원 차단(차단 조건을 채울 때만)을
+/// 합니다.
 class MessageScreen extends StatefulWidget {
   const MessageScreen({super.key, required this.session, required this.id});
 
@@ -31,6 +33,7 @@ class _MessageScreenState extends State<MessageScreen> {
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final json = await widget.session.api.get('/api/v1/messages/${widget.id}')
           as Map<String, dynamic>;
@@ -51,19 +54,20 @@ class _MessageScreenState extends State<MessageScreen> {
               builder: (_) => MessageWriteScreen(
                   session: widget.session, to: name, replyTo: widget.id)));
         case 'keep':
+          final keep = message['kept'] != true;
           await api.post('/api/v1/messages/keep', {
             'ids': [widget.id],
-            'keep': message['kept'] != true,
+            'keep': keep,
           });
-          await _load();
-          if (mounted) {
-            toast(context,
-                message['kept'] == true ? '보관을 풀었습니다.' : '보관함에 넣었습니다.');
-          }
+          if (!mounted) return;
+          setState(() => _message = {...message, 'kept': keep});
+          toast(context, keep ? '보관했습니다.' : '보관을 해제했습니다.');
         case 'delete':
           if (!await confirm(context, '이 쪽지를 지울까요? 상대의 쪽지함에는 남습니다.')) return;
           await api.delete('/api/v1/messages/${widget.id}');
-          if (mounted) Navigator.of(context).pop();
+          if (!mounted) return;
+          toast(context, '쪽지를 지웠습니다.');
+          Navigator.of(context).pop();
         case 'report':
           await showReportDialog(
               context, api, '/api/v1/messages/${widget.id}/report');
@@ -86,52 +90,39 @@ class _MessageScreenState extends State<MessageScreen> {
     final message = _message;
     final received = message?['box'] == 'inbox';
     final site = message?['fromSite'] == true;
+    final reportable = message?['reportable'] == true;
+    final blockable = message?['blockable'] == true;
     return Scaffold(
       appBar: AppBar(
         title: const Text('쪽지'),
         actions: [
-          if (message != null)
+          if (reportable || blockable)
             PopupMenuButton<String>(
               tooltip: '쪽지 메뉴',
               onSelected: _do,
               itemBuilder: (_) => [
-                PopupMenuItem(
-                    value: 'keep',
-                    child: Text(message['kept'] == true ? '보관 풀기' : '보관하기')),
-                const PopupMenuItem(value: 'delete', child: Text('삭제')),
-                if (message['reportable'] == true)
+                if (reportable)
                   const PopupMenuItem(value: 'report', child: Text('신고')),
-                if (message['blockable'] == true)
+                if (blockable)
                   const PopupMenuItem(value: 'block', child: Text('이 회원 차단')),
               ],
             ),
         ],
       ),
-      bottomNavigationBar:
-          message != null && message['canAnswer'] == true && !site
-              ? SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: FilledButton.icon(
-                      onPressed: () => _do('answer'),
-                      icon: const Icon(Icons.reply),
-                      label: const Text('답장'),
-                    ),
-                  ),
-                )
-              : null,
+      bottomNavigationBar: message == null
+          ? null
+          : _Buttons(
+              kept: message['kept'] == true,
+              canAnswer: message['canAnswer'] == true && !site,
+              onPressed: _do),
       body: _error != null
-          ? Center(
-              child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('$_error', textAlign: TextAlign.center),
-            ))
+          ? Center(child: OpenFailure(_error!, onRetry: _load))
           : message == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text((message['title'] as String?) ?? '',
+                    WordText((message['title'] as String?) ?? '',
                         style: theme.textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
@@ -167,6 +158,59 @@ class _MessageScreenState extends State<MessageScreen> {
                     ],
                   ],
                 ),
+    );
+  }
+}
+
+/// 쪽지 아래의 버튼: 자주 쓰는 것이 오른쪽 끝에 오게 삭제, 보관, 답장(웹과 같은 순서).
+class _Buttons extends StatelessWidget {
+  const _Buttons(
+      {required this.kept, required this.canAnswer, required this.onPressed});
+
+  final bool kept;
+  final bool canAnswer;
+  final ValueChanged<String> onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final others = [
+      for (final (action, label) in [
+        ('delete', '삭제'),
+        ('keep', kept ? '보관 해제' : '보관'),
+      ])
+        OutlinedButton(
+            style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 18)),
+            onPressed: () => onPressed(action),
+            child: Text(label)),
+    ];
+    final answer = FilledButton.icon(
+        onPressed: () => onPressed('answer'),
+        icon: const Icon(Icons.reply),
+        label: const Text('답장'));
+    // 글자를 많이 키우면 한 줄에 들어가지 않아 답장을 위에 따로 둡니다.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (canAnswer && large) answer,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                for (final button in others)
+                  large ? Expanded(child: button) : button,
+                if (canAnswer && !large) Expanded(child: answer),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
