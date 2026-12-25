@@ -145,8 +145,8 @@ class _CommentBoxState extends State<CommentBox> {
                   photo: photo,
                   videoUrl: _videoOpen && video.isNotEmpty ? video : null)
               : CommentMedia.none);
-      // 보내고 나면 이 칸은 새 key로 다시 만들어지거나 비워집니다.
-      if (mounted) {
+      // 다음 댓글을 쓰게 비웁니다. 고치던 칸은 저장하면 새 칸으로 바뀝니다.
+      if (mounted && _media) {
         _photo = null;
         _videoOpen = false;
         _text.clear();

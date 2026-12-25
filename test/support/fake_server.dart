@@ -72,6 +72,9 @@ class FakeServer {
   final String title;
   int comments;
   final int commentsPerPage;
+
+  /// 앱이 쓴 댓글의 번호(내 댓글).
+  final _mine = <int>{};
   final asked = <String>[];
 
   /// 주면 답을 이 일이 끝난 뒤에 보냅니다(느린 서버).
@@ -121,6 +124,7 @@ class FakeServer {
         'content': '댓글 내용 $id',
         'canReply': true,
         'byWriter': id == 1,
+        'mine': _mine.contains(id),
       };
 
   Map<String, dynamic> _commentPage(int page) => {
@@ -400,7 +404,10 @@ class FakeServer {
       });
     }
     if (RegExp(r'^/api/v1/boards/free/articles/\d+/comments$').hasMatch(path)) {
-      if (req.method == 'POST') return json({'id': ++comments}, 201);
+      if (req.method == 'POST') {
+        _mine.add(++comments);
+        return json({'id': comments}, 201);
+      }
       return json(
           _commentPage(int.parse(req.url.queryParameters['page'] ?? '1')));
     }

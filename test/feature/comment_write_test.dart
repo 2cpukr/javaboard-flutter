@@ -109,6 +109,24 @@ void main() {
     expect(find.byType(ArticleScreen), findsNothing);
   });
 
+  testWidgets('댓글을 비밀 댓글로만 고쳐 저장하면, 뒤로 갈 때 묻지 않는다', (tester) async {
+    await open(tester,
+        answers: {'PUT /api/v1/boards/free/articles/7/comments/4': null});
+    await send(tester, '잘 읽었습니다');
+    await tester.tap(find.byTooltip('댓글 메뉴'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('수정'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('비밀 댓글로 쓰기'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글 저장'));
+    await tester.pumpAndSettle();
+    expect(find.text('댓글 수정'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleScreen), findsNothing);
+  });
+
   testWidgets('쓰는 동안에는 글자가 화면 폭을 다 쓰고, 아이콘은 아래 줄에 있다', (tester) async {
     await open(tester);
     final before = tester.getSize(box).width;
