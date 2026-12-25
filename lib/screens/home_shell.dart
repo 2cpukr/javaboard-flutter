@@ -61,7 +61,7 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     widget.session.addListener(_sessionChanged);
     _sessionChanged();
-    _life = AppLifecycleListener(onShow: _renew);
+    _life = AppLifecycleListener(onShow: _visit);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       widget.session.push?.onOpened = _openPush;
@@ -174,14 +174,19 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// 보고 있는 탭의 목록과 아래 숫자를 보던 자리 그대로 새로 받습니다.
+  /// 보고 있는 알림·쪽지 탭의 목록과 아래 숫자를 보던 자리 그대로 새로 받습니다.
   void _renew() {
     _visits[_tab]?.ring();
     _loadUnread();
   }
 
+  /// 탭을 열거나 앱으로 돌아왔을 때. 홈과 게시판의 글은 받은 지 오래됐을 때만 새로 받습니다.
+  Future<void> _visit() async {
+    _renew();
+    if (_tab < 2 && await _data.renew() && mounted) setState(() {});
+  }
+
   Future<void> _reload() {
-    widget.session.restartIfFailed();
     final loaded = _data.reload();
     setState(() {});
     return loaded;
@@ -204,7 +209,7 @@ class _HomeShellState extends State<HomeShell> {
       _tab = tab;
       _opened.add(tab);
     });
-    _renew();
+    _visit();
   }
 
   @override

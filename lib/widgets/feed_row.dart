@@ -65,12 +65,20 @@ class ArticleTile extends StatelessWidget {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
   }
 
+  /// 아래 줄의 높이. 닉네임 아이콘이나 작은 표시가 있는 줄도 없는 줄과 같습니다.
+  static double _metaLine(BuildContext context) => math.max(
+      MemberName.iconHeight,
+      MediaQuery.textScalerOf(context).scale(12) * 4 / 3 + 4);
+
+  /// [whole]이 아닌 줄의 높이: 제목 두 줄과 아래 줄, 위아래 여백과 선.
+  static double height(BuildContext context) =>
+      (PostHeading.lineHeight(context) * 2 + _metaLine(context))
+          .ceilToDouble() +
+      17;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    // 닉네임 아이콘이나 작은 표시가 있는 줄도 없는 줄과 높이가 같게.
-    final metaLine = math.max(MemberName.iconHeight,
-        MediaQuery.textScalerOf(context).scale(12) * 4 / 3 + 4);
     final column = Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +92,7 @@ class ArticleTile extends StatelessWidget {
               secret: secret,
               category: category),
           SizedBox(
-            height: metaLine,
+            height: _metaLine(context),
             child: Row(children: [
               Expanded(
                   child: DefaultTextStyle.merge(
@@ -101,6 +109,7 @@ class ArticleTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
+          height: whole ? null : height(context),
           padding: EdgeInsets.fromLTRB(
               16.0 + 14 * depth.clamp(0, 4), 9, trailing == null ? 16 : 8, 7),
           decoration: BoxDecoration(
@@ -108,14 +117,7 @@ class ArticleTile extends StatelessWidget {
                 Border(bottom: BorderSide(color: colors.surfaceContainerHigh)),
           ),
           child: Row(children: [
-            Expanded(
-              child: whole
-                  ? column
-                  : SizedBox(
-                      height: (PostHeading.lineHeight(context) * 2 + metaLine)
-                          .ceilToDouble(),
-                      child: column),
-            ),
+            Expanded(child: column),
             if (trailing != null) trailing!,
           ]),
         ),
