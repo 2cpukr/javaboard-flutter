@@ -39,8 +39,9 @@ class FileReadPostStore implements ReadPostStore {
   Future<Map<int, ReadPost>> read() => _next(() async {
         final file = await _file();
         if (!await file.exists()) return {};
-        final lines = const LineSplitter().convert(
-            utf8.decode(await file.readAsBytes(), allowMalformed: true));
+        final bytes = await file.readAsBytes();
+        final lines = const LineSplitter()
+            .convert(utf8.decode(bytes, allowMalformed: true));
         final posts = <int, ReadPost>{};
         for (final line in lines) {
           final parts = line.split(' ');
@@ -50,7 +51,9 @@ class FileReadPostStore implements ReadPostStore {
           if (post == null || comments == null) continue;
           posts[post] = (comments: comments, last: int.tryParse(parts[2]));
         }
-        if (lines.length > 2 * posts.length + 100) {
+        // 잘린 줄로 끝났으면 다음 글이 그 줄에 이어 붙지 않게 다시 씁니다.
+        final cut = bytes.isNotEmpty && bytes.last != 10;
+        if (cut || lines.length > 2 * posts.length + 100) {
           final fresh = File('${file.path}.new');
           await fresh.writeAsString(
               posts.entries.map((e) => _line(e.key, e.value)).join(),

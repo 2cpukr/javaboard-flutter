@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/read_posts.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
 
 import '../support/fake_server.dart';
@@ -68,4 +69,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('글 목록: 새 댓글 수가 붙어도 작은 폰의 큰 글자에서 넘치지 않는다', (tester) async {
+    phone(tester, size: const Size(320, 568), textScale: 2);
+    ReadPosts.store = MemoryReadPostStore(
+        {for (var i = 1; i <= 20; i++) i: (comments: 1, last: 1)});
+    addTearDown(() => ReadPosts.store = MemoryReadPostStore());
+    final session = await FakeServer(title: '아주 긴 제목 ' * 10).session();
+    await show(tester, mainScreens['글 목록']!(session));
+    expect(find.text('+11'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 }
