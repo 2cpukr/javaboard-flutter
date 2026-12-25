@@ -47,6 +47,32 @@ void main() {
     }
   });
 
+  testWidgets('내 정보: 받지 못했으면 탭을 다시 열 때 받고, 받은 메뉴는 끊겨도 그대로 둔다', (tester) async {
+    phone(tester);
+    const path = 'GET /api/v1/me/profile';
+    final answers = <String, Object?>{
+      path: json({'detail': '잠시 뒤에'}, 503)
+    };
+    await show(
+        tester, HomeShell(session: await sessionWith(answers), initialTab: 4));
+    expect(find.text('잠시 뒤에'), findsOneWidget);
+    expect(find.text('계정 정보'), findsNothing);
+
+    final broken = answers.remove(path);
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('내 정보'));
+    await tester.pumpAndSettle();
+    expect(find.text('잠시 뒤에'), findsNothing);
+
+    answers[path] = broken;
+    await tester.tap(find.text('회원 순위'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('계정 정보'), findsOneWidget);
+  });
+
   testWidgets('내 활동: 스크랩에서만 돋보기로 검색을 펴고, 닫으면 다시 모두 보인다', (tester) async {
     phone(tester);
     final asked = <String>[];

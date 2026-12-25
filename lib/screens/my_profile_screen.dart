@@ -18,9 +18,12 @@ import 'sign_in_history_screen.dart';
 
 /// 내 정보: 닉네임과 내 화면들로 가는 메뉴 한 화면. 고치는 칸과 긴 목록은 저마다 제 화면에 둡니다.
 class MyProfileScreen extends StatefulWidget {
-  const MyProfileScreen({super.key, required this.session});
+  const MyProfileScreen({super.key, required this.session, this.visits});
 
   final Session session;
+
+  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 받지 못한 것이 있으면 다시 받습니다.
+  final Listenable? visits;
 
   @override
   State<MyProfileScreen> createState() => _MyProfileScreenState();
@@ -40,7 +43,18 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   @override
   void initState() {
     super.initState();
+    widget.visits?.addListener(_retry);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.visits?.removeListener(_retry);
+    super.dispose();
+  }
+
+  void _retry() {
+    if (_error != null) _load();
   }
 
   Future<void> _load() async {
@@ -85,99 +99,100 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           child: TextButton(onPressed: _logout, child: const Text('로그아웃')),
         ),
       ]),
-      body: _error != null
-          ? Center(child: Text('$_error'))
-          : profile == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(nickname, style: theme.textTheme.titleMedium),
-                    ),
-                    for (final (icon, label, open)
-                        in <(IconData, String, WidgetBuilder)>[
-                      (
-                        Icons.article_outlined,
-                        '내 글·댓글·스크랩',
-                        (_) => MyActivityScreen(session: session)
-                      ),
-                      (
-                        Icons.toll_outlined,
-                        '포인트',
-                        (_) => PointsScreen(session: session)
-                      ),
-                      (
-                        Icons.emoji_events_outlined,
-                        '회원 순위',
-                        (_) => RankingsScreen(session: session)
-                      ),
-                      (
-                        Icons.manage_accounts_outlined,
-                        '계정 정보',
-                        (_) => AccountScreen(session: session)
-                      ),
-                      if (_shown == true)
-                        (
-                          Icons.badge_outlined,
-                          '자기소개·아이콘',
-                          (_) => BioScreen(api: _api, nickname: nickname)
-                        ),
-                      (
-                        Icons.devices_outlined,
-                        '로그인 기록',
-                        (_) => SignInHistoryScreen(api: _api)
-                      ),
-                      if (_ai == true)
-                        (
-                          Icons.smart_toy_outlined,
-                          'AI 앱 연결',
-                          (_) => AiAppsScreen(api: _api)
-                        ),
-                      (
-                        Icons.block,
-                        '차단한 회원',
-                        (_) => BlocksScreen(session: session)
-                      ),
-                      (
-                        Icons.flag_outlined,
-                        '내 신고',
-                        (_) => MyReportsScreen(session: session)
-                      ),
-                      if (_consents.isNotEmpty)
-                        (
-                          Icons.check_box_outlined,
-                          '선택 동의',
-                          (_) => ConsentsScreen(
-                              session: session, consents: _consents)
-                        ),
-                    ])
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        minTileHeight: 48,
-                        leading: Icon(icon),
-                        title: Text(label),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () async {
-                          await Navigator.of(context)
-                              .push(MaterialPageRoute(builder: open));
-                          _load();
-                        },
-                      ),
-                    if (session.push case final push?) PushSwitch(push: push),
-                    Wrap(alignment: WrapAlignment.center, children: [
-                      for (final (label, url) in [
-                        ('이용약관', session.termsUrl),
-                        ('개인정보처리방침', session.privacyUrl),
-                      ])
-                        if (url != null)
-                          TextButton(
-                              onPressed: () => openPolicy(_api, url),
-                              child: Text(label)),
-                    ]),
-                  ],
+      body: profile == null
+          ? Center(
+              child: _error == null
+                  ? const CircularProgressIndicator()
+                  : Text('$_error'))
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(nickname, style: theme.textTheme.titleMedium),
                 ),
+                for (final (icon, label, open)
+                    in <(IconData, String, WidgetBuilder)>[
+                  (
+                    Icons.article_outlined,
+                    '내 글·댓글·스크랩',
+                    (_) => MyActivityScreen(session: session)
+                  ),
+                  (
+                    Icons.toll_outlined,
+                    '포인트',
+                    (_) => PointsScreen(session: session)
+                  ),
+                  (
+                    Icons.emoji_events_outlined,
+                    '회원 순위',
+                    (_) => RankingsScreen(session: session)
+                  ),
+                  (
+                    Icons.manage_accounts_outlined,
+                    '계정 정보',
+                    (_) => AccountScreen(session: session)
+                  ),
+                  if (_shown == true)
+                    (
+                      Icons.badge_outlined,
+                      '자기소개·아이콘',
+                      (_) => BioScreen(api: _api, nickname: nickname)
+                    ),
+                  (
+                    Icons.devices_outlined,
+                    '로그인 기록',
+                    (_) => SignInHistoryScreen(api: _api)
+                  ),
+                  if (_ai == true)
+                    (
+                      Icons.smart_toy_outlined,
+                      'AI 앱 연결',
+                      (_) => AiAppsScreen(api: _api)
+                    ),
+                  (
+                    Icons.block,
+                    '차단한 회원',
+                    (_) => BlocksScreen(session: session)
+                  ),
+                  (
+                    Icons.flag_outlined,
+                    '내 신고',
+                    (_) => MyReportsScreen(session: session)
+                  ),
+                  if (_consents.isNotEmpty)
+                    (
+                      Icons.check_box_outlined,
+                      '선택 동의',
+                      (_) =>
+                          ConsentsScreen(session: session, consents: _consents)
+                    ),
+                ])
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    minTileHeight: 48,
+                    leading: Icon(icon),
+                    title: Text(label),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.of(context)
+                          .push(MaterialPageRoute(builder: open));
+                      _load();
+                    },
+                  ),
+                if (session.push case final push?) PushSwitch(push: push),
+                Wrap(alignment: WrapAlignment.center, children: [
+                  for (final (label, url) in [
+                    ('이용약관', session.termsUrl),
+                    ('개인정보처리방침', session.privacyUrl),
+                  ])
+                    if (url != null)
+                      TextButton(
+                          onPressed: () => openPolicy(_api, url),
+                          child: Text(label)),
+                ]),
+              ],
+            ),
     );
   }
 }

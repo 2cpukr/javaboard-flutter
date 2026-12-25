@@ -91,8 +91,8 @@ class _HomeShellState extends State<HomeShell> {
   /// 한 번 연 탭만 만듭니다(열지 않은 쪽지·내 정보는 서버에 묻지 않음).
   late final _opened = <int>{widget.initialTab};
 
-  /// 알림·쪽지 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그 목록이 새것을 받습니다.
-  final _visits = {2: _Bell(), 3: _Bell()};
+  /// 알림·쪽지·내 정보 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그 화면이 새것을 받습니다.
+  final _visits = {2: _Bell(), 3: _Bell(), 4: _Bell()};
   late final AppLifecycleListener _life;
 
   StreamSubscription<PushMessage>? _pushes;
@@ -195,6 +195,17 @@ class _HomeShellState extends State<HomeShell> {
     if (mounted && unread != _unread) setState(() => _unread = unread);
   }
 
+  /// 목록과 함께 온 안 읽은 수. 줄었으면 쪽지와 그 쪽지의 알림처럼 함께 읽은 것이 있을 수 있어 다른 탭의
+  /// 수도 다시 셉니다.
+  void _listed({int? notifications, int? messages}) {
+    final before = _unread;
+    _setUnread(notifications: notifications, messages: messages);
+    if (_unread.notifications < before.notifications ||
+        _unread.messages < before.messages) {
+      _loadUnread();
+    }
+  }
+
   /// 보고 있는 탭의 목록과 아래 숫자를 보던 자리 그대로 새로 받습니다.
   void _renew() {
     _visits[_tab]?.ring();
@@ -237,7 +248,7 @@ class _HomeShellState extends State<HomeShell> {
                 key: ValueKey(session.nickname),
                 session: session,
                 visits: _visits[2],
-                onUnread: (count) => _setUnread(notifications: count))
+                onUnread: (count) => _listed(notifications: count))
             : SignInPrompt(
                 session: session,
                 title: '알림',
@@ -250,14 +261,17 @@ class _HomeShellState extends State<HomeShell> {
                 key: ValueKey(session.nickname),
                 session: session,
                 visits: _visits[3],
-                onUnread: (count) => _setUnread(messages: count))
+                onUnread: (count) => _listed(messages: count))
             : SignInPrompt(
                 session: session, title: '쪽지', text: '로그인하면 쪽지를 볼 수 있어요.'),
       ),
       ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.signedIn
-            ? MyProfileScreen(key: ValueKey(session.nickname), session: session)
+            ? MyProfileScreen(
+                key: ValueKey(session.nickname),
+                session: session,
+                visits: _visits[4])
             : SignInPrompt(
                 session: session,
                 title: '내 정보',

@@ -83,4 +83,33 @@ void main() {
     expect(find.byTooltip('알림 (안 읽음 3)'), findsOneWidget);
     expect(find.byTooltip('쪽지 (안 읽음 7)'), findsOneWidget);
   });
+
+  testWidgets('쪽지를 읽고 돌아오면 그 쪽지의 알림을 센 숫자도 줄어든다', (tester) async {
+    final (answers, asked) = await open(tester, tab: 3);
+    expect(find.byTooltip('알림 (안 읽음 1)'), findsOneWidget);
+    answers['GET /api/v1/messages/1'] = {
+      'id': 1,
+      'box': 'inbox',
+      'counterpart': '철수',
+      'title': '안녕하세요',
+      'content': '내용',
+      'sentAt': '2026-12-21 10:00:12',
+    };
+    await tester.tap(find.text('글 제목 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('안녕하세요'), findsOneWidget);
+
+    answers['GET /api/v1/messages'] = {'rows': <Object>[], 'unread': 0};
+    answers['GET /api/v1/notifications/unread-count'] = {'unread': 0};
+    asked.clear();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('알림'), findsOneWidget);
+    expect(find.byTooltip('쪽지'), findsOneWidget);
+    // 쪽지 수는 목록과 함께 오므로 따로 묻지 않습니다.
+    expect(asked, [
+      '/api/v1/messages?box=inbox&page=1',
+      '/api/v1/notifications/unread-count',
+    ]);
+  });
 }

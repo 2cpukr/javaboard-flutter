@@ -215,7 +215,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   /// 사진을 붙입니다. 너무 큰 사진은 줄입니다(처음 그대로 붙이려면 "파일").
   Future<void> _addPhotos({bool camera = false}) async {
-    setState(() => _adding = true);
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
     try {
       final photos = await (widget.pickPhotos ?? pickPhotos)(camera: camera);
       for (final photo in photos) {
