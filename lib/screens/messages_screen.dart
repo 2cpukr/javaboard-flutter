@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/count_tab.dart';
-import '../widgets/no_seconds.dart';
+import '../widgets/feed_row.dart';
+import '../widgets/message_tile.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/search_row.dart';
-import 'blocks_screen.dart';
+import '../widgets/word_text.dart';
 import 'message_screen.dart';
 import 'message_write_screen.dart';
 
@@ -28,10 +29,11 @@ class MessagesScreen extends StatefulWidget {
 
 class _MessagesScreenState extends State<MessagesScreen>
     with SingleTickerProviderStateMixin {
+  /// 쪽지함의 서버 이름, 탭 글자, 비었을 때의 말.
   static const _boxes = [
-    ('inbox', '받은 쪽지'),
-    ('sent', '보낸 쪽지'),
-    ('kept', '보관함')
+    ('inbox', '받은 쪽지', '받은 쪽지가 없습니다.'),
+    ('sent', '보낸 쪽지', '보낸 쪽지가 없습니다.'),
+    ('kept', '보관함', '보관한 쪽지가 없습니다.'),
   ];
   final _keys = [
     for (final _ in _boxes) GlobalKey<PagedListState<Map<String, dynamic>>>()
@@ -49,10 +51,14 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   /// 지금 찾는 조건(주소 뒤에 붙음). 적기만 하고 아직 찾지 않은 말은 넣지 않습니다.
   String _query = '';
+
+  /// 닉네임으로 찾고 있는지. 서버는 닉네임이 모두 같은 회원만 찾습니다.
+  bool _byNickname = false;
   int _unread = 0;
 
-  /// 쪽지함마다 목록 위의 안내(보관 기간·한도, 찾는 중이면 찾은 수).
-  final _notes = <String, String>{};
+  /// 쪽지함마다의 안내(보관 기간·한도)와, 찾는 중이면 찾은 수.
+  final _notices = <String, String>{};
+  final _found = <String, int>{};
 
   late final _tabs = TabController(length: _boxes.length, vsync: this)
     ..addListener(_tabChanged);
@@ -94,9 +100,16 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   void _find() {
     final q = _search.text.trim();
-    _query = q.isEmpty ? '' : '&field=$_field&q=${Uri.encodeQueryComponent(q)}';
-    setState(() => _picked = null);
-    _refreshAll();
+    setState(() {
+      _query =
+          q.isEmpty ? '' : '&field=$_field&q=${Uri.encodeQueryComponent(q)}';
+      _byNickname = q.isNotEmpty && _field == 'NICKNAME';
+      _found.clear();
+      _picked = null;
+    });
+    for (final key in _keys) {
+      key.currentState?.refresh();
+    }
   }
 
   Future<PageData<Map<String, dynamic>>> _load(String box, int page) async {
@@ -106,9 +119,10 @@ class _MessagesScreenState extends State<MessagesScreen>
     if (mounted && query == _query) {
       setState(() {
         _unread = (json['unread'] as num?)?.toInt() ?? 0;
-        _notes[box] = query.isEmpty
-            ? (json['notice'] as String?) ?? ''
-            : '검색 결과 ${json['total'] ?? 0}';
+        _notices[box] = (json['notice'] as String?) ?? '';
+        if (query.isNotEmpty) {
+          _found[box] = (json['total'] as num?)?.toInt() ?? 0;
+        }
       });
       widget.onUnread?.call(_unread);
     }
@@ -145,9 +159,16 @@ class _MessagesScreenState extends State<MessagesScreen>
               ? '쪽지 $count통을 지웠습니다.'
               : keep
                   ? '쪽지 $count통을 보관했습니다.'
-                  : '쪽지 $count통의 보관을 풀었습니다.');
+                  : '쪽지 $count통의 보관을 해제했습니다.');
+      // 이 쪽지함에서 없어지는 줄은 바로 빼고, 보던 자리에서 이어서 고를 수 있게 합니다.
+      final list = _keys[_tab].currentState;
+      if (list != null && (delete || _kept)) {
+        for (final row in list.items) {
+          if (ids.contains(row['id'])) list.remove(row);
+        }
+      }
       setState(() => _picked = null);
-      _refreshAll();
+      _renewAll();
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
@@ -157,12 +178,6 @@ class _MessagesScreenState extends State<MessagesScreen>
         final picked = _picked ??= {};
         if (!picked.remove(id)) picked.add(id);
       });
-
-  void _refreshAll() {
-    for (final key in _keys) {
-      key.currentState?.refresh();
-    }
-  }
 
   /// 보던 자리 그대로 다시 받습니다.
   void _renewAll() {
@@ -174,42 +189,60 @@ class _MessagesScreenState extends State<MessagesScreen>
   Future<void> _write() async {
     final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => MessageWriteScreen(session: widget.session)));
-    if (sent == true) _refreshAll();
+    if (sent == true) _renewAll();
   }
+
+  Future<void> _open(int id) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => MessageScreen(session: widget.session, id: id)));
+    _renewAll();
+  }
+
+  /// 목록 맨 아래의 안내. 오른쪽은 쓰기 버튼이 마지막 줄을 가리지 않게 비웁니다.
+  Widget _footer(String box) => Container(
+        constraints: const BoxConstraints(minHeight: 88),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 16, 88, 16),
+        child: WordText(_query.isEmpty ? _notices[box] ?? '' : '',
+            style: ArticleTile.metaStyle(context)),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final picked = _picked;
-    // 뒤로 가기는 고르는 중이면 고르기만 끝냅니다(다른 탭을 보는 중이면 빼고).
+    // 뒤로 가기는 고르는 중이면 고르기만, 찾는 중이면 찾기만 끝냅니다(다른 탭을 보는 중이면 빼고).
     return PopScope(
-      canPop: picked == null || !Visibility.of(context),
+      canPop: (picked == null && !_searching) || !Visibility.of(context),
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _picked = null);
+        if (popped) return;
+        picked == null ? _closeSearch() : setState(() => _picked = null);
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: _picked == null
+          leading: picked == null
               ? null
               : IconButton(
                   tooltip: '고르기 끝내기',
                   icon: const Icon(Icons.close),
                   onPressed: () => setState(() => _picked = null)),
-          title: Text(_picked == null ? '쪽지' : '${_picked!.length}통 선택'),
-          actions: _picked != null
+          title: picked == null
+              ? const Text('쪽지')
+              : Text('${picked.length}',
+                  semanticsLabel: '고른 쪽지 ${picked.length}'),
+          actions: picked != null
               ? [
                   TextButton(onPressed: _pickAll, child: const Text('모두')),
-                  TextButton(
-                      onPressed: picked!.isEmpty
-                          ? null
-                          : () => _doPicked(delete: false),
-                      child: Text(_kept ? '보관 해제' : '보관')),
                   if (!_kept)
                     TextButton(
                         onPressed: picked.isEmpty
                             ? null
                             : () => _doPicked(delete: true),
                         child: const Text('삭제')),
+                  TextButton(
+                      onPressed: picked.isEmpty
+                          ? null
+                          : () => _doPicked(delete: false),
+                      child: Text(_kept ? '보관 해제' : '보관')),
                 ]
               : [
                   SearchToggle(
@@ -223,14 +256,6 @@ class _MessagesScreenState extends State<MessagesScreen>
                     icon: const Icon(Icons.checklist),
                     onPressed: () => setState(() => _picked = {}),
                   ),
-                  IconButton(
-                    tooltip: '차단한 회원',
-                    icon: const Icon(Icons.block),
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                BlocksScreen(session: widget.session))),
-                  ),
                 ],
           bottom: PreferredSize(
             preferredSize:
@@ -239,89 +264,57 @@ class _MessagesScreenState extends State<MessagesScreen>
               if (_searching)
                 SearchRow(
                     controller: _search,
+                    hint: _field == 'NICKNAME' ? '닉네임 전체' : '검색어',
                     fields: _fields,
                     field: _field,
                     onField: (field) => setState(() => _field = field),
                     onFind: _find),
-              TabBar(controller: _tabs, tabs: [
-                for (final box in _boxes)
-                  CountTab(box.$2, count: box.$1 == 'inbox' ? _unread : 0),
-              ]),
+              TabBar(
+                controller: _tabs,
+                // 글자를 키운 작은 폰에서도 이름과 안 읽은 수가 다 보이게.
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                tabs: [
+                  for (final (box, label, _) in _boxes)
+                    CountTab(label, count: box == 'inbox' ? _unread : 0),
+                ],
+              ),
             ]),
           ),
         ),
-        floatingActionButton: FloatingActionButton(
-          tooltip: '쪽지 쓰기',
-          onPressed: _write,
-          child: const Icon(Icons.edit),
-        ),
+        // 고르는 중에는 쓰지 않으므로 줄을 가리지 않게 치웁니다.
+        floatingActionButton: picked != null
+            ? null
+            : FloatingActionButton(
+                tooltip: '쪽지 쓰기',
+                onPressed: _write,
+                child: const Icon(Icons.edit),
+              ),
         body: TabBarView(controller: _tabs, children: [
-          for (final (i, box) in _boxes.indexed)
+          for (final (i, (box, _, empty)) in _boxes.indexed)
             PagedList<Map<String, dynamic>>(
               key: _keys[i],
-              emptyText: '쪽지가 없습니다.',
-              header: (_notes[box.$1] ?? '').isEmpty
+              emptyText: _byNickname
+                  ? '찾은 쪽지가 없습니다.\n닉네임은 빠짐없이 써야 찾습니다.'
+                  : _query.isNotEmpty
+                      ? '찾은 쪽지가 없습니다.'
+                      : empty,
+              header: _found[box] == null
                   ? null
-                  : Container(
-                      width: double.infinity,
-                      color: theme.colorScheme.surfaceContainerLow,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      child: Text(_notes[box.$1]!,
-                          style: theme.textTheme.bodySmall),
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Text('검색 결과 ${_found[box]}',
+                          style: ArticleTile.metaStyle(context)),
                     ),
-              load: (page) => _load(box.$1, page),
-              itemBuilder: (context, row) {
-                final received = row['received'] == true;
-                final unread = received && row['readAt'] == null;
+              footer: _footer(box),
+              load: (page) => _load(box, page),
+              itemBuilder: (_, row) {
                 final id = (row['id'] as num).toInt();
-                return ListTile(
-                  selected: _picked?.contains(id) ?? false,
-                  selectedTileColor: theme.colorScheme.primaryContainer
-                      .withValues(alpha: 0.35),
+                return MessageTile(
+                  row,
+                  inKept: box == 'kept',
+                  picked: picked?.contains(id),
+                  onTap: () => picked == null ? _open(id) : _pick(id),
                   onLongPress: () => _pick(id),
-                  leading: _picked != null
-                      ? Checkbox(
-                          value: _picked!.contains(id),
-                          onChanged: (_) => _pick(id))
-                      : Icon(
-                          received ? Icons.mail_outline : Icons.send_outlined,
-                          color: unread
-                              ? theme.colorScheme.primary
-                              : theme.hintColor,
-                          semanticLabel: received
-                              ? (unread ? '받은 쪽지, 안 읽음' : '받은 쪽지')
-                              : '보낸 쪽지',
-                        ),
-                  title: Text(
-                    (row['title'] as String?) ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontWeight:
-                            unread ? FontWeight.w600 : FontWeight.normal),
-                  ),
-                  subtitle: Text(
-                    '${row['fromSite'] == true ? '[사이트] ' : ''}${row['counterpart'] ?? ''} · ${row['sentAt'] ?? ''}'
-                    '${received ? '' : row['readAt'] == null ? ' · 안 읽음' : ' · 읽음 ${noSeconds(row['readAt'])}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: row['kept'] == true
-                      ? Icon(Icons.bookmark,
-                          size: 18,
-                          color: theme.hintColor,
-                          semanticLabel: '보관함')
-                      : null,
-                  onTap: () async {
-                    if (_picked != null) return _pick(id);
-                    await Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => MessageScreen(
-                          session: widget.session,
-                          id: (row['id'] as num).toInt()),
-                    ));
-                    _renewAll();
-                  },
                 );
               },
             ),

@@ -249,6 +249,25 @@ class FakeServer {
           'unread': 120,
           'notice': '쪽지는 2년이 지나면 자동으로 지워집니다. 남겨 둘 쪽지는 보관하세요.',
         });
+      case '/api/v1/messages/1':
+        return json({
+          'id': 1,
+          'box': 'inbox',
+          'counterpart': longNickname,
+          'counterpartNickname': longNickname,
+          'title': title,
+          'content': '쪽지 내용입니다. ' * 20,
+          'sentAt': '2026-12-21 10:00:12',
+          'kept': true,
+          'canAnswer': true,
+          'reportable': true,
+          'blockable': true,
+        });
+      case '/api/v1/messages/recipients/check':
+        return json({
+          'nickname': req.url.queryParameters['nickname'],
+          'available': true,
+        });
       case '/api/v1/messages/compose':
         // 진짜 서버처럼 받는 사람은 to나 toKey, 답장 제목과 이전 내용은 reply를 줬을 때만 넣습니다.
         final to = req.url.queryParameters['to'];

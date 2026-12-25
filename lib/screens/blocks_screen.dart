@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 
@@ -27,7 +28,12 @@ class _BlocksScreenState extends State<BlocksScreen> {
   void initState() {
     super.initState();
     _loadCheck();
-    _run(() => widget.session.api.get('/api/v1/messages/blocks'));
+    _load();
+  }
+
+  Future<void> _load() {
+    if (_error != null) setState(() => _error = null);
+    return _run(() => widget.session.api.get('/api/v1/messages/blocks'));
   }
 
   @override
@@ -48,10 +54,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
     try {
       final json = await request();
       if (mounted) {
-        setState(() {
-          _blocks = (json as List).cast<Map<String, dynamic>>();
-          _error = null;
-        });
+        setState(() => _blocks = (json as List).cast<Map<String, dynamic>>());
       }
     } catch (e) {
       if (!mounted) return;
@@ -172,7 +175,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('차단한 회원')),
       body: _error != null
-          ? Center(child: Text('$_error'))
+          ? Center(child: OpenFailure(_error!, onRetry: _load))
           : blocks == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../widgets/no_seconds.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 
 /// AI 앱 연결(웹 마이페이지의 "AI 앱(MCP)" 상자와 같음): 내 글을 AI 앱에 보이지 않기, 연결 주소, 연결된 앱 끊기.
@@ -38,15 +39,11 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final card =
           await widget.api.get(AiAppsScreen.path) as Map<String, dynamic>;
-      if (mounted) {
-        setState(() {
-          _card = card;
-          _error = null;
-        });
-      }
+      if (mounted) setState(() => _card = card);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -85,10 +82,7 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('AI 앱 연결')),
         body: _card == null
-            ? Center(
-                child: _error == null
-                    ? const CircularProgressIndicator()
-                    : Text('$_error'))
+            ? LoadingBody(error: _error, onRetry: _load)
             : _content(context, _card!),
       );
 

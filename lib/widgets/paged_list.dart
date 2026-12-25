@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'open_failure.dart';
+
 /// 서버가 준 한 페이지: 줄 목록과 지금·전체 페이지.
 typedef PageData<T> = ({List<T> items, int page, int totalPages});
 
@@ -12,6 +14,7 @@ class PagedList<T> extends StatefulWidget {
     required this.itemBuilder,
     required this.emptyText,
     this.header,
+    this.footer,
   });
 
   /// [page](1부터)를 불러옵니다.
@@ -21,6 +24,9 @@ class PagedList<T> extends StatefulWidget {
 
   /// 목록 맨 위에 두는 것(잔액, 안내 등).
   final Widget? header;
+
+  /// 끝까지 불러온 목록의 맨 아래에 두는 것(보관 기간 안내 등).
+  final Widget? footer;
 
   @override
   State<PagedList<T>> createState() => PagedListState<T>();
@@ -140,17 +146,16 @@ class PagedListState<T> extends State<PagedList<T>> {
                 child: Center(child: CircularProgressIndicator()),
               );
             }
-            final text = _error != null
-                ? '$_error'
-                : _items.isEmpty
-                    ? widget.emptyText
-                    : null;
-            return text == null
-                ? const SizedBox(height: 24)
-                : Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(text, textAlign: TextAlign.center),
-                  );
+            if (_error != null) return OpenFailure(_error!, onRetry: _more);
+            final footer = _page >= _totalPages ? widget.footer : null;
+            return Column(children: [
+              if (_items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(widget.emptyText, textAlign: TextAlign.center),
+                ),
+              footer ?? const SizedBox(height: 24),
+            ]);
           },
         ),
       ),
@@ -169,9 +174,10 @@ PageData<Map<String, dynamic>> pageOf(Object? json, {String rows = 'rows'}) {
   );
 }
 
-/// 화면 아래에 짧은 안내를 띄웁니다.
-void toast(BuildContext context, String text) =>
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+/// 화면 아래에 짧은 안내를 띄웁니다. 앞의 안내가 남아 있으면 바로 바꿉니다(여러 번 하면 밀리지 않게).
+void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
+  ..clearSnackBars()
+  ..showSnackBar(SnackBar(content: Text(text)));
 
 /// 예/아니오를 묻습니다. [action]은 확인 버튼 글자.
 Future<bool> confirm(BuildContext context, String question,

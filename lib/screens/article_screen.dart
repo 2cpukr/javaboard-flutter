@@ -113,9 +113,15 @@ class _ArticleScreenState extends State<ArticleScreen> {
   Future<void> _logIn() async {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => LoginScreen(session: widget.session)));
-    if (!mounted || !widget.session.signedIn) return;
+    if (mounted && widget.session.signedIn) await _reopen();
+  }
+
+  Future<void> _reopen() async {
     setState(() => _error = null);
-    await Future.wait([_load(), _loadBoard()]);
+    await Future.wait([
+      _load(find: _article == null ? widget.commentId : null),
+      _loadBoard(),
+    ]);
   }
 
   /// 이 게시판의 글 목록으로.
@@ -503,6 +509,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       body: _error != null
           ? Center(
               child: OpenFailure(_error!,
+                  onRetry: _reopen,
                   onLogIn: widget.session.signedIn ? null : _logIn))
           : article == null
               ? const Center(child: CircularProgressIndicator())

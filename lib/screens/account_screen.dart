@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/no_seconds.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import 'owner_check_screen.dart';
@@ -79,6 +80,7 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final view = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
       int? signatureMax;
@@ -306,7 +308,7 @@ class _AccountScreenState extends State<AccountScreen>
     return Scaffold(
       appBar: AppBar(title: const Text('계정 정보')),
       body: _error != null
-          ? Center(child: Text('$_error'))
+          ? Center(child: OpenFailure(_error!, onRetry: _load))
           : view == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(

@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
@@ -55,14 +56,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _load() async {
+    if (_loadError != null) setState(() => _loadError = null);
     try {
       final json = await widget.session.api.get('/api/v1/auth/register')
           as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() {
-        _form = SignupForm.from(json);
-        _loadError = null;
-      });
+      setState(() => _form = SignupForm.from(json));
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
@@ -220,15 +219,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_form == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('회원가입')),
-        body: Center(
-          child: _loadError == null
-              ? const CircularProgressIndicator()
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('가입 화면을 불러오지 못했습니다.\n$_loadError',
-                      textAlign: TextAlign.center),
-                  TextButton(onPressed: _load, child: const Text('다시 시도')),
-                ]),
-        ),
+        body: LoadingBody(error: _loadError, onRetry: _load),
       );
     }
     return Scaffold(

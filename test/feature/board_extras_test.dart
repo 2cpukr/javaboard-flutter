@@ -130,11 +130,7 @@ void main() {
             }, sent: sent)));
 
     await open(false);
-    await tester.tap(find.byTooltip('쪽지 메뉴'));
-    await tester.pumpAndSettle();
-    expect(find.text('신고'), findsNothing);
-    await tester.tapAt(const Offset(20, 700));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('쪽지 메뉴'), findsNothing);
 
     await open(true);
     await tester.tap(find.byTooltip('쪽지 메뉴'));

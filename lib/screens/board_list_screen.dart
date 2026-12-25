@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/feed_row.dart';
+import '../widgets/open_failure.dart';
 import 'article_list_screen.dart';
 import 'home_data.dart';
 import 'search_screen.dart';
@@ -44,13 +45,10 @@ class BoardListScreen extends StatelessWidget {
           builder: (context, boards) => FutureBuilder<HomePosts?>(
             future: data.home,
             builder: (context, home) {
-              if (boards.hasError) {
+              if (boards.hasError &&
+                  boards.connectionState == ConnectionState.done) {
                 return ListView(children: [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('게시판을 불러오지 못했습니다.\n${boards.error}',
-                        textAlign: TextAlign.center),
-                  ),
+                  OpenFailure(boards.error!, onRetry: onReload),
                 ]);
               }
               // 이름만 먼저 나왔다가 글 제목이 끼어들지 않게 둘 다 기다립니다(새 글은 못 받아도 이름은 보임).

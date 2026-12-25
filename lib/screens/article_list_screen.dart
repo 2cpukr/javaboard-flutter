@@ -536,15 +536,17 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       onWeb: () => openPolicy(widget.session.api,
                           '/boards/${widget.board.code}/contact'));
                 }
-                if (_error != null) {
-                  return OpenFailure(_error!,
-                      onLogIn: widget.session.signedIn ? null : _logIn);
-                }
                 if (_loading) {
                   return const Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(child: CircularProgressIndicator()),
                   );
+                }
+                if (_error != null) {
+                  return OpenFailure(_error!,
+                      // 검색어가 짧다는 말에는 다시 받을 것이 없습니다.
+                      onRetry: _error is String ? null : _more,
+                      onLogIn: widget.session.signedIn ? null : _logIn);
                 }
                 return rows.isEmpty
                     ? const Padding(

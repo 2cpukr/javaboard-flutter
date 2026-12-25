@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/member_name.dart';
+import '../widgets/open_failure.dart';
 
 /// 회원 순위: 지난주·지난달의 포인트, 게시글, 댓글 순위를 탭으로 나눠 봅니다(동점은 같은 순위).
 class RankingsScreen extends StatefulWidget {
@@ -50,16 +51,13 @@ class _RankingsScreenState extends State<RankingsScreen> {
           child: FutureBuilder<dynamic>(
             future: _ranking,
             builder: (context, snap) {
-              if (snap.hasError) {
-                return Center(
-                    child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text('${snap.error}', textAlign: TextAlign.center),
-                ));
-              }
               final json = snap.data as Map<String, dynamic>?;
-              const waiting = Center(child: CircularProgressIndicator());
-              if (json == null) return waiting;
+              if (json == null) {
+                return LoadingBody.of(snap,
+                    onRetry: () => setState(() {
+                          _ranking = _load()..ignore();
+                        }));
+              }
               if (json['from'] == null) {
                 return const Center(child: Text('아직 집계한 순위가 없습니다.'));
               }
@@ -76,7 +74,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
                   Expanded(
                     // 기간을 바꾸는 동안에도 탭은 그대로 두어 보던 순위가 이어집니다.
                     child: snap.connectionState != ConnectionState.done
-                        ? waiting
+                        ? const Center(child: CircularProgressIndicator())
                         : TabBarView(children: [
                             for (final board in boards)
                               _places(theme, board, days),
