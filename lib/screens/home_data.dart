@@ -17,7 +17,7 @@ class HomeData {
   late Future<List<BoardGroup>> boards;
   late final favorites = FavoritePosts(session);
 
-  /// 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다.
+  /// 받은 지 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다(테스트에서 바꿈).
   static var keepFor = const Duration(minutes: 10);
 
   /// 첫 화면 글을 받은 때.
@@ -136,7 +136,7 @@ class RecentPosts extends ChangeNotifier {
   bool get failed => _failed;
   bool _failed = false;
 
-  /// [renew]가 위에 더한 글 수.
+  /// [renew]가 알릴 때 맨 위에 더한 글 수. 그 밖에는 0.
   int get added => _added;
   int _added = 0;
 
