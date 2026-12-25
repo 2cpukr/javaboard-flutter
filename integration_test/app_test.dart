@@ -90,7 +90,7 @@ void main() {
 
     // 웹편집기 게시판: 새 글을 쓰면 폰의 웹뷰에 서버의 편집기가 진짜로 열립니다(열려야 "완료"를
     // 누를 수 있음). 웹뷰 안의 글자는 여기서 칠 수 없어, 나와서 간단히 씁니다.
-    await tester.pageBack();
+    await tester.tapOn(find.byType(BackButton));
     await tester.tapOn(find.text('앱 편집기 게시판'));
     await tester.tapOn(find.byTooltip('글쓰기'));
     await tester.see(find.byWidgetPredicate((w) =>
@@ -98,12 +98,14 @@ void main() {
         w.enabled &&
         w.child is Text &&
         (w.child! as Text).data == '완료'));
+    // 편집기 위에서 쓴 제목은 나와서도 그대로입니다.
+    await tester.type('제목', '$title 편집기');
     await tester.tapOn(find.text('완료'));
     await tester.tapOn(find.text('간단히'));
-    await tester.type('제목', '$title 편집기');
     await tester.type('내용', body);
     await tester.tapOn(find.text('올리기'));
     await tester.see(find.text(body, findRichText: true));
+    await tester.see(find.textContaining('$title 편집기', findRichText: true));
   });
 }
 

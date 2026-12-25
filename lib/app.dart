@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api/api_client.dart';
 import 'api/app_version.dart';
@@ -68,6 +69,10 @@ class JavaboardApp extends StatelessWidget {
     return MaterialApp(
       title: config.appName,
       theme: config.themeOrDefault,
+      // 오려두기·복사·뒤로 같은 Flutter의 기본 글자도 한국어로.
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // 점검 중이거나 꼭 업데이트해야 하면 그 안내만 보여 줍니다.
       home: ListenableBuilder(
         listenable: session,

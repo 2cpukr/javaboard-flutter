@@ -1,24 +1,26 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../photo_fit.dart';
+import '../photo_pick.dart';
 import '../photo_turn.dart';
 import '../widgets/editor_web.dart';
 import '../widgets/error_bar.dart';
+import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
 import 'editor_screen.dart';
 
-/// 글쓰기·답글·수정 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(서식, 본문 속 사진)
+/// 글쓰기·답글·수정 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(제목, 서식, 본문 속 사진)
 /// "간단히"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠 때는 간단히로 시작합니다.
-/// 사진·파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
+/// 사진과 파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
 class ArticleWriteScreen extends StatefulWidget {
   const ArticleWriteScreen({
     super.key,
@@ -28,6 +30,7 @@ class ArticleWriteScreen extends StatefulWidget {
     this.replyTo,
     this.editing,
     this.editorWeb = WebViewEditor.new,
+    this.pickPhotos,
     this.pickFiles,
   });
 
@@ -44,7 +47,8 @@ class ArticleWriteScreen extends StatefulWidget {
   /// 편집기 화면을 여는 웹뷰(시험에서 바꿈).
   final EditorWebMaker editorWeb;
 
-  /// 붙일 파일을 고릅니다(시험에서 바꿈).
+  /// 붙일 사진을 고르거나([camera]면) 찍습니다. 파일은 [pickFiles](둘 다 시험에서 바꿈).
+  final Future<List<UploadFile>> Function({required bool camera})? pickPhotos;
   final Future<List<UploadFile>> Function()? pickFiles;
 
   @override
@@ -71,6 +75,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   final _removed = <int>{};
   bool _busy = false;
   bool _uploading = false;
+
+  /// 고른 사진을 붙이는 중(큰 사진은 줄이느라 잠깐 걸림). 다 붙어야 올릴 수 있습니다.
+  bool _adding = false;
   final _fileButton = GlobalKey();
   String? _error;
 
@@ -190,6 +197,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             api: widget.session.api,
             form: _editorForm!,
             doc: _rich!.doc,
+            heading: _heading,
+            title: _title,
             web: widget.editorWeb)));
     if (text != null && mounted) setState(() => _rich = text);
   }
@@ -204,16 +213,23 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (mounted) setState(() => _files.addAll(files));
   }
 
-  Future<void> _takePhoto() async {
+  /// 사진을 붙입니다. 너무 큰 사진은 줄입니다(처음 그대로 붙이려면 "파일").
+  Future<void> _addPhotos({bool camera = false}) async {
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
     try {
-      final photo = await ImagePicker().pickImage(source: ImageSource.camera);
-      if (photo == null) return;
-      final bytes = await photo.readAsBytes();
-      if (mounted) {
-        setState(() => _files.add(UploadFile(photo.name, bytes)));
+      final photos = await (widget.pickPhotos ?? pickPhotos)(camera: camera);
+      for (final photo in photos) {
+        final ready = await fitPhoto(photo);
+        if (!mounted) return;
+        setState(() => _files.add(ready));
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = '카메라를 쓸 수 없습니다. 카메라 권한을 확인해 주세요.');
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _adding = false);
     }
   }
 
@@ -359,7 +375,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
-              onPressed: _busy ? null : _submit,
+              onPressed: _busy || _adding ? null : _submit,
               child: Text(_uploading
                   ? '올리는 중…'
                   : _editing != null
@@ -410,13 +426,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
         ),
-      TextField(
-        controller: _title,
-        maxLength: 200,
-        decoration:
-            const InputDecoration(label: RequiredLabel('제목'), counterText: ''),
-        textInputAction: TextInputAction.next,
-      ),
+      TitleField(_title),
       const SizedBox(height: 12),
       if (widget.board.editor)
         Padding(
@@ -472,18 +482,21 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           onChanged: _busy ? null : (v) => setState(() => _secret = v),
         ),
       const SizedBox(height: 8),
-      Wrap(spacing: 8, children: [
-        OutlinedButton.icon(
-          key: _fileButton,
-          onPressed: _busy ? null : _pickFiles,
-          icon: const Icon(Icons.attach_file),
-          label: const Text('사진·파일'),
-        ),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : _takePhoto,
-          icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('사진 찍기'),
-        ),
+      Wrap(key: _fileButton, spacing: 8, children: [
+        for (final (icon, label, add) in [
+          (Icons.image_outlined, '사진', _addPhotos),
+          (
+            Icons.photo_camera_outlined,
+            '사진 찍기',
+            () => _addPhotos(camera: true)
+          ),
+          (Icons.attach_file, '파일', _pickFiles),
+        ])
+          OutlinedButton.icon(
+            onPressed: _busy || _adding ? null : add,
+            icon: Icon(icon),
+            label: Text(label),
+          ),
       ]),
       for (final file in kept)
         ListTile(
@@ -520,7 +533,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           ]),
         ),
       const RequiredNote(),
-      if (_busy)
+      if (_busy || _adding)
         const Padding(
           padding: EdgeInsets.all(16),
           child: Center(child: CircularProgressIndicator()),

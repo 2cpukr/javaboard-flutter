@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,6 +20,7 @@ import '../widgets/paged_list.dart';
 import '../widgets/poll_panel.dart';
 import '../widgets/read_mark.dart';
 import '../widgets/report_dialog.dart';
+import '../widgets/row_finder.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
@@ -41,6 +44,7 @@ class ArticleScreen extends StatefulWidget {
     this.boardName = '',
     this.board,
     this.fromList = false,
+    this.commentId,
   });
 
   /// 게시판 정보(글 목록에서 올 때). 없으면 이 화면이 불러옵니다.
@@ -55,6 +59,9 @@ class ArticleScreen extends StatefulWidget {
 
   /// 이 게시판의 글 목록에서 열었는지(게시판 이름을 누르면 그 목록으로 돌아감).
   final bool fromList;
+
+  /// 이 댓글의 자리를 바로 보입니다(알림이나 내 댓글에서 올 때).
+  final int? commentId;
 
   @override
   State<ArticleScreen> createState() => _ArticleScreenState();
@@ -82,7 +89,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(find: widget.commentId);
     if (_board == null) _loadBoard();
   }
 
@@ -91,7 +98,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (mounted) setState(() => _board = board);
   }
 
+  @override
+  void dispose() {
+    _finder.dispose();
+    _commentFocus.dispose();
+    super.dispose();
+  }
+
   void _toast(String text) => toast(context, text);
+
+  late final _finder = RowFinder()..addListener(() => setState(() {}));
 
   /// 로그인하고 돌아오면 이 글과 내 권한을 다시 받습니다.
   Future<void> _logIn() async {
@@ -105,7 +121,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
   /// 이 게시판의 글 목록으로.
   void _openBoard() {
     final navigator = Navigator.of(context);
-    if (widget.fromList) return navigator.pop();
+    if (widget.fromList) {
+      navigator.maybePop();
+      return;
+    }
     navigator.push(MaterialPageRoute(
         builder: (_) =>
             ArticleListScreen(session: widget.session, board: _boardItem)));
@@ -209,6 +228,28 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  final _commentFocus = FocusNode();
+
+  /// 댓글 칸에 쓰던 것이 있는지. 있으면 버리기 전에 묻습니다.
+  bool _typed = false;
+
+  Future<bool> _dropTyped() async =>
+      !_typed ||
+      await confirm(context, '쓰던 댓글을 버릴까요?', action: '버리기', keep: '계속 쓰기');
+
+  /// 댓글 칸에서 [replyTo]에 답글을 쓰거나 [editing]을 고칩니다. 새 댓글로 쓰던 글은 답글로 이어지고,
+  /// 고치던 글은 이어지지 않습니다.
+  Future<void> _writeComment({Comment? replyTo, Comment? editing}) async {
+    final keeps = _editing == null && editing == null;
+    if (!keeps && !await _dropTyped() || !mounted) return;
+    setState(() {
+      _typed = keeps && _typed;
+      _replyTo = replyTo;
+      _editing = editing;
+    });
+    _commentFocus.requestFocus();
+  }
+
   final _once = RequestKey();
 
   /// 댓글을 보냅니다(새 댓글, 답글, 수정). 실패하면 이유를 던집니다.
@@ -216,6 +257,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       String content, bool secret, CommentMedia media) async {
     final api = widget.session.api;
     final editing = _editing;
+    var id = editing?.id;
     if (editing != null) {
       await api.put('$_path/comments/${editing.id}',
           {'content': content, 'secret': secret});
@@ -227,18 +269,22 @@ class _ArticleScreenState extends State<ArticleScreen> {
         if (media.videoUrl != null) 'videoUrl': media.videoUrl,
       };
       final photo = media.photo;
-      await (photo == null
+      final sent = await (photo == null
           ? api.postOnce(_once, '$_path/comments', comment)
           : api.sendWithFiles(
               'POST', '$_path/comments', 'comment', comment, [photo],
               fileField: 'photo', once: _once));
+      id = ((sent as Map?)?['id'] as num?)?.toInt();
     }
     if (!mounted) return;
+    _commentFocus.unfocus();
     setState(() {
+      _typed = false;
       _replyTo = null;
       _editing = null;
     });
-    await _load();
+    // 댓글 칸은 바로 비우고, 보낸 댓글은 받는 대로 보입니다.
+    unawaited(_load(find: id));
   }
 
   /// 지난번에 이 글을 읽었을 때의 기록. 이번에 들어와 있는 동안 그대로 두고, 그 뒤의 댓글에 "N"을 붙입니다.
@@ -275,29 +321,46 @@ class _ArticleScreenState extends State<ArticleScreen> {
   /// 당겨서 새로 고침: 지금까지 보던 댓글은 모두 본 것입니다.
   Future<void> _refresh() {
     _opened = false;
+    _commentPage = 1;
     return _load();
   }
 
-  Future<void> _load() async {
+  /// 글과 댓글을 받습니다. 댓글은 지금까지 연 쪽까지, [find]가 있으면 그 댓글이 나올 때까지 받아 한 번에
+  /// 바꾸므로 보던 자리가 그대로입니다. [find]는 찾으면 그 자리를 보입니다.
+  Future<void> _load({int? find}) async {
     try {
       final json = await widget.session.api.get(_path) as Map<String, dynamic>;
-      if (!mounted) return;
       final article = ArticleDetail.from(json);
+      var page = article.comments;
+      final comments = [...page.items];
+      bool missing() => find != null && comments.every((c) => c.id != find);
+      while (mounted &&
+          page.hasMore &&
+          (page.current < _commentPage || missing())) {
+        page = await _commentsOf(page.current + 1);
+        comments.addAll(page.items);
+      }
+      if (!mounted) return;
       setState(() {
         _article = article;
         _scrapped = article.scrapped;
         _comments
           ..clear()
-          ..addAll(article.comments.items);
-        _commentPage = article.comments.current;
-        _commentPages = article.comments.total;
+          ..addAll(comments);
+        _commentPage = page.current;
+        _commentPages = page.total;
         _error = null;
         _markRead(article.comments.count);
       });
+      if (find != null && !missing()) unawaited(_finder.show(find));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
+
+  Future<CommentPage> _commentsOf(int page) async => CommentPage.from(
+      await widget.session.api.get('$_path/comments?page=$page')
+          as Map<String, dynamic>);
 
   /// 질문답변: 이 댓글을 답변으로 채택합니다(한 번만).
   Future<void> _choose(Comment c) async {
@@ -317,11 +380,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (_loadingComments || _commentPage >= _commentPages) return;
     setState(() => _loadingComments = true);
     try {
-      final json = await widget.session.api
-              .get('$_path/comments?page=${_commentPage + 1}')
-          as Map<String, dynamic>;
-      if (!mounted) return;
-      final page = CommentPage.from(json);
+      final page = await _commentsOf(_commentPage + 1);
+      // 그새 글을 다시 받아 이미 들어 있으면 두 번 넣지 않습니다.
+      if (!mounted || page.current != _commentPage + 1) return;
       setState(() {
         _comments.addAll(page.items);
         _commentPage = page.current;
@@ -336,7 +397,17 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+        canPop: !_typed,
+        onPopInvokedWithResult: (popped, _) async {
+          if (!popped && await _dropTyped() && context.mounted) {
+            Navigator.of(context).pop();
+          }
+        },
+        child: _screen(context),
+      );
+
+  Widget _screen(BuildContext context) {
     final theme = Theme.of(context);
     final article = _article;
     final board = _boardItem;
@@ -412,7 +483,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
               ? null
               : article.canComment
                   ? CommentBox(
-                      key: ValueKey('${_replyTo?.id}/${_editing?.id}'),
+                      key: ValueKey(_editing?.id),
+                      focusNode: _commentFocus,
                       replyTo: _replyTo,
                       editing: _editing,
                       secretChoice: _board?.secretComments ?? false,
@@ -420,9 +492,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       videos: _board?.commentVideos ?? false,
                       maxLength: widget.session.maxCommentLength,
                       onCancel: () => setState(() {
+                        _typed = _editing == null && _typed;
                         _replyTo = null;
                         _editing = null;
                       }),
+                      onTyped: (typed) => setState(() => _typed = typed),
                       onSend: _sendComment,
                     )
                   : null,
@@ -436,10 +510,13 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   onRefresh: _refresh,
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) {
-                      if (n.metrics.extentAfter < 400) _moreComments();
+                      if (n.metrics.extentAfter < 400 && !_finder.seeking) {
+                        _moreComments();
+                      }
                       return false;
                     },
                     child: ListView(
+                      controller: _finder.scroll,
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(16),
                       children: [
@@ -608,14 +685,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       if (!c.mine && !c.hidden && !c.deleted && SkinPanel.canChoose(skin))
         ('choose', '채택', () => _choose(c)),
       if (c.mine && !c.hidden) ...[
-        (
-          'edit',
-          '수정',
-          () => setState(() {
-                _replyTo = null;
-                _editing = c;
-              })
-        ),
+        ('edit', '수정', () => _writeComment(editing: c)),
         ('delete', '삭제', () => _deleteComment(c)),
       ],
       if (!c.mine && !c.hidden && _canReport)
@@ -626,8 +696,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               context, widget.session.api, '$_path/comments/${c.id}/report')
         ),
     ];
-    return Container(
-      margin: EdgeInsets.only(left: c.reply ? 20 : 0),
+    final row = Container(
       padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 3 : 10, 0, 10),
       decoration: BoxDecoration(
         border: Border(
@@ -685,10 +754,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 _CommentIcon(
                   icon: Icons.reply,
                   tooltip: '답글',
-                  onTap: () => setState(() {
-                    _editing = null;
-                    _replyTo = c;
-                  }),
+                  onTap: () => _writeComment(replyTo: c),
                 ),
               if (menu.isNotEmpty)
                 PopupMenuButton<String>(
@@ -726,6 +792,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
             CommentVideoView(api: widget.session.api, video: c.video!),
         ],
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(left: c.reply ? 20 : 0),
+      child: _finder.mark(context, c.id, row),
     );
   }
 }

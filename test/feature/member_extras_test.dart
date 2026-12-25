@@ -255,11 +255,9 @@ void main() {
             'POST /api/v1/me/sign-ins/end-others': null,
           }, sent: sent)));
       expect(find.text('AI 앱 연결'), findsNothing, reason: '사이트가 닫아 둠');
-      final button = find.text('다른 기기 모두 로그아웃');
-      await tester.scrollUntilVisible(button, 200,
-          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.text('로그인 기록'));
       await tester.pumpAndSettle();
-      await tester.tap(button);
+      await tester.tap(find.text('다른 기기 모두 로그아웃'));
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
       await tester.tap(find.text('모두 로그아웃'));
@@ -277,9 +275,6 @@ void main() {
             ...profile,
             'GET /api/v1/me/ai': {'hidden': false, 'apps': false},
           })));
-      await tester.scrollUntilVisible(find.text('AI 앱 연결'), 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.pumpAndSettle();
       await tester.tap(find.text('AI 앱 연결'));
       await tester.pumpAndSettle();
       expect(find.byType(AiAppsScreen), findsOneWidget);

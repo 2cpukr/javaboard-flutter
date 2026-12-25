@@ -10,6 +10,8 @@ import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/comment_box.dart';
 import 'package:javaboard_app/widgets/comment_media.dart';
 
+import '../support/photos.dart';
+
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
       body == null ? const [] : utf8.encode(jsonEncode(body)),
       status,
@@ -108,8 +110,12 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Column(children: [
-          CommentBox(onSend: (_, __, ___) async {}, onCancel: () {}),
           CommentBox(
+              focusNode: FocusNode(),
+              onSend: (_, __, ___) async {},
+              onCancel: () {}),
+          CommentBox(
+              focusNode: FocusNode(),
               photos: true,
               videos: true,
               editing: const Comment(
@@ -134,9 +140,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: CommentBox(
+          focusNode: FocusNode(),
           photos: true,
           videos: true,
-          pickPhoto: () async => const UploadFile('a.png', [1, 2, 3]),
+          pickPhoto: () async => UploadFile('a.png', pngPhoto),
           onSend: (_, __, m) async => media = m,
           onCancel: () {},
         ),

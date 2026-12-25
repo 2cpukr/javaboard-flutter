@@ -44,10 +44,14 @@ class _HomeShellState extends State<HomeShell> {
   late final _opened = <int>{widget.initialTab};
   final _pages = List.generate(5, (_) => GlobalKey());
 
+  /// 알림·쪽지·내 정보 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그 화면이 새것을 받습니다.
+  final _visits = {2: _Bell(), 3: _Bell(), 4: _Bell()};
+  late final AppLifecycleListener _life;
+
   StreamSubscription<PushMessage>? _pushes;
 
-  int _unreadMessages = 0;
-  int _unreadNotifications = 0;
+  /// 아래 아이콘의 숫자(안 읽은 알림·쪽지).
+  var _unread = (notifications: 0, messages: 0);
 
   /// 지금 보이는 글을 받은 때의 로그인 상태. 앱을 켜고 저장된 로그인을 확인하는 동안은 null.
   bool? _signedIn;
@@ -57,6 +61,7 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     widget.session.addListener(_sessionChanged);
     _sessionChanged();
+    _life = AppLifecycleListener(onShow: _visit);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       widget.session.push?.onOpened = _openPush;
@@ -71,6 +76,10 @@ class _HomeShellState extends State<HomeShell> {
     widget.session.removeListener(_sessionChanged);
     widget.session.push?.onOpened = null;
     _pushes?.cancel();
+    _life.dispose();
+    for (final bell in _visits.values) {
+      bell.dispose();
+    }
     super.dispose();
   }
 
@@ -91,7 +100,7 @@ class _HomeShellState extends State<HomeShell> {
   /// 앱을 보고 있을 때 온 푸시는 폰이 보여 주지 않으므로 화면 아래에 잠깐 알립니다.
   void _tellPush(PushMessage message) {
     if (!mounted) return;
-    _loadUnread();
+    _renew();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(
           [message.title, message.body].where((t) => t.isNotEmpty).join('\n'),
@@ -112,7 +121,7 @@ class _HomeShellState extends State<HomeShell> {
           as Map<String, dynamic>;
       if (!mounted) return;
       await openDestination(context, widget.session, to);
-      await _loadUnread();
+      if (mounted) _renew();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -121,38 +130,63 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// 안 읽은 알림·쪽지 수(아래 아이콘의 숫자). 로그인 상태가 바뀌거나 탭을 열 때 다시 셉니다.
+  /// 안 읽은 알림·쪽지 수. 로그인 상태가 바뀌거나 탭을 열 때 다시 셉니다. 보고 있는 알림·쪽지 탭의
+  /// 수는 그 목록과 함께 오므로 따로 묻지 않습니다.
   Future<void> _loadUnread() async {
-    var notifications = 0;
-    var messages = 0;
-    if (widget.session.signedIn) {
-      Future<int> count(String path) async {
-        try {
-          final json =
-              await widget.session.api.get(path) as Map<String, dynamic>;
-          return (json['unread'] as num?)?.toInt() ?? 0;
-        } catch (_) {
-          return 0;
-        }
+    final session = widget.session;
+    if (!session.signedIn) return _setUnread(notifications: 0, messages: 0);
+    Future<int?> count(String of) async {
+      try {
+        final json = await session.api.get('/api/v1/$of/unread-count')
+            as Map<String, dynamic>;
+        return (json['unread'] as num?)?.toInt();
+      } catch (_) {
+        return null;
       }
-
-      [notifications, messages] = await Future.wait([
-        count('/api/v1/notifications/unread-count'),
-        count('/api/v1/messages/unread-count'),
-      ]);
     }
-    if (mounted &&
-        (notifications != _unreadNotifications ||
-            messages != _unreadMessages)) {
-      setState(() {
-        _unreadNotifications = notifications;
-        _unreadMessages = messages;
-      });
+
+    final [notifications, messages] = await Future.wait([
+      _tab == 2 ? Future.value() : count('notifications'),
+      _tab == 3 ? Future.value() : count('messages'),
+    ]);
+    if (session.signedIn) {
+      _setUnread(notifications: notifications, messages: messages);
     }
   }
 
+  /// 모르는 수(null)는 보이던 그대로 두고, 바뀐 것이 있을 때만 다시 그립니다.
+  void _setUnread({int? notifications, int? messages}) {
+    final unread = (
+      notifications: notifications ?? _unread.notifications,
+      messages: messages ?? _unread.messages,
+    );
+    if (mounted && unread != _unread) setState(() => _unread = unread);
+  }
+
+  /// 목록과 함께 온 안 읽은 수. 줄었으면 쪽지와 그 쪽지의 알림처럼 함께 읽은 것이 있을 수 있어 다른 탭의
+  /// 수도 다시 셉니다.
+  void _listed({int? notifications, int? messages}) {
+    final before = _unread;
+    _setUnread(notifications: notifications, messages: messages);
+    if (_unread.notifications < before.notifications ||
+        _unread.messages < before.messages) {
+      _loadUnread();
+    }
+  }
+
+  /// 보고 있는 알림·쪽지 탭의 목록과 아래 숫자를 보던 자리 그대로 새로 받습니다.
+  void _renew() {
+    _visits[_tab]?.ring();
+    _loadUnread();
+  }
+
+  /// 탭을 열거나 앱으로 돌아왔을 때. 홈과 게시판의 글은 받은 지 오래됐을 때만 새로 받습니다.
+  Future<void> _visit() async {
+    _renew();
+    if (_tab < 2 && await _data.renew() && mounted) setState(() {});
+  }
+
   Future<void> _reload() {
-    widget.session.restartIfFailed();
     final loaded = _data.reload();
     setState(() {});
     return loaded;
@@ -175,7 +209,7 @@ class _HomeShellState extends State<HomeShell> {
       _tab = tab;
       _opened.add(tab);
     });
-    _loadUnread();
+    _visit();
   }
 
   @override
@@ -193,7 +227,10 @@ class _HomeShellState extends State<HomeShell> {
         listenable: session,
         builder: (context, _) => session.signedIn
             ? NotificationsScreen(
-                key: ValueKey(session.nickname), session: session)
+                key: ValueKey(session.nickname),
+                session: session,
+                visits: _visits[2],
+                onUnread: (count) => _listed(notifications: count))
             : SignInPrompt(
                 session: session,
                 title: '알림',
@@ -202,14 +239,21 @@ class _HomeShellState extends State<HomeShell> {
       ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.signedIn
-            ? MessagesScreen(key: ValueKey(session.nickname), session: session)
+            ? MessagesScreen(
+                key: ValueKey(session.nickname),
+                session: session,
+                visits: _visits[3],
+                onUnread: (count) => _listed(messages: count))
             : SignInPrompt(
                 session: session, title: '쪽지', text: '로그인하면 쪽지를 볼 수 있어요.'),
       ),
       ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.signedIn
-            ? MyProfileScreen(key: ValueKey(session.nickname), session: session)
+            ? MyProfileScreen(
+                key: ValueKey(session.nickname),
+                session: session,
+                visits: _visits[4])
             : SignInPrompt(
                 session: session,
                 title: '내 정보',
@@ -248,8 +292,8 @@ class _HomeShellState extends State<HomeShell> {
                 label: '게시판',
                 tooltip: '게시판'),
             _badged(Icons.notifications_outlined, Icons.notifications, '알림',
-                _unreadNotifications),
-            _badged(Icons.mail_outline, Icons.mail, '쪽지', _unreadMessages),
+                _unread.notifications),
+            _badged(Icons.mail_outline, Icons.mail, '쪽지', _unread.messages),
             const NavigationDestination(
                 icon: Icon(Icons.person_outline),
                 selectedIcon: Icon(Icons.person),
@@ -260,6 +304,10 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+class _Bell extends ChangeNotifier {
+  void ring() => notifyListeners();
 }
 
 /// 안 읽은 수를 붙인 아래 메뉴 아이콘.

@@ -912,6 +912,7 @@ class SnailRace {
 class AppNotification {
   const AppNotification({
     required this.id,
+    this.type = '',
     required this.label,
     required this.actor,
     required this.sentence,
@@ -923,6 +924,7 @@ class AppNotification {
 
   factory AppNotification.from(Map<String, dynamic> json) => AppNotification(
         id: (json['id'] as num).toInt(),
+        type: (json['type'] as String?) ?? '',
         label: (json['label'] as String?) ?? '',
         actor: (json['actor'] as String?) ?? '',
         sentence: (json['sentence'] as String?) ?? '',
@@ -934,7 +936,8 @@ class AppNotification {
 
   final int id;
 
-  /// 알림 종류 이름(댓글, 쪽지 등).
+  /// 알림 종류(COMMENT, MESSAGE 등)와 그 이름(댓글, 쪽지 등).
+  final String type;
   final String label;
 
   /// 누가(닉네임) 무엇을 했는지(sentence), 어느 글에(post) 또는 어떤 내용인지(summary).
