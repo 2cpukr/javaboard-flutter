@@ -174,11 +174,15 @@ class _AuthImageState extends State<AuthImage> {
 
 /// 글 속 사진: 누르면 같은 사진을 화면 가득 엽니다(이미 받은 것이라 다시 받지 않음).
 class TapPhoto extends StatelessWidget {
-  const TapPhoto(this.url, {super.key, required this.api, required this.label});
+  const TapPhoto(this.url,
+      {super.key, required this.api, required this.label, this.cover = false});
 
   final String url;
   final ApiClient api;
   final String label;
+
+  /// 놓인 자리를 가득 채움(나란히 놓은 사진).
+  final bool cover;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -186,7 +190,7 @@ class TapPhoto extends StatelessWidget {
         onTapHint: '크게 보기',
         child: InkWell(
           onTap: () => showPhoto(context, api, url, label),
-          child: AuthImage(url, api: api, label: label),
+          child: AuthImage(url, api: api, label: label, cover: cover),
         ),
       );
 }

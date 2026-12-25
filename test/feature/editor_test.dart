@@ -379,10 +379,10 @@ void main() {
     expect(EditorText.plain('가\n\n나').plain, isTrue);
     const rich = EditorText(
         doc: '{"type":"doc","content":[{"type":"image","attrs":{"id":1}}]}',
-        text: '가\n[이미지]\n나',
+        text: '가\n[이미지]\n나\n[이미지] 상자 앞면',
         html: '');
     expect(rich.plain, isFalse);
-    expect(rich.lettersOnly, '가\n나');
+    expect(rich.lettersOnly, '가\n나\n상자 앞면');
   });
 
   testWidgets('일반 텍스트 게시판에는 편집기가 없다', (tester) async {

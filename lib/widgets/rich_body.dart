@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:html/dom.dart' as dom;
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import 'article_body.dart' show openLink;
 import 'auth_image.dart';
+import 'code_block.dart';
 import 'comment_media.dart';
 
 /// 글쓴이가 정한 크기와 자리의 사진: 글 폭의 몇 %인지(`rich-size-40`)와 가운데·오른쪽
@@ -59,6 +61,8 @@ class RichBody extends StatelessWidget {
     'text-color-gray': '#6b7280',
   };
   static const _alignClass = 'text-align-';
+  static const _row = 'rich-row';
+  static final _shape = RegExp(r'^rich-shape-(\d{1,2})$');
 
   static const _packed = {'td', 'th', 'li', 'blockquote'};
 
@@ -110,10 +114,12 @@ class RichBody extends StatelessWidget {
                   element.previousElementSibling == null ? '0' : '4px 0 0 0',
             },
           'code' => {'background-color': soft},
-          'pre' => {'background-color': soft, 'padding': '12px'},
+          // 사이는 웹처럼 조금만.
+          'pre' || 'figure' => {'margin': '0.75em 0'},
           _ => null,
         },
         if (element.classes.contains('rich-table')) 'margin': '1em 0',
+        if (element.classes.contains(_row)) 'margin': '0.75em 0',
         // 글 화면(rich-tasks)과 편집기에서 막 쓴 것(data-type)은 표시가 다릅니다.
         if (element.classes.contains('rich-tasks') ||
             element.attributes['data-type'] == 'taskList') ...{
@@ -129,10 +135,17 @@ class RichBody extends StatelessWidget {
       customWidgetBuilder: (element) {
         final src = element.attributes['src'];
         switch (element.localName) {
+          case 'div' when element.classes.contains(_row):
+            return _sideBySide(context, element.children);
+          case 'pre':
+            return CodeBlock(element.text, style: style);
           case 'img' when src != null:
             return SizedPhoto(element.classes,
                 child: TapPhoto(src,
                     api: api, label: element.attributes['alt'] ?? ''));
+          case 'figure' when element.querySelector('img[src]') != null:
+            return SizedPhoto(element.classes,
+                child: _figure(context, element));
           case 'iframe' when src != null:
             if (_tiktok.firstMatch(src)?.group(1) case final id?) {
               return CommentVideoView(
@@ -166,6 +179,60 @@ class RichBody extends StatelessWidget {
         return null;
       },
       onTapUrl: (url) => openLink(api, url),
+    );
+  }
+
+  /// 사진과 그 아래의 설명. [shape]이면 나란히 놓인 것으로, 폭이 높이의 그만큼인 자리를 채웁니다.
+  Widget _figure(BuildContext context, dom.Element element, {double? shape}) {
+    final image = element.localName == 'img'
+        ? element
+        : element.querySelector('img[src]')!;
+    final caption = element.querySelector('figcaption')?.text ?? '';
+    final photo = TapPhoto(image.attributes['src']!,
+        api: api, label: image.attributes['alt'] ?? '', cover: shape != null);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (shape == null)
+        photo
+      else
+        AspectRatio(
+            aspectRatio: shape,
+            child: ClipRRect(
+                borderRadius: BorderRadius.circular(8), child: photo)),
+      if (caption.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(caption,
+              textAlign: TextAlign.center,
+              style: (style ?? const TextStyle()).copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ),
+    ]);
+  }
+
+  /// 나란히 놓은 사진 두세 장: 높이가 같고, 폭은 사진 모양(폭이 높이의 몇 배인지, 열 배 한 수)대로 나눕니다.
+  /// 막 쓴 글의 미리보기에는 모양이 없어 똑같이 나눕니다.
+  Widget _sideBySide(BuildContext context, List<dom.Element> elements) {
+    int shapeOf(dom.Element element) =>
+        element.classes
+            .map(
+                (name) => int.tryParse(_shape.firstMatch(name)?.group(1) ?? ''))
+            .nonNulls
+            .firstOrNull
+            ?.clamp(3, 30) ??
+        10;
+    final photos = elements.where((element) =>
+        element.localName == 'img' && element.attributes['src'] != null ||
+        element.querySelector('img[src]') != null);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, photo) in photos.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+              flex: shapeOf(photo),
+              child: _figure(context, photo, shape: shapeOf(photo) / 10)),
+        ],
+      ],
     );
   }
 
