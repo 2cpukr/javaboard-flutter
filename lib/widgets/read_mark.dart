@@ -30,7 +30,7 @@ TextStyle? postTitleStyle(BuildContext context, TextStyle? style,
                 Theme.of(context).colorScheme.outline.withValues(alpha: 0.72))
         : style;
 
-/// 목록의 댓글 수. 읽은 뒤 댓글이 늘었으면 뒤에 같은 색의 굵은 "+3".
+/// 목록의 댓글 수. 읽은 뒤 댓글이 늘었으면 뒤에 같은 모양의 "+3"(강조하지 않음: 제목이 먼저 보이게).
 class CommentCount extends StatelessWidget {
   const CommentCount(this.count, {super.key, this.read, this.style});
 
@@ -51,9 +51,7 @@ class CommentCount extends StatelessWidget {
         Text('$count', semanticsLabel: '댓글 $count', style: shown),
         if (since > 0) ...[
           const SizedBox(width: 5),
-          Text('+$since',
-              semanticsLabel: '새 댓글 $since',
-              style: shown?.copyWith(fontWeight: FontWeight.w700)),
+          Text('+$since', semanticsLabel: '새 댓글 $since', style: shown),
         ],
       ]),
     );

@@ -34,7 +34,7 @@ void main() {
     return (max(light, dark) + 0.05) / (min(light, dark) + 0.05);
   }
 
-  testWidgets('읽은 글: 연한 제목이 더 연해지지 않고, 새 댓글 수는 댓글 수와 같은 색이다', (tester) async {
+  testWidgets('읽은 글: 연한 제목이 더 연해지지 않고, 새 댓글 수는 댓글 수와 같은 모양이다', (tester) async {
     phone(tester);
     ReadPosts.store = MemoryReadPostStore({1: (comments: 9, last: 1)});
     addTearDown(() => ReadPosts.store = MemoryReadPostStore());
@@ -46,6 +46,7 @@ void main() {
     // 지금(2.6)보다 더 연해지는 것만 막습니다.
     final title = Color.alphaBlend(of(find.text('글 제목 1')), paper);
     expect(contrast(title, paper), greaterThanOrEqualTo(2.5));
-    expect(of(find.text('+3')), of(find.text('12').first));
+    expect(tester.widget<Text>(find.text('+3')).style,
+        tester.widget<Text>(find.text('12').first).style);
   });
 }
