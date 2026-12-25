@@ -56,10 +56,11 @@ class EditorText {
     return simple(jsonDecode(doc));
   }
 
-  /// 간단히 쓰기로 바꿀 때 남는 글자(사진·동영상 자리는 뺌).
+  /// 간단히 쓰기로 바꿀 때 남는 글자(사진·동영상 자리는 뺌, 사진 설명은 남김).
   String get lettersOnly => text
       .split('\n')
       .where((line) => line != '[이미지]' && line != '[동영상]')
+      .map((line) => line.startsWith('[이미지] ') ? line.substring(6) : line)
       .join('\n')
       .trim();
 }

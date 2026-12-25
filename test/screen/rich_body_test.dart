@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -136,6 +137,63 @@ void main() {
     expect(photo.size, const Size(40, 20));
     expect(photo.center.dx,
         moreOrLessEquals(tester.getCenter(find.byType(MaterialApp)).dx));
+  });
+
+  testWidgets('사진 설명은 사진 아래 가운데에 보인다', (tester) async {
+    await show(
+        tester,
+        '<figure class="rich-figure rich-size-40"><img src="/a.png" alt="">'
+        '<figcaption>상자 앞면</figcaption></figure>');
+    final photo = tester.getRect(find.byType(AuthImage));
+    final caption = tester.getRect(find.text('상자 앞면'));
+    expect(photo.width,
+        moreOrLessEquals(tester.getSize(find.byType(Scaffold)).width * 0.4));
+    expect(caption.top, greaterThan(photo.bottom));
+    expect(caption.center.dx, moreOrLessEquals(photo.center.dx, epsilon: 1));
+  });
+
+  testWidgets('나란히 놓은 사진은 한 줄에 같은 높이로 보인다', (tester) async {
+    await show(
+        tester,
+        '<div class="rich-row">'
+        '<figure class="rich-figure rich-shape-18"><img src="/a.png"><figcaption>앞</figcaption></figure>'
+        '<figure class="rich-figure rich-shape-8"><img src="/b.png"></figure>'
+        // 막 쓴 글의 미리보기: 모양 없이 사진만.
+        '<img src="/c.png"></div>');
+    final photos = [
+      for (final photo in find.byType(TapPhoto).evaluate())
+        tester.getRect(find.byWidget(photo.widget))
+    ];
+    expect(photos, hasLength(3));
+    for (final photo in photos) {
+      expect(photo.top, photos.first.top);
+      expect(photo.height, moreOrLessEquals(photos.first.height, epsilon: 1));
+    }
+    expect(photos[0].width / photos[1].width,
+        moreOrLessEquals(18 / 8, epsilon: 0.01));
+    expect(photos.last.right,
+        moreOrLessEquals(tester.getRect(find.byType(RichBody)).right));
+  });
+
+  testWidgets('코드는 색이 있고 단추로 복사한다', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map)['text'] as String;
+      }
+      return null;
+    });
+    await show(
+        tester,
+        '<pre><code>server {\n    listen 80;\n    server_name a.com;\n}</code></pre>'
+        '<pre><code>오늘은 그냥 글</code></pre>');
+    expect(styleOf(tester, '80')?.color, const Color(0xffc2410c));
+    expect(styleOf(tester, '그냥')?.color, Colors.black);
+    await tester.tap(find.byTooltip('코드 복사').first);
+    await tester.pump();
+    expect(copied, 'server {\n    listen 80;\n    server_name a.com;\n}');
+    expect(find.text('복사했습니다.'), findsOneWidget);
   });
 
   testWidgets('작은 사진은 정한 크기까지 키우지 않는다', (tester) async {
