@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
+import '../widgets/email_awaited.dart';
 import '../widgets/push_switch.dart';
 import 'account_screen.dart';
 import 'ai_apps_screen.dart';
@@ -107,6 +108,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
+                EmailAwaitedCard(session: session),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(nickname, style: theme.textTheme.titleMedium),

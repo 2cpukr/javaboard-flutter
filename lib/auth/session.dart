@@ -210,8 +210,34 @@ class Session extends ChangeNotifier {
   bool get signedIn => _member != null;
   String get nickname => (_member?['nickname'] as String?) ?? '';
 
-  /// 이메일 인증을 마쳐야 글·댓글·쪽지를 쓸 수 있는지.
-  bool get emailAwaited => _member?['emailVerification'] != null;
+  /// 이메일 인증을 마쳐야 글·댓글·쪽지를 쓸 수 있는 회원이면 그 이메일과, 그때까지 인증하지 않으면 가입이
+  /// 취소되는 날(취소되지 않으면 null). 아니면 null.
+  ({String email, String? cancelDate})? get emailAwaited =>
+      switch (_member?['emailVerification']) {
+        final Map awaited => (
+            email: '${awaited['email']}',
+            cancelDate: awaited['cancelDate'] as String?
+          ),
+        _ => null,
+      };
+
+  /// 이메일 인증이 남았는지 다시 봅니다. 인증은 메일을 연 브라우저에서 하므로 앱은 물어봐야 압니다.
+  Future<void> renewEmailAwaited() async {
+    final member = _member, before = emailAwaited;
+    try {
+      final now = await api.get('/api/v1/me') as Map<String, dynamic>;
+      // 묻는 사이에 로그아웃했거나 다른 회원으로 로그인했으면 버립니다.
+      if (!identical(member, _member)) return;
+      _member = now;
+      if (emailAwaited != before) notifyListeners();
+    } catch (_) {
+      // 다음에 다시 봅니다.
+    }
+  }
+
+  /// 가입 인증 메일을 다시 보냅니다. 방금 보냈으면 거절되고, 이미 인증했으면 400.
+  Future<void> resendVerification() =>
+      api.post('/api/v1/me/email-verification');
 
   /// 앱을 켤 때: 저장된 토큰이 아직 쓸 수 있으면 로그인 상태로.
   Future<void> restore() async {

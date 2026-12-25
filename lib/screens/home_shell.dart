@@ -183,6 +183,7 @@ class _HomeShellState extends State<HomeShell> {
   /// 탭을 열거나 앱으로 돌아왔을 때. 홈과 게시판의 글은 받은 지 오래됐을 때만 새로 받습니다.
   Future<void> _visit() async {
     _renew();
+    if (widget.session.emailAwaited != null) widget.session.renewEmailAwaited();
     if (_tab < 2 && await _data.renew() && mounted) setState(() {});
   }
 

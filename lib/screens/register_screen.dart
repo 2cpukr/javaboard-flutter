@@ -187,7 +187,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.session.emailAwaited
+            widget.session.emailAwaited != null
                 ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
                 : '가입했습니다.',
           ),

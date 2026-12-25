@@ -112,8 +112,8 @@ class _AccountScreenState extends State<AccountScreen>
   }
 
   Future<void> _save() async {
-    final sensitive = _newPassword.text.isNotEmpty ||
-        _email.text.trim() != '${_profile['email'] ?? ''}';
+    final newEmail = _email.text.trim() != '${_profile['email'] ?? ''}';
+    final sensitive = _newPassword.text.isNotEmpty || newEmail;
     if (!_hasPassword && sensitive && _ticket == null) {
       final ticket = await _checkOwner(
           title: '본인 확인',
@@ -148,6 +148,8 @@ class _AccountScreenState extends State<AccountScreen>
       _currentPassword.clear();
       _fill(saved['profile'] as Map<String, dynamic>);
       widget.session.updateMember({'nickname': _nickname.text.trim()});
+      // 새 이메일을 인증할 때까지 글을 못 쓰게 될 수 있습니다.
+      if (newEmail) widget.session.renewEmailAwaited();
       toast(context, '저장했습니다.');
     } catch (e) {
       // 칸 때문에 거절된 것이 아니면 확인한 지 오래된 것: 다음에 다시 확인합니다.
@@ -338,9 +340,7 @@ class _AccountScreenState extends State<AccountScreen>
                           trailing: TextButton(
                             onPressed: _busy
                                 ? null
-                                : () => _run(
-                                    () => _api
-                                        .post('/api/v1/me/email-verification'),
+                                : () => _run(widget.session.resendVerification,
                                     '인증 메일을 다시 보냈습니다.'),
                             child: const Text('다시 보내기'),
                           ),

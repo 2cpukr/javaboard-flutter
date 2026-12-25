@@ -11,6 +11,7 @@ import '../widgets/article_body.dart';
 import '../widgets/attachment_list.dart';
 import '../widgets/comment_box.dart';
 import '../widgets/comment_media.dart';
+import '../widgets/email_awaited.dart';
 import '../widgets/giveaway_panel.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/linked_text.dart';
@@ -91,6 +92,22 @@ class _ArticleScreenState extends State<ArticleScreen> {
     super.initState();
     _load(find: widget.commentId);
     if (_board == null) _loadBoard();
+    _emailAwaited = widget.session.emailAwaited != null;
+    widget.session.addListener(_sessionChanged);
+  }
+
+  /// 이메일 인증이 남아 댓글을 쓸 수 없는 회원인지.
+  late bool _emailAwaited;
+
+  /// 메일의 링크를 누르고 돌아오면 바로 댓글을 쓸 수 있게 내 권한을 다시 받습니다.
+  void _sessionChanged() {
+    final awaited = widget.session.emailAwaited != null;
+    if (awaited == _emailAwaited) return;
+    setState(() => _emailAwaited = awaited);
+    if (!awaited && widget.session.signedIn) {
+      _load();
+      _loadBoard();
+    }
   }
 
   Future<void> _loadBoard() async {
@@ -100,6 +117,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   @override
   void dispose() {
+    widget.session.removeListener(_sessionChanged);
     _finder.dispose();
     _commentFocus.dispose();
     super.dispose();
@@ -615,7 +633,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               ? _SignInLine('',
                                   '하면 댓글 ${article.comments.count}개를 볼 수 있습니다.',
                                   onTap: _logIn)
-                              : _SignInLine('댓글을 쓰려면 ', '하세요.', onTap: _logIn),
+                              : _SignInLine('댓글을 쓰려면 ', '하세요.', onTap: _logIn)
+                        else if (_emailAwaited && !article.canComment)
+                          EmailAwaitedLine(session: widget.session),
                         SiteBanners(
                             session: widget.session,
                             slot: 'COMMENTS_BOTTOM',
