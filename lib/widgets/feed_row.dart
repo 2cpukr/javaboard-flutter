@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../read_posts.dart';
 import '../screens/article_screen.dart';
+import 'read_mark.dart';
 
 /// 글 목록 한 줄(첫 화면·게시판 목록이 함께 씀): 위 줄은 제목과 댓글 수, 아래 줄은 [meta].
 /// 공지는 옅은 바탕에 정보(i) 아이콘, 답글은 들여 쓰고 ↳. 회원 레벨은 보이지 않습니다.
@@ -18,6 +20,7 @@ class ArticleTile extends StatelessWidget {
     this.trailing,
     this.titleLines = 1,
     this.category,
+    this.read,
   });
 
   final String title;
@@ -29,6 +32,9 @@ class ArticleTile extends StatelessWidget {
   /// 누르면 할 일. null이면 누를 수 없음(한줄 게시판).
   final VoidCallback? onTap;
   final int comments;
+
+  /// 읽은 글이면 그 기록(제목이 흐려지고 새 댓글 수가 보임).
+  final ReadPost? read;
   final bool secret;
   final bool notice;
   final int depth;
@@ -95,16 +101,12 @@ class ArticleTile extends StatelessWidget {
                         child: Text(title,
                             maxLines: titleLines,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyLarge),
+                            style: postTitleStyle(
+                                context, theme.textTheme.bodyLarge,
+                                read: read != null)),
                       ),
-                      if (comments > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Text('$comments',
-                              semanticsLabel: '댓글 $comments',
-                              style: theme.textTheme.bodyMedium
-                                  ?.copyWith(color: colors.primary)),
-                        ),
+                      CommentCount(comments,
+                          read: read, style: theme.textTheme.bodyMedium),
                     ]),
                     const SizedBox(height: 2),
                     DefaultTextStyle.merge(
@@ -177,28 +179,33 @@ class FeedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return ArticleTile(
-      title: '${article['title']}',
-      comments: (article['comments'] as num?)?.toInt() ?? 0,
-      secret: article['secret'] == true,
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ArticleScreen(
-            session: session,
-            boardCode: boardCode,
-            articleId: (article['id'] as num).toInt()),
-      )),
-      meta: Text.rich(
-        TextSpan(children: [
-          if (boardName.isNotEmpty)
-            TextSpan(
-                text: '$boardName  ', style: TextStyle(color: colors.primary)),
-          TextSpan(
-              text: '${article['author'] ?? ''}  ${article['date'] ?? ''}'),
-        ]),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
+    final id = (article['id'] as num).toInt();
+    return ReadBuilder(
+        reads: session.reads,
+        post: id,
+        builder: (context, read) => ArticleTile(
+              read: read,
+              title: '${article['title']}',
+              comments: (article['comments'] as num?)?.toInt() ?? 0,
+              secret: article['secret'] == true,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ArticleScreen(
+                    session: session, boardCode: boardCode, articleId: id),
+              )),
+              meta: Text.rich(
+                TextSpan(children: [
+                  if (boardName.isNotEmpty)
+                    TextSpan(
+                        text: '$boardName  ',
+                        style: TextStyle(color: colors.primary)),
+                  TextSpan(
+                      text:
+                          '${article['author'] ?? ''}  ${article['date'] ?? ''}'),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ));
   }
 }
 

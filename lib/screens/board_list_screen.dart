@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/favorite_boards.dart';
+import '../widgets/read_mark.dart';
 import 'article_list_screen.dart';
 import 'article_screen.dart';
 import 'home_shell.dart';
@@ -187,42 +188,46 @@ class _BoardBox extends StatelessWidget {
             child: Text('아직 글이 없습니다.', style: small),
           ),
         for (final row in rows)
-          InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ArticleScreen(
-                    session: session,
-                    boardCode: board.code,
-                    articleId: (row['id'] as num).toInt()))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
-              child: Row(children: [
-                if (row['secret'] == true)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Icon(Icons.lock_outline,
-                        size: 14, semanticLabel: '비밀글', color: small?.color),
-                  ),
-                Expanded(
-                  child: Text('${row['title']}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15)),
-                ),
-                if (((row['comments'] as num?)?.toInt() ?? 0) > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text('${row['comments']}',
-                        semanticsLabel: '댓글 ${row['comments']}',
-                        style: small?.copyWith(color: colors.primary)),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Text('${row['date'] ?? ''}',
-                      style: small?.copyWith(color: colors.outline)),
-                ),
-              ]),
-            ),
-          ),
+          ReadBuilder(
+              reads: session.reads,
+              post: (row['id'] as num).toInt(),
+              builder: (context, read) => InkWell(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ArticleScreen(
+                            session: session,
+                            boardCode: board.code,
+                            articleId: (row['id'] as num).toInt()))),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 7, 14, 7),
+                      child: Row(children: [
+                        if (row['secret'] == true)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(Icons.lock_outline,
+                                size: 14,
+                                semanticLabel: '비밀글',
+                                color: small?.color),
+                          ),
+                        Expanded(
+                          child: Text('${row['title']}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: postTitleStyle(
+                                  context,
+                                  theme.textTheme.bodyLarge
+                                      ?.copyWith(fontSize: 15),
+                                  read: read != null)),
+                        ),
+                        CommentCount((row['comments'] as num?)?.toInt() ?? 0,
+                            read: read, style: small),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text('${row['date'] ?? ''}',
+                              style: small?.copyWith(color: colors.outline)),
+                        ),
+                      ]),
+                    ),
+                  )),
         const SizedBox(height: 6),
       ]),
     );
