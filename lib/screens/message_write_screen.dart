@@ -1,21 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../api/request_key.dart';
+import '../api/api_client.dart';
 import '../auth/session.dart';
+import '../photo_fit.dart';
+import '../photo_pick.dart';
+import '../photo_turn.dart';
+import '../widgets/chosen_file.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/upload_toast.dart';
 
 /// 쪽지 쓰기. 받는 사람은 닉네임을 한 명씩 확인해 넣거나 최근 주고받은 회원에서 고릅니다.
 /// 닉네임 메뉴에서 오면 [toKey](회원 공개 ID), 답장이면 [to](보낸 회원)와 [replyTo](쪽지 번호)를 줍니다.
 class MessageWriteScreen extends StatefulWidget {
   const MessageWriteScreen(
-      {super.key, required this.session, this.to, this.toKey, this.replyTo});
+      {super.key,
+      required this.session,
+      this.to,
+      this.toKey,
+      this.replyTo,
+      this.pickPhotos});
 
   final Session session;
   final String? to;
   final String? toKey;
   final int? replyTo;
+
+  /// 붙일 사진을 고르거나([camera]면) 찍습니다(시험에서 바꿈).
+  final Future<List<UploadFile>> Function({required bool camera})? pickPhotos;
 
   @override
   State<MessageWriteScreen> createState() => _MessageWriteScreenState();
@@ -35,6 +49,15 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
 
   /// 답장일 때 넣을 수 있는 바로 앞 쪽지(서버가 만든 글).
   String _quote = '';
+
+  /// 한 통에 붙일 수 있는 사진 수(0이면 붙일 수 없는 사이트)와 한 장의 최대 크기.
+  int _photoMax = 0;
+  int _photoMaxBytes = 0;
+  final _photos = <UploadFile>[];
+  final _photoButtons = GlobalKey();
+
+  /// 고른 사진을 읽고 줄이는 중.
+  bool _adding = false;
   bool _busy = false;
   String? _error;
 
@@ -90,6 +113,8 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         if (_title.text.isEmpty) _title.text = _start;
         _notice = (json['notice'] as String?) ?? '';
         _maxRecipients = (json['maxRecipients'] as num?)?.toInt() ?? 10;
+        _photoMax = (json['photoMax'] as num?)?.toInt() ?? 0;
+        _photoMaxBytes = (json['photoMaxBytes'] as num?)?.toInt() ?? 0;
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -112,7 +137,9 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
   String _start = '';
 
   bool get _typed =>
-      _content.text.trim().isNotEmpty || _title.text.trim() != _start.trim();
+      _photos.isNotEmpty ||
+      _content.text.trim().isNotEmpty ||
+      _title.text.trim() != _start.trim();
 
   Future<void> _leave() async {
     if (await confirm(context, '쓰던 쪽지를 버릴까요?', action: '버리기', keep: '계속 쓰기') &&
@@ -173,6 +200,46 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
     }
   }
 
+  /// 사진을 붙입니다. 너무 큰 사진은 줄이고, 자리보다 많이 고르면 앞의 것만 붙입니다.
+  Future<void> _addPhotos({bool camera = false}) async {
+    setState(() {
+      _adding = true;
+      _error = null;
+    });
+    try {
+      for (final photo
+          in await (widget.pickPhotos ?? pickPhotos)(camera: camera)) {
+        if (_photos.length >= _photoMax) {
+          _error = '사진은 $_photoMax장까지 붙일 수 있습니다.';
+          break;
+        }
+        final ready = await fitPhoto(photo,
+            maxBytes:
+                _photoMaxBytes < _photoBytes ? _photoMaxBytes : _photoBytes);
+        if (!mounted) return;
+        setState(() => _photos.add(ready));
+      }
+    } catch (e) {
+      _error = '$e';
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  /// 글에 넣는 사진과 같은 크기로 줄입니다(폰의 데이터와 하루 업로드 한도를 아낌).
+  static const _photoBytes = 5 * 1024 * 1024;
+
+  Future<void> _turn(UploadFile photo) async {
+    final turned = await turnPhoto(photo.bytes, 1);
+    if (!mounted) return;
+    final at = _photos.indexOf(photo);
+    if (turned == null) {
+      toast(context, '사진을 돌리지 못했습니다.');
+    } else if (at >= 0) {
+      setState(() => _photos[at] = UploadFile(photo.name, turned));
+    }
+  }
+
   Future<void> _send() async {
     setState(() {
       _busy = true;
@@ -189,11 +256,24 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         setState(() => _error = '${empty.join(', ')}을 입력해 주세요.');
         return;
       }
-      await widget.session.api.postOnce(_once, '/api/v1/messages', {
+      const path = '/api/v1/messages';
+      final message = {
         'recipients': _names,
         'title': _title.text.trim(),
         'content': _content.text,
-      });
+      };
+      if (_photos.isEmpty) {
+        await widget.session.api.postOnce(_once, path, message);
+      } else {
+        final progress = UploadToast.show(context, near: _photoButtons);
+        try {
+          await widget.session.api.sendWithFiles(
+              'POST', path, 'message', message, _photos,
+              onProgress: progress.update, once: _once);
+        } finally {
+          progress.close();
+        }
+      }
       if (mounted) {
         toast(context, '쪽지 ${_names.length}통을 보냈습니다.');
         Navigator.of(context).pop(true);
@@ -223,7 +303,8 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton(
-                  onPressed: _busy ? null : _send, child: const Text('보내기')),
+                  onPressed: _busy || _adding ? null : _send,
+                  child: const Text('보내기')),
             ),
           ],
         ),
@@ -277,6 +358,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
                         : null,
                   ),
                 ),
+                if (_photoMax > 0) ..._photoRows(),
                 if (_notice.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -289,6 +371,32 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         ]),
       ),
     );
+  }
+
+  /// 사진 단추는 늘 앞에 있고 고른 사진은 그 아래에 붙습니다. 다 차면 단추만 흐려집니다(웹과 같음).
+  List<Widget> _photoRows() {
+    final full = _busy || _adding || _photos.length >= _photoMax;
+    return [
+      const SizedBox(height: 8),
+      Wrap(key: _photoButtons, spacing: 8, children: [
+        OutlinedButton.icon(
+          onPressed: full ? null : _addPhotos,
+          icon: const Icon(Icons.image_outlined),
+          label: const Text('사진'),
+        ),
+        OutlinedButton.icon(
+          onPressed: full ? null : () => _addPhotos(camera: true),
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: const Text('사진 찍기'),
+        ),
+      ]),
+      for (final photo in _photos)
+        ChosenFile(
+          photo,
+          onTurn: _busy ? null : () => _turn(photo),
+          onRemove: _busy ? null : () => setState(() => _photos.remove(photo)),
+        ),
+    ];
   }
 
   /// 새 쪽지의 받는 사람: 고른 회원이 칸 안에 이름표로 들어가고 그 뒤에 닉네임을 적습니다(웹과 같음).

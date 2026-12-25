@@ -80,7 +80,7 @@ void main() {
     expect(
         tester.getSemantics(find.text('글 제목 2')),
         isSemantics(
-            label: '글 제목 2\n안 읽음\n아주아주긴닉네임회원2 · 12-21 10:00',
+            label: '글 제목 2\n사진 있음\n안 읽음\n아주아주긴닉네임회원2 · 12-21 10:00',
             hasCheckedState: true,
             isChecked: true,
             hasTapAction: true));
