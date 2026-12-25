@@ -101,6 +101,7 @@ class _UsernameScreenState extends State<UsernameScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _username,
+            keyboardType: TextInputType.visiblePassword, // 영문 자판
             autocorrect: false,
             enableSuggestions: false,
             decoration: const InputDecoration(

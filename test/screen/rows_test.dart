@@ -138,6 +138,11 @@ void main() {
     }, login: false);
     await show(tester, RegisterScreen(session: session));
     expect(tester.takeException(), isNull);
+    for (final (i, text)
+        in ['newbie', 'Pass!word1', '새회원', 'new@a.com'].indexed) {
+      await tester.enterText(find.byType(TextField).at(i), text);
+    }
+    await tester.pumpAndSettle();
     await tester.tap(find.textContaining('전체 동의'));
     await tester.tap(find.text('가입하기'));
     await tester.pumpAndSettle();

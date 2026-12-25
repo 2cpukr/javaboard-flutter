@@ -29,9 +29,11 @@ void main() {
     await tester.tapOn(find.byTooltip('내 정보'));
     await tester.tapOn(find.widgetWithText(FilledButton, '로그인'));
     await tester.tapOn(find.text('회원가입'));
+    // 틀리게 쓴 것은 보내기 전에 앱이 서버의 규칙으로 알립니다.
+    await tester.type('비밀번호', 'app');
     await tester.type('아이디', username);
+    await tester.see(find.textContaining('비밀번호에 더 필요한 것'));
     await tester.type('비밀번호', password);
-    await tester.type('비밀번호 확인', password);
     await tester.type('닉네임', '앱$id');
     await tester.type('이메일', '$username@example.com');
     await tester.tapOn(find.byType(CheckboxListTile), scroll: true);
@@ -134,7 +136,9 @@ extension on WidgetTester {
     final target = scroll ? finder.hitTestable() : finder;
     do {
       await _wait(() => target.evaluate().isNotEmpty, '없음: $finder', () async {
-        final list = find.byType(ListView);
+        final list = find.byWidgetPredicate((w) =>
+            w is ListView ||
+            w is SingleChildScrollView && w.scrollDirection == Axis.vertical);
         if (scroll && list.evaluate().isNotEmpty) {
           await drag(list.last, const Offset(0, -200), warnIfMissed: false);
         }

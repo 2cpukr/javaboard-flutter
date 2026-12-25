@@ -92,6 +92,8 @@ class _FindAccountScreenState extends State<FindAccountScreen> {
                   TextField(
                     controller: _username,
                     decoration: const InputDecoration(labelText: '아이디'),
+                    keyboardType: TextInputType.visiblePassword, // 영문 자판
+                    autocorrect: false,
                     autofillHints: const [AutofillHints.username],
                     textInputAction: TextInputAction.next,
                   ),
