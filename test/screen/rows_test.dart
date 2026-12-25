@@ -81,6 +81,20 @@ void main() {
     });
   }
 
+  testWidgets('첫 화면: 한 탭을 내린 채 다른 탭을 열어도 첫 글이 탭 줄에 가리지 않는다', (tester) async {
+    phone(tester);
+    await show(tester, HomeShell(session: await FakeServer().session()));
+    double top() => tester.getTopLeft(find.byType(FeedRow).first).dy;
+    double tabs() => tester.getBottomLeft(find.byType(TabBar)).dy;
+    expect(top(), tabs());
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('최근'));
+    await tester.pumpAndSettle();
+    expect(find.text('글 제목 1').hitTestable(), findsOneWidget);
+    expect(top(), tabs());
+  });
+
   testWidgets('목록을 내려도 맨 위 줄의 색이 그대로다', (tester) async {
     phone(tester);
     await show(
