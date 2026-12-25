@@ -225,7 +225,7 @@ class _Shortcuts extends StatelessWidget {
           if (session.signedIn) ...[
             (
               Icons.leaderboard_outlined,
-              '회원 순위',
+              '회원순위',
               (_) => RankingsScreen(session: session)
             ),
             (
