@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
 import '../widgets/required_mark.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
-/// 앱은 만 14세 이상 확인을 더 묻습니다. 검사는 서버가 하고, 서버 문구를 그대로 보입니다.
+/// 앱은 만 14세 이상 확인을 더 묻습니다. 검사는 서버가 하고, 규칙과 틀린 이유는 서버 문구를 그대로
+/// 칸 밑에 보입니다.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, required this.session});
 
@@ -17,11 +19,19 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _username = TextEditingController();
-  final _password = TextEditingController();
-  final _passwordConfirm = TextEditingController();
-  final _nickname = TextEditingController();
-  final _email = TextEditingController();
+  /// 칸 이름(서버가 규칙과 틀린 이유에 쓰는 이름) → 칸 제목. 보이는 차례대로.
+  static const _boxes = {
+    'username': '아이디',
+    'password': '비밀번호',
+    'passwordConfirm': '비밀번호 확인',
+    'nickname': '닉네임',
+    'email': '이메일',
+  };
+  final _inputs = {
+    for (final name in _boxes.keys) name: TextEditingController()
+  };
+  final _places = {for (final name in _boxes.keys) name: GlobalKey()};
+  final _scroll = ScrollController();
   SignupForm? _form;
   Object? _loadError;
   List<SignupConsent> get _consents => _form?.consents ?? const [];
@@ -31,6 +41,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _over14 = false;
   bool _showPassword = false;
   bool _busy = false;
+
+  /// 틀린 칸 이름 → 이유. 그 칸을 고치면 지웁니다.
+  final _wrong = <String, String>{};
+
+  /// 칸이 아닌 것(약관, 연결) 때문에 가입하지 못한 이유.
   String? _error;
 
   @override
@@ -55,15 +70,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
-    for (final c in [
-      _username,
-      _password,
-      _passwordConfirm,
-      _nickname,
-      _email
-    ]) {
-      c.dispose();
+    for (final input in _inputs.values) {
+      input.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -109,17 +119,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       setState(() => _error = missing);
       return;
     }
+    // 키보드에 틀린 칸이 가리지 않게.
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
+      _wrong.clear();
     });
+    String text(String name) => _inputs[name]!.text;
     try {
       final verification = await widget.session.register({
-        'username': _username.text.trim(),
-        'password': _password.text,
-        'passwordConfirm': _passwordConfirm.text,
-        'nickname': _nickname.text.trim(),
-        'email': _email.text.trim(),
+        'username': text('username').trim(),
+        'password': text('password'),
+        'passwordConfirm': text('passwordConfirm'),
+        'nickname': text('nickname').trim(),
+        'email': text('email').trim(),
         'agreeTerms': _agreed.contains('terms'),
         'agreeCollection': _agreed.contains('collection'),
         'optionalConsents': [
@@ -135,29 +149,74 @@ class _RegisterScreenState extends State<RegisterScreen> {
               verification ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.' : '가입했습니다.')));
       Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) _refused(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 틀린 이유를 그 칸 밑에 보이고 첫 틀린 칸으로 올라갑니다. 칸이 아닌 이유는 단추 위에.
+  void _refused(Object e) {
+    final reasons = {if (e is ApiException) ...e.fields};
+    setState(() {
+      for (final name in _boxes.keys) {
+        if (reasons.remove(name) case final reason?) _wrong[name] = reason;
+      }
+      _error = _wrong.isEmpty ? '$e' : reasons.values.join('\n');
+    });
+    if (_wrong.isEmpty) return;
+    _scroll.jumpTo(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final first = _places[_wrong.keys.firstOrNull]?.currentContext;
+      if (first != null) {
+        Scrollable.ensureVisible(first,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      }
+    });
+  }
+
+  /// 입력 칸 하나: 밑에 규칙, 틀렸으면 그 이유.
+  Widget _box(String name,
+      {bool secret = false, TextInputType? keyboard, String? fill}) {
+    final colors = Theme.of(context).colorScheme;
+    final reveal = widget.session.passwordReveal;
+    return Padding(
+      key: _places[name],
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: _inputs[name],
+        decoration: InputDecoration(
+          label: RequiredLabel(_boxes[name]!),
+          helperText: _form!.hints[name],
+          helperMaxLines: 3,
+          errorText: _wrong[name],
+          errorMaxLines: 3,
+          suffixIcon: secret && reveal
+              ? IconButton(
+                  tooltip: _showPassword ? '비밀번호 숨기기' : '비밀번호 보기',
+                  icon: Icon(
+                      _showPassword ? Icons.visibility_off : Icons.visibility,
+                      color: colors.onSurfaceVariant),
+                  onPressed: () =>
+                      setState(() => _showPassword = !_showPassword),
+                )
+              : null,
+        ),
+        obscureText: secret && !(_showPassword && reveal),
+        keyboardType: keyboard,
+        autofillHints: [if (fill != null) fill],
+        textInputAction: name == _boxes.keys.last ? null : TextInputAction.next,
+        onChanged: (_) {
+          if (_wrong.containsKey(name)) setState(() => _wrong.remove(name));
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final api = widget.session.api;
-    final reveal = widget.session.passwordReveal;
-    InputDecoration password(String label) => InputDecoration(
-          label: RequiredLabel(label),
-          suffixIcon: reveal
-              ? IconButton(
-                  tooltip: _showPassword ? '비밀번호 숨기기' : '비밀번호 보기',
-                  icon: Icon(
-                      _showPassword ? Icons.visibility_off : Icons.visibility),
-                  onPressed: () =>
-                      setState(() => _showPassword = !_showPassword),
-                )
-              : null,
-        );
     if (_form == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('회원가입')),
@@ -175,43 +234,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('회원가입')),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.all(24),
         children: [
-          TextField(
-            controller: _username,
-            decoration: const InputDecoration(label: RequiredLabel('아이디')),
-            autofillHints: const [AutofillHints.newUsername],
-            textInputAction: TextInputAction.next,
-          ),
+          Column(children: [
+            _box('username', fill: AutofillHints.newUsername),
+            _box('password', secret: true, fill: AutofillHints.newPassword),
+            _box('passwordConfirm', secret: true),
+            _box('nickname'),
+            _box('email',
+                keyboard: TextInputType.emailAddress,
+                fill: AutofillHints.email),
+          ]),
           const SizedBox(height: 12),
-          TextField(
-            controller: _password,
-            decoration: password('비밀번호'),
-            autofillHints: const [AutofillHints.newPassword],
-            obscureText: !(_showPassword && reveal),
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _passwordConfirm,
-            decoration: password('비밀번호 확인'),
-            obscureText: !(_showPassword && reveal),
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _nickname,
-            decoration: const InputDecoration(label: RequiredLabel('닉네임')),
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _email,
-            decoration: const InputDecoration(label: RequiredLabel('이메일')),
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-          ),
-          const SizedBox(height: 24),
           Card.outlined(
             margin: EdgeInsets.zero,
             child: Padding(
@@ -270,11 +305,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
-          if (_error != null)
+          if (_error case final error? when error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: theme.colorScheme.error)),
+              child:
+                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
             ),
           const RequiredNote(padding: EdgeInsets.only(top: 24, bottom: 8)),
           FilledButton(

@@ -213,6 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
             builder: (_) => ArticleScreen(
                 session: widget.session,
                 boardCode: row['boardCode'] as String,
+                boardName: (row['boardName'] as String?) ?? '',
                 articleId: (row['id'] as num).toInt()),
           )),
         ),

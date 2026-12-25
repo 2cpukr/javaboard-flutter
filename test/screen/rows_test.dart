@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/screens/register_screen.dart';
+import 'package:javaboard_app/widgets/feed_row.dart';
+
+import '../support/fake_server.dart';
+
+/// 목록의 줄 높이와 맨 위 줄의 색, 회원가입 칸 밑의 글.
+void main() {
+  setUpAll(loadPhoneFont);
+
+  const long = '여러 낱말로 된 아주 긴 제목이라 두 줄로도 다 들어가지 않아 뒤가 줄임표로 잘리는 글입니다 ';
+  Map<String, Object?> row(int id, String title,
+          [Map<String, Object?> more = const {}]) =>
+      {'id': id, 'title': title, 'author': '글쓴이', 'date': '12-21', ...more};
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('글 목록: 제목 길이와 표시가 달라도 줄 높이가 같다(글자 $scale배)', (tester) async {
+      phone(tester, size: const Size(360, 4000), textScale: scale);
+      final session = await sessionWith({
+        'GET /api/v1/boards/free': {
+          'categories': [
+            {'id': 3, 'name': '질문'}
+          ],
+        },
+        'GET /api/v1/boards/free/articles': {
+          'globalNotices': [
+            {'boardCode': 'news', 'article': row(90, '전체 공지')}
+          ],
+          'notices': [row(91, '공지'), row(92, '공지 $long')],
+          'rows': [
+            row(1, '짧은 글'),
+            row(2, long),
+            row(3, 'English title only'),
+            row(4, '답글', {'depth': 1}),
+            row(5, '답글 $long', {'depth': 9}),
+            row(6, '비밀글', {'secret': true, 'recommends': 3}),
+            row(7, '분류가 있는 글', {'categoryId': 3, 'comments': 1234}),
+            row(8, '아이콘이 있는 글', {'authorIcon': '/icon.png'}),
+            row(9, '채택된 글'),
+          ],
+          'badges': {
+            '9': {'text': '채택 완료', 'done': true}
+          },
+          'page': 1,
+          'totalPages': 1,
+        },
+      });
+      await show(
+          tester,
+          ArticleListScreen(
+              session: session, board: const BoardItem('free', '자유게시판')));
+      expect(find.text('채택 완료'), findsOneWidget);
+      final heights = {
+        for (final tile in find.byType(ArticleTile).evaluate())
+          tile.size!.height
+      };
+      expect(find.byType(ArticleTile), findsNWidgets(12));
+      expect(heights, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('게시판 탭: 글이 없는 게시판도 줄 높이가 같다(글자 $scale배)', (tester) async {
+      phone(tester, size: const Size(320, 2000), textScale: scale);
+      final server = FakeServer(title: long);
+      await show(
+          tester, HomeShell(session: await server.session(), initialTab: 1));
+      double height(String board) => tester
+          .getSize(find
+              .ancestor(of: find.text(board), matching: find.byType(InkWell))
+              .first)
+          .height;
+      expect(find.textContaining('아주 긴 제목'), findsOneWidget);
+      expect(height('자유게시판'), height('질문답변'));
+      expect(height('질문답변'), greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('첫 화면: 한 탭을 내린 채 다른 탭을 열어도 첫 글이 탭 줄에 가리지 않는다', (tester) async {
+    phone(tester);
+    await show(tester, HomeShell(session: await FakeServer().session()));
+    double top() => tester.getTopLeft(find.byType(FeedRow).first).dy;
+    double tabs() => tester.getBottomLeft(find.byType(TabBar)).dy;
+    expect(top(), tabs());
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('최근'));
+    await tester.pumpAndSettle();
+    expect(find.text('글 제목 1').hitTestable(), findsOneWidget);
+    expect(top(), tabs());
+  });
+
+  testWidgets('목록을 내려도 맨 위 줄의 색이 그대로다', (tester) async {
+    phone(tester);
+    await show(
+        tester,
+        ArticleListScreen(
+            session: await FakeServer().session(),
+            board: const BoardItem('free', '자유게시판')));
+    Material bar() => tester.widget<Material>(find
+        .descendant(of: find.byType(AppBar), matching: find.byType(Material))
+        .first);
+    final before = bar();
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    expect(find.text('글 제목 1'), findsNothing);
+    expect((bar().color, bar().elevation), (before.color, before.elevation));
+    expect(bar().color,
+        Theme.of(tester.element(find.byType(AppBar))).colorScheme.surface);
+  });
+
+  test('사이트 앱의 테마가 맨 위 줄을 따로 정했으면 그대로 쓴다', () {
+    final top = JavaboardConfig(
+            theme: ThemeData(
+                appBarTheme: const AppBarTheme(
+                    backgroundColor: Colors.teal, scrolledUnderElevation: 3)))
+        .themeOrDefault
+        .appBarTheme;
+    expect(top.backgroundColor, Colors.teal);
+    expect(top.scrolledUnderElevation, 3);
+  });
+
+  testWidgets('회원가입: 작은 폰의 큰 글자에서 규칙과 틀린 이유가 넘치지 않는다', (tester) async {
+    phone(tester, size: const Size(320, 3000), textScale: 2);
+    final reason = '영문·숫자·특수문자를 모두 넣어 8자 이상으로 정하세요. ' * 2;
+    final session = await sessionWith({
+      'POST /api/v1/auth/register': json({
+        'errors': {
+          for (final box in ['username', 'password', 'nickname', 'email'])
+            box: [reason]
+        }
+      }, 400)
+    }, login: false);
+    await show(tester, RegisterScreen(session: session));
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.textContaining('전체 동의'));
+    await tester.tap(find.text('가입하기'));
+    await tester.pumpAndSettle();
+    expect(find.text(reason), findsNWidgets(4));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('글 목록의 제목 줄: 아이콘이 다 있어도 360 폭에서 다섯 글자 이름이 안 잘린다', (tester) async {
+    // 테스트 글꼴의 한글은 폰보다 넓어(글자 크기의 1배, 폰은 0.92배) 1.2배가 폰의 1.3배와 같습니다.
+    phone(tester, size: const Size(360, 640), textScale: 1.2);
+    final session = await sessionWith({
+      'GET /api/v1/boards/free': {'photoFilter': true},
+    });
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    final icons = [
+      for (final name in ['사진 글만', '공지 숨기기', '내 게시판에 넣기', '검색'])
+        tester.getCenter(find.byTooltip(name)).dx
+    ];
+    expect(icons, [216, 256, 296, 336]);
+    expect(
+        tester
+            .renderObject<RenderParagraph>(find.text('자유게시판'))
+            .didExceedMaxLines,
+        isFalse);
+  });
+
+  testWidgets('글 목록의 분류 단추: 작은 폰의 큰 글자에서 넘치지 않고 옆으로 밀린다', (tester) async {
+    phone(tester, size: const Size(320, 568), textScale: 2);
+    final session = await sessionWith({
+      'GET /api/v1/boards/free': {
+        'photoFilter': true,
+        'categories': [
+          for (var i = 1; i <= 6; i++) {'id': i, 'name': '분류 이름 $i'}
+        ],
+      },
+    });
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    expect(find.byTooltip('사진 글만'), findsOneWidget);
+    expect(find.text('분류 이름 6').hitTestable(), findsNothing);
+    await tester.drag(find.byType(ChoiceChip).first, const Offset(-2000, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('분류 이름 6').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

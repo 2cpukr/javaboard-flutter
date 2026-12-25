@@ -8,6 +8,8 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/consents_screen.dart';
 import 'package:javaboard_app/screens/register_screen.dart';
 
+import '../support/fake_server.dart';
+
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),
       status,
@@ -103,6 +105,71 @@ void main() {
     await tester.pump();
     expect(find.text('이용약관에 동의해 주세요.'), findsOneWidget);
     expect(sent, isEmpty);
+  });
+
+  /// 서버가 가입에 [answer]라고 답하는 가입 화면을 폰 크기로 열고, 모두 동의하고 "가입하기"를 누릅니다.
+  Future<void> refused(WidgetTester tester, Object? answer) async {
+    phone(tester);
+    final session = await sessionWith({
+      'POST /api/v1/auth/register': (_) =>
+          answer is Exception ? throw answer : answer,
+    }, login: false);
+    await show(tester, RegisterScreen(key: UniqueKey(), session: session));
+    await tester.scrollUntilVisible(find.text('가입하기'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.textContaining('전체 동의'));
+    await tester.tap(find.text('가입하기'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inBox(String box, String text) => find.descendant(
+      of: find.widgetWithText(TextField, box), matching: find.text(text));
+
+  testWidgets('가입: 칸 밑에 규칙이 있고, 틀리면 그 자리에 이유가 나오고, 고치면 규칙으로 돌아온다',
+      (tester) async {
+    const taken = '이미 사용 중인 아이디입니다.';
+    const weak = '비밀번호에 특수문자를 넣으세요.';
+    await refused(
+        tester,
+        json({
+          'detail': '요청 필드 검증에 실패했습니다.',
+          'errors': {
+            'username': [taken],
+            'password': [weak],
+          }
+        }, 409));
+    // 맨 아래의 "가입하기"를 눌렀어도 첫 틀린 칸이 보입니다.
+    expect(inBox('아이디', taken).hitTestable(), findsOneWidget);
+    expect(inBox('비밀번호', weak), findsOneWidget);
+    expect(inBox('닉네임', '2~30자'), findsOneWidget);
+    expect(find.text('요청 필드 검증에 실패했습니다.'), findsNothing);
+
+    await tester.enterText(find.widgetWithText(TextField, '아이디'), 'other');
+    await tester.pumpAndSettle();
+    expect(find.text(taken), findsNothing);
+    expect(inBox('아이디', '영문 소문자·숫자·점·밑줄·하이픈, 4~50자'), findsOneWidget);
+    expect(inBox('비밀번호', weak), findsOneWidget);
+  });
+
+  testWidgets('가입: 칸이 아닌 이유는 "가입하기" 위에 그대로 보인다', (tester) async {
+    for (final (answer, reason) in [
+      (json({'detail': '지금은 가입을 받지 않습니다.'}, 403), '지금은 가입을 받지 않습니다.'),
+      (http.ClientException('no network'), '서버에 연결하지 못했습니다.'),
+    ]) {
+      await refused(tester, answer);
+      expect(find.textContaining(reason).hitTestable(), findsOneWidget);
+    }
+    // 칸과 칸이 아닌 이유가 함께 오면 둘 다 잃지 않습니다.
+    await refused(
+        tester,
+        json({
+          'errors': {
+            'email': ['이메일을 입력하세요.'],
+            'over14': ['만 14세 이상만 가입할 수 있습니다.'],
+          }
+        }, 400));
+    expect(inBox('이메일', '이메일을 입력하세요.'), findsOneWidget);
+    expect(find.text('만 14세 이상만 가입할 수 있습니다.'), findsOneWidget);
   });
 
   testWidgets('선택 동의: 마케팅을 끄면 받을 방법도 비우고 저장한다', (tester) async {

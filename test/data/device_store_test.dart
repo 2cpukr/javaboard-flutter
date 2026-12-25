@@ -1,10 +1,11 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/api/token_store.dart';
+import 'package:javaboard_app/favorite_boards.dart';
+import 'package:javaboard_app/hidden_notices.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/widgets/favorite_boards.dart';
 
-/// 기기에 저장하는 것: 로그인 토큰과 내 게시판.
+/// 기기에 저장하는 것: 로그인 토큰, 내 게시판, 숨긴 공지.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -23,14 +24,14 @@ void main() {
 
   test('내 게시판: 넣은 순서대로 남고, 빼면 없어지고, 10개까지만', () async {
     FlutterSecureStorage.setMockInitialValues({});
-    final boards = FavoriteBoards(DeviceFavoriteStore());
+    final boards = FavoriteBoards();
     for (var i = 1; i <= FavoriteBoards.max; i++) {
       expect(await boards.toggle(BoardItem('b$i', '게시판 "$i"')), isTrue);
     }
     expect(await boards.toggle(const BoardItem('b11', '열한째')), isFalse);
     await boards.toggle(const BoardItem('b1', ''));
 
-    final again = FavoriteBoards(DeviceFavoriteStore());
+    final again = FavoriteBoards();
     await again.load();
     expect(
         again.boards.map((b) => b.code), [for (var i = 2; i <= 10; i++) 'b$i']);
@@ -40,10 +41,42 @@ void main() {
   test('내 게시판: 저장된 값이 깨졌으면 빈 목록으로 시작하고 다시 넣을 수 있다', () async {
     for (final broken in ['', '{', '"글자"', '{"code":"a"}', '[1]']) {
       FlutterSecureStorage.setMockInitialValues({'favoriteBoards': broken});
-      final boards = FavoriteBoards(DeviceFavoriteStore());
+      final boards = FavoriteBoards();
       await boards.load();
       expect(boards.boards, isEmpty, reason: broken);
       expect(await boards.toggle(const BoardItem('a', '가')), isTrue);
+    }
+  });
+
+  test('숨긴 공지: 앱을 다시 켜도 남고, 다시 보이게 한 것은 잊고, 200개를 넘으면 먼저 숨긴 것부터 잊는다', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final notices = HiddenNotices();
+    await notices.hide([for (var id = 1; id <= 200; id++) id]);
+    await notices.hide([201, 202]);
+    await notices.hide([100], hidden: false);
+
+    final again = HiddenNotices();
+    await again.load();
+    expect([
+      for (var id = 1; id <= 202; id++)
+        if (!again.contains(id)) id
+    ], [
+      1,
+      2,
+      100
+    ]);
+  });
+
+  test('숨긴 공지: 저장된 값이 깨졌으면 읽을 수 있는 번호만 쓴다', () async {
+    for (final (kept, hidden) in [
+      ('', false),
+      ('{"a":1}', false),
+      ('x 7', true)
+    ]) {
+      FlutterSecureStorage.setMockInitialValues({'hiddenNotices': kept});
+      final notices = HiddenNotices();
+      await notices.load();
+      expect(notices.contains(7), hidden, reason: kept);
     }
   });
 }

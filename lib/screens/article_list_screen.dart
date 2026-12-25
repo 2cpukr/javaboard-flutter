@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
+import '../favorite_boards.dart';
 import '../widgets/consent_tiles.dart';
-import '../widgets/favorite_boards.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/gallery_card.dart';
 import '../widgets/member_name.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/read_mark.dart';
 import '../widgets/site_banners.dart';
+import '../widgets/slashed_icon.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
 import 'inquiry_screen.dart';
@@ -23,8 +25,7 @@ class ArticleListScreen extends StatefulWidget {
       required this.session,
       required this.board,
       this.author,
-      this.write = false,
-      this.favorites});
+      this.write = false});
 
   final Session session;
   final BoardItem board;
@@ -35,15 +36,15 @@ class ArticleListScreen extends StatefulWidget {
   /// 열자마자 글쓰기 화면을 엽니다(첫 화면의 글쓰기 버튼에서 게시판을 고른 때).
   final bool write;
 
-  /// 주면 앱 바에 내 게시판 별을 둡니다.
-  final FavoriteBoards? favorites;
-
   @override
   State<ArticleListScreen> createState() => _ArticleListScreenState();
 }
 
 class _ArticleListScreenState extends State<ArticleListScreen> {
   final _rows = <ArticleRow>[];
+
+  /// 이 목록 위에 붙는 공지의 글 번호(숨긴 것도). 다시 받는 동안에는 그대로 둡니다.
+  List<int> _notices = const [];
   int _page = 0;
   int _totalPages = 1;
   bool _loading = false;
@@ -109,11 +110,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     _more();
     _loadInfo();
     widget.session.addListener(_loadInfo);
+    widget.session.hiddenNotices.addListener(_noticesChanged);
   }
+
+  void _noticesChanged() => setState(() {});
 
   @override
   void dispose() {
     widget.session.removeListener(_loadInfo);
+    widget.session.hiddenNotices.removeListener(_noticesChanged);
     _search.dispose();
     _line.dispose();
     super.dispose();
@@ -142,8 +147,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
       builder: (_) => ArticleScreen(
           session: widget.session,
           boardCode: boardCode ?? widget.board.code,
+          // 다른 게시판의 공지는 그 게시판 정보와 이름을 글 화면이 불러옵니다.
+          boardName: boardCode == null ? widget.board.name : '',
+          fromList: boardCode == null && widget.author == null,
           articleId: id,
-          // 다른 게시판의 공지는 그 게시판 정보를 글 화면이 불러옵니다.
           board: boardCode == null ? _info : null),
     ));
     if (deleted == true && mounted) await _refresh();
@@ -257,6 +264,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                   notice: true, boardCode: n['boardCode'] as String?)));
           _rows.addAll(((json['notices'] as List?) ?? const []).map(
               (r) => ArticleRow.from(r as Map<String, dynamic>, notice: true)));
+          _notices = [for (final row in _rows) row.id];
         }
         _rows.addAll(((json['rows'] as List?) ?? const []).map((r) =>
             ArticleRow.from(r as Map<String, dynamic>,
@@ -295,7 +303,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         builder: (context, read) => ArticleTile(
               read: read,
               title: row.title,
-              titleLines: oneLine ? 4 : 1,
+              whole: oneLine,
+              mark: row.badge == null ? null : '${row.badge!['text']}',
               comments: row.comments,
               secret: row.secret,
               notice: row.notice,
@@ -330,22 +339,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         PopupMenuItem(value: 'delete', child: Text('삭제')),
                       ],
                     )
-                  : row.badge == null
-                      ? null
-                      : Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: Chip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text('${row.badge!['text']}'),
-                            backgroundColor: row.badge!['done'] == true
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .surfaceContainerHighest
-                                : Theme.of(context)
-                                    .colorScheme
-                                    .tertiaryContainer,
-                          ),
-                        ),
+                  : null,
               // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
               onTap: oneLine ? null : () => _open(row.id, row.boardCode),
             ));
@@ -374,48 +368,83 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         ]),
       );
 
+  /// 제목 줄의 아이콘: 사진 글만, 공지 숨기기, 내 게시판, 검색.
+  List<Widget> _icons(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final hidden = widget.session.hiddenNotices;
+    final noticesHidden = _notices.every(hidden.contains);
+    final favorites = widget.session.favorites;
+    return [
+      if (_info.photoFilter && widget.author == null)
+        IconButton(
+          tooltip: '사진 글만',
+          isSelected: _photos,
+          color: _photos ? colors.primary : faintColor(context),
+          icon: const Icon(Icons.photo_outlined),
+          onPressed: _togglePhotos,
+        ),
+      if (_notices.isNotEmpty)
+        IconButton(
+          tooltip: '공지 숨기기',
+          isSelected: noticesHidden,
+          color: noticesHidden ? colors.primary : faintColor(context),
+          icon: const Icon(Icons.campaign_outlined),
+          selectedIcon: const SlashedIcon(Icons.campaign_outlined),
+          onPressed: () => hidden.hide(_notices, hidden: !noticesHidden),
+        ),
+      if (widget.author == null) ...[
+        // 내 게시판에 넣고 빼는 별.
+        ListenableBuilder(
+          listenable: favorites,
+          builder: (context, _) {
+            final on = favorites.contains(widget.board.code);
+            return IconButton(
+              tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
+              icon: Icon(on ? Icons.star : Icons.star_border,
+                  color: on ? colors.primary : null),
+              onPressed: () async {
+                if (!await favorites.toggle(widget.board) && context.mounted) {
+                  toast(context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
+                }
+              },
+            );
+          },
+        ),
+        IconButton(
+          tooltip: _searching ? '검색 닫기' : '검색',
+          icon: Icon(_searching ? Icons.search_off : Icons.search),
+          onPressed: () =>
+              _searching ? _closeSearch() : setState(() => _searching = true),
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hidden = widget.session.hiddenNotices;
+    final rows = [
+      for (final row in _rows)
+        if (!row.notice || !hidden.contains(row.id)) row
+    ];
     // 갤러리는 공지만 줄로, 글은 사진 카드로 보입니다(폭에 따라 2~4칸).
     final gallery = _info.gallery || _rows.any((row) => row.picture != null);
-    final tiles = gallery ? _rows.where((row) => row.notice).toList() : _rows;
+    final tiles = gallery ? rows.where((row) => row.notice).toList() : rows;
     final posts =
-        gallery ? _rows.where((row) => !row.notice).toList() : <ArticleRow>[];
+        gallery ? rows.where((row) => !row.notice).toList() : <ArticleRow>[];
     final columns = (MediaQuery.sizeOf(context).width ~/ 190).clamp(2, 4);
     final lines = tiles.length + (posts.length / columns).ceil();
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: Text(widget.author == null
             ? widget.board.name
             : '${widget.author!.name}님의 글'),
+        actionsPadding: const EdgeInsets.only(right: 4),
         actions: [
-          if (widget.favorites != null && widget.author == null)
-            ListenableBuilder(
-              listenable: widget.favorites!,
-              builder: (context, _) {
-                final on = widget.favorites!.contains(widget.board.code);
-                return IconButton(
-                  tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
-                  icon: Icon(on ? Icons.star : Icons.star_border,
-                      color: on ? Theme.of(context).colorScheme.primary : null),
-                  onPressed: () async {
-                    if (!await widget.favorites!.toggle(widget.board) &&
-                        context.mounted) {
-                      toast(
-                          context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
-                    }
-                  },
-                );
-              },
-            ),
-          if (widget.author == null)
-            IconButton(
-              tooltip: _searching ? '검색 닫기' : '검색',
-              icon: Icon(_searching ? Icons.search_off : Icons.search),
-              onPressed: () => _searching
-                  ? _closeSearch()
-                  : setState(() => _searching = true),
-            ),
+          // 아이콘 사이를 좁혀, 폭이 360인 폰에서도 게시판 이름이 잘리지 않게 합니다.
+          for (final icon in _icons(context))
+            Align(widthFactor: 40 / kMinInteractiveDimension, child: icon),
         ],
         bottom: !_searching
             ? null
@@ -515,14 +544,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       session: widget.session,
                       slot: 'BOARD_TOP',
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
-                  if ((_info.categories.isNotEmpty || _info.photoFilter) &&
-                      widget.author == null)
-                    _Filters(
+                  if (_info.categories.isNotEmpty && widget.author == null)
+                    _Categories(
                         categories: _info.categories,
                         picked: _category,
-                        onPick: _pick,
-                        photos: _info.photoFilter ? _photos : null,
-                        onPhotos: _togglePhotos),
+                        onPick: _pick),
                 ]);
               }
               i -= 1;
@@ -534,10 +560,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                           '/boards/${widget.board.code}/contact'));
                 }
                 if (_error != null) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text('$_error', textAlign: TextAlign.center),
-                  );
+                  return OpenFailure(_error!,
+                      onLogIn: widget.session.signedIn ? null : _logIn);
                 }
                 if (_loading) {
                   return const Padding(
@@ -545,7 +569,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                return _rows.isEmpty
+                return rows.isEmpty
                     ? const Padding(
                         padding: EdgeInsets.all(24),
                         child: Text('글이 없습니다.', textAlign: TextAlign.center),
@@ -585,74 +609,44 @@ class _AskSignedOut extends StatelessWidget {
       );
 }
 
-/// 글 목록 위의 단추 줄: "사진 글만"과 분류(전체와 분류마다 하나). 많으면 옆으로 밉니다.
-class _Filters extends StatelessWidget {
-  const _Filters(
-      {required this.categories,
-      required this.picked,
-      required this.onPick,
-      required this.photos,
-      required this.onPhotos});
+/// 글 목록 위의 분류 단추: 전체와 분류마다 하나. 많으면 옆으로 밉니다.
+class _Categories extends StatelessWidget {
+  const _Categories(
+      {required this.categories, required this.picked, required this.onPick});
 
   final List<({int id, String name})> categories;
   final int? picked;
   final ValueChanged<int?> onPick;
 
-  /// 사진 글만 보는 중인지. null이면 단추를 두지 않는 게시판.
-  final bool? photos;
-  final VoidCallback onPhotos;
-
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: double.infinity,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(children: [
-          if (photos != null)
-            _chip(colors,
-                label: '사진 글만',
-                icon: Icons.photo_outlined,
-                on: photos!,
-                onTap: onPhotos),
-          if (photos != null && categories.isNotEmpty)
-            Container(
-                width: 1,
-                height: 20,
-                margin: const EdgeInsets.only(right: 8),
-                color: colors.outlineVariant),
-          if (categories.isNotEmpty)
-            for (final (int? id, String name) in [
-              (null, '전체'),
-              for (final each in categories) (each.id, each.name),
-            ])
-              _chip(colors,
-                  label: name, on: picked == id, onTap: () => onPick(id)),
-        ]),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            _chip(context, null, '전체'),
+            for (final each in categories) _chip(context, each.id, each.name),
+          ]),
+        ),
+      );
 
-  Widget _chip(ColorScheme colors,
-      {required String label,
-      required bool on,
-      required VoidCallback onTap,
-      IconData? icon}) {
-    final color = on ? colors.onPrimary : colors.onSurfaceVariant;
+  Widget _chip(BuildContext context, int? id, String name) {
+    final colors = Theme.of(context).colorScheme;
+    final on = picked == id;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
-        avatar: icon == null ? null : Icon(icon, size: 18, color: color),
-        label: Text(label),
+        label: Text(name),
         selected: on,
         showCheckmark: false,
         shape: const StadiumBorder(),
-        side: BorderSide(color: on ? colors.primary : colors.outlineVariant),
-        selectedColor: colors.primary,
-        labelStyle: TextStyle(color: color),
-        onSelected: (_) => onTap(),
+        side: BorderSide(
+            color: on ? colors.secondaryContainer : colors.outlineVariant),
+        selectedColor: colors.secondaryContainer,
+        labelStyle: TextStyle(
+            color: on ? colors.onSecondaryContainer : colors.onSurfaceVariant),
+        onSelected: (_) => onPick(id),
       ),
     );
   }

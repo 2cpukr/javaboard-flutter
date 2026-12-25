@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/api/token_store.dart';
+import 'package:javaboard_app/device_value.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
@@ -15,7 +16,8 @@ http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
 
-/// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로), 나머지는 [FakeServer]의 답을 주는 세션.
+/// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로, 함수면 요청을 넣어 부른 답을),
+/// 나머지는 [FakeServer]의 답을 주는 세션.
 /// 읽은 주소는 [asked]에 "경로?쿼리"로, 바꾸는 요청은 [sent]에 "METHOD 경로 본문"으로 남깁니다.
 Future<Session> sessionWith(Map<String, Object?> answers,
     {List<String>? asked, List<String>? sent, bool login = true}) async {
@@ -31,7 +33,8 @@ Future<Session> sessionWith(Map<String, Object?> answers,
         }
         final key = '${req.method} ${req.url.path}';
         if (!answers.containsKey(key)) return fake.handle(req);
-        final answer = answers[key];
+        var answer = answers[key];
+        if (answer is Object? Function(http.Request)) answer = answer(req);
         return answer is http.Response ? answer : json(answer);
       })));
   await session.loadAppInfo();
@@ -39,8 +42,21 @@ Future<Session> sessionWith(Map<String, Object?> answers,
   return session;
 }
 
+/// 기기 저장소 대신 메모리에만 두는 값.
+class MemoryValue implements DeviceValue {
+  MemoryValue([this.value]);
+
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+}
+
 /// 주요 화면이 묻는 것에 답하는 가짜 서버. 받은 요청을 [asked]에 "METHOD 경로?쿼리"로 남깁니다.
-/// [title]은 글 제목, [comments]는 글 하나의 댓글 수입니다.
+/// [title]은 글 제목, [comments]는 글 하나의 댓글 수입니다. 게시판에는 공지가 하나 있습니다.
 class FakeServer {
   FakeServer({this.title = '글 제목', this.comments = 3});
 
@@ -72,6 +88,9 @@ class FakeServer {
     asked.clear();
     return session;
   }
+
+  Map<String, dynamic> _homeRow(int id) =>
+      {'boardCode': 'free', 'boardName': '자유게시판', 'article': _row(id)};
 
   Map<String, dynamic> _row(int id) => {
         'id': id,
@@ -125,31 +144,47 @@ class FakeServer {
           ],
           'channels': [],
           'privacyUrl': '/legal/privacy',
+          'hints': {
+            'username': '영문 소문자·숫자·점·밑줄·하이픈, 4~50자',
+            'password': '8~72자, 영문·숫자·특수문자 포함',
+            'nickname': '2~30자',
+          },
         });
       case '/api/v1/home':
-        final rows = [
-          for (var i = 1; i <= 20; i++)
-            {'boardCode': 'free', 'boardName': '자유게시판', 'article': _row(i)}
-        ];
         return json({
-          'recent': rows,
-          'popular': rows.take(5).toList(),
-          'groups': [],
+          'recent': [for (var i = 1; i <= 10; i++) _homeRow(i)],
+          'popular': [for (var i = 1; i <= 5; i++) _homeRow(i)],
+          'newest': [_homeRow(1)],
+        });
+      case '/api/v1/recent':
+        final page = int.parse(req.url.queryParameters['page']!);
+        return json({
+          'rows': [for (var i = 1; i <= 20; i++) _homeRow((page - 1) * 20 + i)],
+          'page': page,
+          'totalPages': 3,
         });
       case '/api/v1/boards':
         return json(boards);
       case '/api/v1/boards/free':
         return json({
-          'board': {'secretMode': 'OPTIONAL', 'listScope': 'ALL'},
+          'board': {
+            'name': '자유게시판',
+            'secretMode': 'OPTIONAL',
+            'listScope': 'ALL'
+          },
           'permissions': {'write': true, 'reply': true, 'comment': true},
           'postForm': true,
         });
       case '/api/v1/boards/free/articles':
         final page = int.parse(req.url.queryParameters['page'] ?? '1');
         return json({
+          'notices': [
+            if (page == 1 && !req.url.queryParameters.containsKey('q'))
+              {..._row(900), 'title': '공지 $title'}
+          ],
           'rows': [
             if (req.url.queryParameters['q'] case final q?)
-              {..._row(900), 'title': '찾은 글 $q'}
+              {..._row(901), 'title': '찾은 글 $q'}
             else
               for (var i = 1; i <= 20; i++) _row((page - 1) * 20 + i)
           ],
@@ -221,6 +256,20 @@ class FakeServer {
     }
     return json({'detail': '없음'}, 404);
   }
+}
+
+/// 바깥 브라우저로 연 주소를 모읍니다(실제로 열지 않음).
+List<String> openedLinks(WidgetTester tester) {
+  final urls = <String>[];
+  const channel = MethodChannel('plugins.flutter.io/url_launcher');
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+      (call) async {
+    if (call.method == 'launch') urls.add('${(call.arguments as Map)['url']}');
+    return true;
+  });
+  addTearDown(() => tester.binding.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, null));
+  return urls;
 }
 
 /// 화면 크기([size], 논리 픽셀)와 글자 크기 배율([textScale])을 정합니다.

@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
 
-/// 프로필 글처럼 주소 부분만 링크인 글. http(s) 주소만 열고, 나머지는 글자로 보여 줍니다.
+/// 주소 부분만 링크인 글(글 본문, 댓글, 프로필). http(s) 주소만 열고, 나머지는 글자로 보여 줍니다.
 class LinkedText extends StatefulWidget {
   const LinkedText(this.parts, {super.key, this.style});
 
@@ -26,9 +26,13 @@ class _LinkedTextState extends State<LinkedText> {
     super.dispose();
   }
 
-  static bool _openable(String? href) =>
-      href != null &&
-      RegExp(r'^https?://', caseSensitive: false).hasMatch(href);
+  /// 열 수 있는 주소. 아니면 null(글자로 보임).
+  static Uri? _address(String? href) {
+    final uri = href == null ? null : Uri.tryParse(href);
+    return uri != null && (uri.isScheme('http') || uri.isScheme('https'))
+        ? uri
+        : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +46,13 @@ class _LinkedTextState extends State<LinkedText> {
         style: widget.style,
         children: [
           for (final part in widget.parts)
-            if (_openable(part.href))
+            if (_address(part.href) case final address?)
               TextSpan(
                 text: part.text,
                 style: TextStyle(
                     color: linkColor, decoration: TextDecoration.underline),
                 recognizer: (TapGestureRecognizer()
-                      ..onTap = () => launchUrl(Uri.parse(part.href!),
+                      ..onTap = () => launchUrl(address,
                           mode: LaunchMode.externalApplication))
                     .also(_recognizers.add),
               )
@@ -65,4 +69,61 @@ extension<T> on T {
     action(this);
     return this;
   }
+}
+
+final _scheme = RegExp('https?://', caseSensitive: false);
+
+/// 주소에 들어가지 않는 글자.
+final _outside = RegExp(r'''[\s<>"'`]''');
+final _korean = RegExp(r'\p{Script=Hangul}', unicode: true);
+
+/// 바로 뒤에 한글이 오면 문장이 이어지는 것("…html을")으로 보는 글자.
+final _wordEnd = RegExp('[A-Za-z0-9()]');
+
+/// 문장이 주소 뒤에 붙이는 부호.
+const _punctuation = '.,;:!?([{)]}…·';
+
+/// 글자만 있는 글을 주소(링크)와 나머지로 나눕니다. 웹(서버의 `LinkedText`)과 같은 규칙: 주소 뒤에 붙은 문장
+/// 부호와 한글은 주소가 아니고, 주소 안에서 연 괄호를 닫는 괄호와 `/wiki/제온` 같은 한글은 주소입니다.
+/// 일부러 길게 쓴 주소에서도 느려지지 않게 정규식 하나 대신 한 글자씩 봅니다.
+List<TextPart> linkParts(String text) {
+  final parts = <TextPart>[];
+  var from = 0;
+  var start = text.indexOf(_scheme);
+  while (start >= 0) {
+    var stop = start;
+    while (stop < text.length && _inAddress(text, stop)) {
+      stop++;
+    }
+    final end = _withoutPunctuation(text, start, stop);
+    if (end - start > 'https://'.length) {
+      if (start > from) parts.add(TextPart(text.substring(from, start), null));
+      final address = text.substring(start, end);
+      parts.add(TextPart(address, address));
+      from = end;
+    }
+    start = text.indexOf(_scheme, stop);
+  }
+  if (from < text.length) parts.add(TextPart(text.substring(from), null));
+  return parts;
+}
+
+bool _inAddress(String text, int i) =>
+    !_outside.hasMatch(text[i]) &&
+    !(_korean.hasMatch(text[i]) && _wordEnd.hasMatch(text[i - 1]));
+
+/// [start]부터 [stop]까지에서 뒤에 붙은 문장 부호를 뺀 끝.
+int _withoutPunctuation(String text, int start, int stop) {
+  int bracket(int i) => switch (text[i]) { '(' => 1, ')' => -1, _ => 0 };
+  var open = 0;
+  for (var i = start; i < stop; i++) {
+    open += bracket(i);
+  }
+  while (stop > start &&
+      _punctuation.contains(text[stop - 1]) &&
+      !(text[stop - 1] == ')' && open >= 0)) {
+    stop--;
+    open -= bracket(stop);
+  }
+  return stop;
 }

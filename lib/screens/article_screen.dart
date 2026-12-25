@@ -13,6 +13,7 @@ import '../widgets/giveaway_panel.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/member_name.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/poll_panel.dart';
 import '../widgets/read_mark.dart';
@@ -20,20 +21,26 @@ import '../widgets/report_dialog.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
+import '../widgets/word_text.dart';
+import 'article_list_screen.dart';
 import 'article_write_screen.dart';
 import 'giveaway_form_screen.dart';
+import 'login_screen.dart';
 import 'poll_form_screen.dart';
 
-/// 글 보기: 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이 쓸 때), 글쓴이 공개
-/// 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면 수정·삭제,
-/// 답글을 쓸 수 있으면 답글 메뉴가 나옵니다. 글을 지우면 true를 돌려줍니다.
+/// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
+/// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
+/// 수정·삭제, 답글을 쓸 수 있으면 답글 메뉴가 나옵니다. 로그인하지 않았으면 로그인해야 되는 것을
+/// 그 자리에 알립니다. 글을 지우면 true를 돌려줍니다.
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
     super.key,
     required this.session,
     required this.boardCode,
     required this.articleId,
+    this.boardName = '',
     this.board,
+    this.fromList = false,
   });
 
   /// 게시판 정보(글 목록에서 올 때). 없으면 이 화면이 불러옵니다.
@@ -41,7 +48,13 @@ class ArticleScreen extends StatefulWidget {
 
   final Session session;
   final String boardCode;
+
+  /// 게시판 이름. 모르면 빈 문자열(게시판 정보에서 읽음).
+  final String boardName;
   final int articleId;
+
+  /// 이 게시판의 글 목록에서 열었는지(게시판 이름을 누르면 그 목록으로 돌아감).
+  final bool fromList;
 
   @override
   State<ArticleScreen> createState() => _ArticleScreenState();
@@ -63,21 +76,40 @@ class _ArticleScreenState extends State<ArticleScreen> {
   String get _path =>
       '/api/v1/boards/${widget.boardCode}/articles/${widget.articleId}';
 
-  /// 회원 메뉴의 "쓴 글 보기"가 찾을 게시판(그 목록의 제목은 회원 이름이라 게시판 이름은 안 씀).
-  BoardItem get _boardItem => BoardItem(widget.boardCode, '');
+  BoardItem get _boardItem => BoardItem(widget.boardCode,
+      widget.boardName.isEmpty ? _board?.name ?? '' : widget.boardName);
 
   @override
   void initState() {
     super.initState();
     _load();
-    if (_board == null) {
-      BoardInfo.load(widget.session.api, widget.boardCode).then((board) {
-        if (mounted) setState(() => _board = board);
-      });
-    }
+    if (_board == null) _loadBoard();
+  }
+
+  Future<void> _loadBoard() async {
+    final board = await BoardInfo.load(widget.session.api, widget.boardCode);
+    if (mounted) setState(() => _board = board);
   }
 
   void _toast(String text) => toast(context, text);
+
+  /// 로그인하고 돌아오면 이 글과 내 권한을 다시 받습니다.
+  Future<void> _logIn() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => LoginScreen(session: widget.session)));
+    if (!mounted || !widget.session.signedIn) return;
+    setState(() => _error = null);
+    await Future.wait([_load(), _loadBoard()]);
+  }
+
+  /// 이 게시판의 글 목록으로.
+  void _openBoard() {
+    final navigator = Navigator.of(context);
+    if (widget.fromList) return navigator.pop();
+    navigator.push(MaterialPageRoute(
+        builder: (_) =>
+            ArticleListScreen(session: widget.session, board: _boardItem)));
+  }
 
   bool? _scrapped;
 
@@ -115,6 +147,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
         builder: (_) => ArticleScreen(
             session: widget.session,
             boardCode: widget.boardCode,
+            boardName: _boardItem.name,
             articleId: id,
             board: _board),
       ));
@@ -304,9 +337,24 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final article = _article;
+    final board = _boardItem;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
+        title: board.name.isEmpty
+            ? null
+            : InkWell(
+                onTap: _openBoard,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                  child: Text(board.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant)),
+                ),
+              ),
         actions: [
           if (article != null && !article.secret)
             IconButton(
@@ -380,10 +428,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   : null,
       body: _error != null
           ? Center(
-              child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('$_error', textAlign: TextAlign.center),
-            ))
+              child: OpenFailure(_error!,
+                  onLogIn: widget.session.signedIn ? null : _logIn))
           : article == null
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
@@ -487,6 +533,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             onPressed: _moreComments,
                             child: const Text('댓글 더 보기'),
                           ),
+                        if (!widget.session.signedIn)
+                          article.comments.membersOnly
+                              ? _SignInLine('',
+                                  '하면 댓글 ${article.comments.count}개를 볼 수 있습니다.',
+                                  onTap: _logIn)
+                              : _SignInLine('댓글을 쓰려면 ', '하세요.', onTap: _logIn),
                         SiteBanners(
                             session: widget.session,
                             slot: 'COMMENTS_BOTTOM',
@@ -503,19 +555,15 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final small = ArticleTile.metaStyle(context);
     final signedIn = widget.session.signedIn;
     return [
-      Text.rich(
-        TextSpan(children: [
-          if (article.secret)
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Padding(
+      WordText(
+        article.title,
+        lead: !article.secret
+            ? null
+            : Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: Icon(Icons.lock_outline,
                     size: 20, semanticLabel: '비밀글', color: small?.color),
               ),
-            ),
-          TextSpan(text: article.title),
-        ]),
         style: theme.textTheme.titleLarge
             ?.copyWith(fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
       ),
@@ -659,18 +707,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 ),
             ]),
           if (!roomy) const SizedBox(height: 4),
-          Text(
-            c.deleted
-                ? '삭제된 댓글입니다.'
-                : c.hidden
-                    ? '비밀 댓글입니다.'
-                    : c.content,
-            style: c.deleted || c.hidden
-                ? theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.disabledColor)
-                : theme.textTheme.bodyLarge
-                    ?.copyWith(fontSize: 15, height: 1.5),
-          ),
+          if (c.deleted || c.hidden)
+            Text(c.deleted ? '삭제된 댓글입니다.' : '비밀 댓글입니다.',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.disabledColor))
+          else
+            SelectionArea(
+              child: LinkedText(linkParts(c.content),
+                  style: theme.textTheme.bodyLarge
+                      ?.copyWith(fontSize: 15, height: 1.5)),
+            ),
           if (c.imageId != null && !c.deleted && !c.hidden)
             CommentPhoto(
                 api: widget.session.api,
@@ -679,6 +725,37 @@ class _ArticleScreenState extends State<ArticleScreen> {
           if (c.video != null && !c.deleted && !c.hidden)
             CommentVideoView(api: widget.session.api, video: c.video!),
         ],
+      ),
+    );
+  }
+}
+
+/// 로그인하면 할 수 있는 것을 알리는 한 줄: [before] "로그인" [after]. 누르면 로그인 화면.
+class _SignInLine extends StatelessWidget {
+  const _SignInLine(this.before, this.after, {required this.onTap});
+
+  final String before;
+  final String after;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: TextButton(
+        onPressed: onTap,
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(text: before),
+            TextSpan(
+                text: '로그인',
+                style: TextStyle(color: theme.colorScheme.primary)),
+            TextSpan(text: after),
+          ]),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
       ),
     );
   }

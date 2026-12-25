@@ -117,7 +117,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   Future<void> _logout() async {
     await widget.session.logout();
     // 아래 메뉴의 탭이면 로그인 안내로 바뀌고, 따로 연 화면이면 닫습니다.
-    if (mounted) Navigator.of(context).maybePop();
+    if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
   @override
