@@ -328,6 +328,8 @@ void main() {
     expect(find.text('오늘 1명 출석'), findsOneWidget);
     expect(find.text('12월 21일 출석 1명'), findsOneWidget);
     expect(find.text('412점 · 7일'), findsOneWidget);
+    // 순위 아래에 순서 설명은 두지 않습니다(웹과 같음).
+    expect(find.textContaining('순서입니다'), findsNothing);
     // 덕담을 쓰기 전에 글자 한도가 보입니다.
     expect(find.text('0/20'), findsOneWidget);
     await tester.enterText(find.byType(TextField), ' 반갑습니다 ');
