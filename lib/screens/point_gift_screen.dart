@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 
@@ -35,11 +36,17 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
   @override
   void initState() {
     super.initState();
-    widget.session.api.get('/api/v1/me/points/gift').then((json) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (_loadError != null) setState(() => _loadError = null);
+    try {
+      final json = await widget.session.api.get('/api/v1/me/points/gift');
       if (mounted) setState(() => _info = json as Map<String, dynamic>);
-    }, onError: (Object e) {
+    } catch (e) {
       if (mounted) setState(() => _loadError = e);
-    });
+    }
   }
 
   @override
@@ -149,11 +156,7 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
         ],
       ),
       body: _loadError != null
-          ? Center(
-              child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('$_loadError', textAlign: TextAlign.center),
-            ))
+          ? Center(child: OpenFailure(_loadError!, onRetry: _load))
           : info == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(

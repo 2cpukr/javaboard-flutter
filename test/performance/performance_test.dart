@@ -9,6 +9,8 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/screens/message_write_screen.dart';
+import 'package:javaboard_app/screens/messages_screen.dart';
 import 'package:javaboard_app/widgets/article_body.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/feed_row.dart';
@@ -101,6 +103,54 @@ void main() {
       find.byType(ArticleTile, skipOffstage: false).evaluate().length,
       lessThan(40),
     );
+  });
+
+  testWidgets('쪽지함: 골라 지우면 보던 쪽지함만 한 번 다시 묻는다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final session = await sessionWith({
+      'POST /api/v1/messages/delete': {'count': 1},
+    }, asked: asked);
+    await show(tester, MessagesScreen(session: session));
+    // 다른 쪽지함도 한 번 열어 둡니다.
+    for (final tab in ['보낸 쪽지', '받은 쪽지']) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+    }
+    asked.clear();
+    await tester.longPress(find.text('글 제목 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('삭제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '삭제'));
+    await tester.pumpAndSettle();
+    expect(asked, ['/api/v1/messages?box=inbox&page=1']);
+  });
+
+  testWidgets('쪽지 쓰기: 닉네임은 적는 동안 묻지 않고, 다음 칸으로 갈 때 한 번만 묻는다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final session = await sessionWith({
+      'GET /api/v1/messages/recipients/check': {
+        'nickname': '철수',
+        'available': true
+      },
+      'POST /api/v1/messages': {'sent': 1},
+    }, asked: asked);
+    await show(tester, MessageWriteScreen(session: session));
+    asked.clear();
+    final fields = find.byType(TextField);
+    for (final typed in ['ㅊ', '처', '철', '철수']) {
+      await tester.enterText(fields.at(0), typed);
+      await tester.pumpAndSettle();
+    }
+    expect(asked, isEmpty);
+    await tester.enterText(fields.at(1), '제목');
+    await tester.pumpAndSettle();
+    await tester.enterText(fields.at(2), '내용');
+    await tester.tap(find.text('보내기'));
+    await tester.pumpAndSettle();
+    expect(asked, hasLength(1));
   });
 
   testWidgets('글 보기: 댓글이 500개여도 화면 근처의 댓글만 그린다', (tester) async {

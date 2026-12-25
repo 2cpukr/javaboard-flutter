@@ -81,6 +81,16 @@ void main() {
     });
   }
 
+  testWidgets('쪽지함: 고르는 중에도 작은 폰의 큰 글자에서 넘치지 않는다', (tester) async {
+    phone(tester, size: const Size(320, 568), textScale: 2);
+    final session = await FakeServer(title: '아주 긴 제목 ' * 10).session();
+    await show(tester, mainScreens['쪽지함']!(session));
+    await tester.tap(find.byTooltip('여러 개 고르기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Checkbox), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('글 목록: 새 댓글 수가 붙어도 작은 폰의 큰 글자에서 넘치지 않는다', (tester) async {
     phone(tester, size: const Size(320, 568), textScale: 2);
     ReadPosts.store = MemoryReadPostStore(

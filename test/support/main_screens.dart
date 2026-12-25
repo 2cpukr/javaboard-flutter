@@ -7,6 +7,7 @@ import 'package:javaboard_app/screens/bio_screen.dart';
 import 'package:javaboard_app/screens/blocks_screen.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
+import 'package:javaboard_app/screens/message_screen.dart';
 import 'package:javaboard_app/screens/message_write_screen.dart';
 import 'package:javaboard_app/screens/messages_screen.dart';
 import 'package:javaboard_app/screens/my_activity_screen.dart';
@@ -32,6 +33,7 @@ final mainScreens = <String, Widget Function(Session)>{
   '로그인': (s) => LoginScreen(session: s),
   '회원가입': (s) => RegisterScreen(session: s),
   '쪽지함': (s) => MessagesScreen(session: s),
+  '쪽지 읽기': (s) => MessageScreen(session: s, id: 1),
   '쪽지 쓰기': (s) => MessageWriteScreen(session: s, toKey: 'key1'),
   '쪽지 답장': (s) =>
       MessageWriteScreen(session: s, to: FakeServer.longNickname, replyTo: 1),

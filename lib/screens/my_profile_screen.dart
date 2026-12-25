@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
+import '../widgets/open_failure.dart';
 import '../widgets/push_switch.dart';
 import 'account_screen.dart';
 import 'ai_apps_screen.dart';
@@ -58,6 +59,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   }
 
   Future<void> _load() async {
+    if (_error != null) setState(() => _error = null);
     try {
       final [profile, shown, ai] = await Future.wait<Object?>([
         _api.get('/api/v1/me/profile'),
@@ -73,7 +75,6 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         _consents = ((json['consents'] as List?) ?? const [])
             .map((c) => MyConsent.from(c as Map<String, dynamic>))
             .toList();
-        _error = null;
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -100,10 +101,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         ),
       ]),
       body: profile == null
-          ? Center(
-              child: _error == null
-                  ? const CircularProgressIndicator()
-                  : Text('$_error'))
+          ? LoadingBody(error: _error, onRetry: _load)
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
