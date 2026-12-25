@@ -31,7 +31,11 @@ void main() {
             builder: (context) => TextButton(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => ArticleScreen(
-                        session: session, boardCode: 'free', articleId: 7))),
+                        session: session,
+                        boardCode: 'free',
+                        boardName: '자유게시판',
+                        fromList: true,
+                        articleId: 7))),
                 child: const Text('앞 화면'))));
     await tester.tap(find.text('앞 화면'));
     await tester.pumpAndSettle();
@@ -90,7 +94,8 @@ void main() {
     await tester.tap(find.text('계속 쓰기'));
     await tester.pumpAndSettle();
     expect(find.text('쓰던 말'), findsOneWidget);
-    await tester.pageBack();
+    // 글 목록으로 돌아가는 게시판 이름을 눌러도 묻습니다.
+    await tester.tap(find.text('자유게시판'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('버리기'));
     await tester.pumpAndSettle();
