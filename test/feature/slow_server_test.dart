@@ -31,7 +31,14 @@ void main() {
     'AI 앱 연결': (s) => AiAppsScreen(api: s.api),
   };
   // 받아야만 보이는 것이 없어 그대로 쓸 수 있는 화면.
-  const ready = {'글쓰기', '로그인', '쪽지 쓰기', '쪽지 답장'};
+  const ready = {
+    '글쓰기',
+    '로그인',
+    '계정 연동',
+    '연동할 수 없는 계정',
+    '쪽지 쓰기',
+    '쪽지 답장',
+  };
   for (final MapEntry(key: name, value: screen) in screens.entries) {
     testWidgets('$name: 불러오는 중에 나가도 오류가 없다', (tester) async {
       phone(tester);

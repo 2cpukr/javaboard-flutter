@@ -22,6 +22,7 @@ class RequiredLabel extends StatelessWidget {
 }
 
 /// "* 표시는 필수 입력 항목입니다." 안내 줄. 웹처럼 폼 맨 아래, 저장 버튼이 폭 전체면 버튼 바로 위에 둡니다.
+/// 회원가입에서는 웹처럼 칸 위에 둡니다.
 class RequiredNote extends StatelessWidget {
   const RequiredNote(
       {super.key, this.padding = const EdgeInsets.only(top: 12)});

@@ -1,50 +1,106 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
-import '../widgets/consent_tiles.dart';
 import '../widgets/open_failure.dart';
+import '../widgets/password_field.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/signup_agreement.dart';
+import '../widgets/social_sign_in.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
-/// 앱은 만 14세 이상 확인을 더 묻습니다. 검사는 서버가 하고, 규칙과 틀린 이유는 서버 문구를 그대로
-/// 칸 밑에 보입니다.
+/// 앱은 만 14세 이상 확인을 더 묻습니다. 맨 위에는 SNS로 가입하는 아이콘이 있습니다.
+///
+/// [social]을 주면 브라우저에서 SNS 동의를 마치고 돌아온 사람의 마지막 단계입니다: SNS가 알려 준
+/// 닉네임과 이메일을 채워 두고 동의만 받습니다.
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key, required this.session});
+  const RegisterScreen({
+    super.key,
+    required this.session,
+    this.social,
+    this.links,
+    this.openBrowser,
+  });
 
   final Session session;
+  final SocialSignup? social;
+
+  /// 테스트에서 바꿉니다([SocialSignIn]).
+  final Stream<Uri>? links;
+  final Future<bool> Function(Uri)? openBrowser;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
-class _RegisterScreenState extends State<RegisterScreen> {
-  /// 칸 이름(서버가 규칙과 틀린 이유에 쓰는 이름) → 칸 제목. 보이는 차례대로.
-  static const _boxes = {
-    'username': '아이디',
-    'password': '비밀번호',
-    'passwordConfirm': '비밀번호 확인',
-    'nickname': '닉네임',
-    'email': '이메일',
-  };
-  final _inputs = {
-    for (final name in _boxes.keys) name: TextEditingController()
-  };
-  final _places = {for (final name in _boxes.keys) name: GlobalKey()};
-  final _scroll = ScrollController();
-  SignupForm? _form;
-  Object? _loadError;
-  List<SignupConsent> get _consents => _form?.consents ?? const [];
-  List<MarketingChannel> get _channels => _form?.channels ?? const [];
-  final Set<String> _agreed = {};
-  Set<String> _chosenChannels = {};
-  bool _over14 = false;
-  bool _showPassword = false;
-  bool _busy = false;
+/// 가입 칸 하나.
+class _Box {
+  _Box(
+    this.name,
+    this.title,
+    this.empty, {
+    String? text,
+    this.keyboard,
+    this.fill,
+  }) : input = TextEditingController(text: text);
 
-  /// 틀린 칸 이름 → 이유. 그 칸을 고치면 지웁니다.
-  final _wrong = <String, String>{};
+  /// 서버가 규칙과 틀린 이유에 쓰는 이름.
+  final String name;
+  final String title;
+
+  /// 비워 두고 보낼 때의 말.
+  final String empty;
+  final TextInputType? keyboard;
+  final String? fill;
+  final TextEditingController input;
+  final focus = FocusNode();
+  final place = GlobalKey();
+
+  /// 틀린 이유. 고치면 지웁니다.
+  String? wrong;
+
+  bool get secret => name.startsWith('password');
+
+  String get text => secret ? input.text : input.text.trim();
+
+  void dispose() {
+    input.dispose();
+    focus.dispose();
+  }
+}
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  /// 보이는 차례대로.
+  late final _boxes = [
+    if (widget.social == null) ...[
+      _Box(
+        'username',
+        '아이디',
+        '아이디를 입력하세요.',
+        keyboard: TextInputType.visiblePassword, // 영문 자판
+        fill: AutofillHints.newUsername,
+      ),
+      _Box('password', '비밀번호', '비밀번호를 입력하세요.', fill: AutofillHints.newPassword),
+      // 쓴 글자를 볼 수 없는 사이트에서만 한 번 더 씁니다.
+      if (!widget.session.passwordReveal)
+        _Box('passwordConfirm', '비밀번호 확인', '비밀번호를 한 번 더 입력하세요.'),
+    ],
+    _Box('nickname', '닉네임', '닉네임을 입력하세요.', text: widget.social?.nickname),
+    _Box(
+      'email',
+      '이메일',
+      '이메일을 입력하세요.',
+      text: widget.social?.email,
+      keyboard: TextInputType.emailAddress,
+      fill: AutofillHints.email,
+    ),
+  ];
+
+  SignupAgreement? _agreement;
+  Object? _loadError;
+  bool _busy = false;
 
   /// 칸이 아닌 것(약관, 연결) 때문에 가입하지 못한 이유.
   String? _error;
@@ -52,6 +108,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
+    for (final box in _boxes) {
+      box.focus.addListener(() => _left(box));
+    }
     _load();
   }
 
@@ -61,7 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final json = await widget.session.api.get('/api/v1/auth/register')
           as Map<String, dynamic>;
       if (!mounted) return;
-      setState(() => _form = SignupForm.from(json));
+      setState(() => _agreement = SignupAgreement(SignupForm.from(json)));
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
@@ -69,83 +128,70 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
-    for (final input in _inputs.values) {
-      input.dispose();
+    for (final box in _boxes) {
+      box.dispose();
     }
-    _scroll.dispose();
     super.dispose();
   }
 
-  bool get _allAgreed =>
-      _over14 && _consents.every((c) => _agreed.contains(c.id));
-
-  void _agree(SignupConsent consent, bool on) => setState(() {
-        if (on) {
-          _agreed.add(consent.id);
-          // 마케팅에 동의하면 받을 방법을 모두 골라 둡니다(웹과 같음).
-          if (consent.marketing && _chosenChannels.isEmpty) {
-            _chosenChannels = {for (final c in _channels) c.id};
-          }
-        } else {
-          _agreed.remove(consent.id);
-          if (consent.marketing) _chosenChannels = {};
-        }
-      });
-
-  void _agreeAll(bool on) {
-    for (final consent in _consents) {
-      _agree(consent, on);
+  /// 칸이 틀렸으면 이유. 빈 칸은 보낼 때만 봅니다.
+  String? _problem(_Box box, {bool sending = false}) {
+    if (box.text.isEmpty) return sending ? box.empty : null;
+    if (box.name == 'passwordConfirm') {
+      final password = _boxes.firstWhere((box) => box.name == 'password');
+      return box.text == password.text ? null : '비밀번호가 서로 다릅니다.';
     }
-    setState(() => _over14 = on);
+    return _agreement!.form.problem(box.name, box.text);
   }
 
-  String? _missing() {
-    if (!_over14) return '만 14세 이상만 가입할 수 있습니다.';
-    for (final c in _consents.where((c) => c.required)) {
-      if (!_agreed.contains(c.id)) return '${c.title}에 동의해 주세요.';
+  /// 칸을 떠나면 틀린 것을 바로 알립니다(웹과 같음).
+  void _left(_Box box) {
+    if (box.focus.hasFocus || !mounted) return;
+    if (_problem(box) case final reason?) setState(() => box.wrong = reason);
+  }
+
+  /// 틀렸다고 알린 칸은 쓰는 대로 다시 봅니다. 비밀번호를 고치면 비밀번호 확인도.
+  void _typed(_Box box) {
+    for (final each in _boxes) {
+      if (each.wrong == null) continue;
+      if (each == box || each.name == '${box.name}Confirm') {
+        setState(() => each.wrong = _problem(each));
+      }
     }
-    if (_agreed.contains('marketing') &&
-        _channels.isNotEmpty &&
-        _chosenChannels.isEmpty) {
-      return '마케팅 정보를 받을 방법을 하나 이상 고르세요.';
-    }
-    return null;
   }
 
   Future<void> _submit() async {
-    final missing = _missing();
-    if (missing != null) {
-      setState(() => _error = missing);
-      return;
-    }
     // 키보드에 틀린 칸이 가리지 않게.
     FocusScope.of(context).unfocus();
+    final agreement = _agreement!;
     setState(() {
-      _busy = true;
-      _error = null;
-      _wrong.clear();
+      for (final box in _boxes) {
+        box.wrong = _problem(box, sending: true);
+      }
+      _error = agreement.missing;
     });
-    String text(String name) => _inputs[name]!.text;
+    if (_showWrong() || _error != null) return;
+    setState(() => _busy = true);
     try {
-      final verification = await widget.session.register({
-        'username': text('username').trim(),
-        'password': text('password'),
-        'passwordConfirm': text('passwordConfirm'),
-        'nickname': text('nickname').trim(),
-        'email': text('email').trim(),
-        'agreeTerms': _agreed.contains('terms'),
-        'agreeCollection': _agreed.contains('collection'),
-        'optionalConsents': [
-          for (final c in _consents)
-            if (!c.required && _agreed.contains(c.id)) c.id
-        ],
-        'channels': _chosenChannels.toList(),
-        'over14': _over14,
-      });
+      await widget.session.register({
+        for (final box in _boxes) ...{
+          if (box.name == 'password') 'passwordConfirm': box.text,
+          box.name: box.text,
+        },
+        ...agreement.values,
+      }, social: widget.social);
+      // 비밀번호 관리자가 새 비밀번호를 저장할지 묻게 합니다.
+      TextInput.finishAutofillContext();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
           content: Text(
-              verification ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.' : '가입했습니다.')));
+            widget.session.emailAwaited != null
+                ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
+                : '가입했습니다.',
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) _refused(e);
@@ -154,161 +200,165 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  /// 틀린 이유를 그 칸 밑에 보이고 첫 틀린 칸으로 올라갑니다. 칸이 아닌 이유는 단추 위에.
+  /// 서버가 거절한 이유를 그 칸 밑에 보입니다. 칸이 아닌 이유는 단추 위에.
   void _refused(Object e) {
     final reasons = {if (e is ApiException) ...e.fields};
     setState(() {
-      for (final name in _boxes.keys) {
-        if (reasons.remove(name) case final reason?) _wrong[name] = reason;
+      for (final box in _boxes) {
+        box.wrong = reasons.remove(box.name);
       }
-      _error = _wrong.isEmpty ? '$e' : reasons.values.join('\n');
+      final others = reasons.values.join('\n');
+      _error = others.isEmpty && _boxes.every((box) => box.wrong == null)
+          ? '$e'
+          : others;
     });
-    if (_wrong.isEmpty) return;
-    _scroll.jumpTo(0);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final first = _places[_wrong.keys.firstOrNull]?.currentContext;
-      if (first != null) {
-        Scrollable.ensureVisible(first,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-      }
-    });
+    _showWrong();
+  }
+
+  /// 틀린 칸이 있으면 첫 칸이 보이게 하고 true.
+  bool _showWrong() {
+    final first = _boxes.where((box) => box.wrong != null).firstOrNull;
+    if (first == null) return false;
+    // 키보드가 닫히고 이유가 그려진 다음에.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => first.place.currentContext?.findRenderObject()?.showOnScreen(),
+    );
+    return true;
   }
 
   /// 입력 칸 하나: 밑에 규칙, 틀렸으면 그 이유.
-  Widget _box(String name,
-      {bool secret = false, TextInputType? keyboard, String? fill}) {
-    final colors = Theme.of(context).colorScheme;
-    final reveal = widget.session.passwordReveal;
-    return Padding(
-      key: _places[name],
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: _inputs[name],
-        decoration: InputDecoration(
-          label: RequiredLabel(_boxes[name]!),
-          helperText: _form!.hints[name],
-          helperMaxLines: 3,
-          errorText: _wrong[name],
-          errorMaxLines: 3,
-          suffixIcon: secret && reveal
-              ? IconButton(
-                  tooltip: _showPassword ? '비밀번호 숨기기' : '비밀번호 보기',
-                  icon: Icon(
-                      _showPassword ? Icons.visibility_off : Icons.visibility,
-                      color: colors.onSurfaceVariant),
-                  onPressed: () =>
-                      setState(() => _showPassword = !_showPassword),
-                )
-              : null,
-        ),
-        obscureText: secret && !(_showPassword && reveal),
-        keyboardType: keyboard,
-        autofillHints: [if (fill != null) fill],
-        textInputAction: name == _boxes.keys.last ? null : TextInputAction.next,
-        onChanged: (_) {
-          if (_wrong.containsKey(name)) setState(() => _wrong.remove(name));
-        },
-      ),
+  Widget _field(_Box box, _Box? next) {
+    final decoration = InputDecoration(
+      label: RequiredLabel(box.title),
+      helperText: _agreement!.form.hints[box.name],
+      helperMaxLines: 3,
+      errorText: box.wrong,
+      errorMaxLines: 3,
     );
+    final action = next == null ? TextInputAction.done : TextInputAction.next;
+    // 키보드의 "다음"은 눈 단추가 아니라 다음 칸으로.
+    final onEditingComplete = next == null
+        ? null
+        : () {
+            box.input.clearComposing();
+            next.focus.requestFocus();
+          };
+    return Padding(
+      key: box.place,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: box.secret
+          ? PasswordField(
+              controller: box.input,
+              focusNode: box.focus,
+              decoration: decoration,
+              eye: widget.session.passwordReveal,
+              shown: true,
+              autofillHints: [if (box.fill case final fill?) fill],
+              textInputAction: action,
+              onChanged: (_) => _typed(box),
+              onEditingComplete: onEditingComplete,
+            )
+          : TextField(
+              controller: box.input,
+              focusNode: box.focus,
+              decoration: decoration,
+              keyboardType: box.keyboard,
+              autocorrect: false,
+              autofillHints: [if (box.fill case final fill?) fill],
+              textInputAction: action,
+              onChanged: (_) => _typed(box),
+              onEditingComplete: onEditingComplete,
+            ),
+    );
+  }
+
+  /// 칸 위: SNS 아이콘과 "아이디로 가입", SNS로 가입하는 중이면 어느 SNS인지.
+  List<Widget> _top(TextTheme text) {
+    if (widget.social case final social?) {
+      return [
+        const SizedBox(height: 12),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: social.provider,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const TextSpan(text: ' 계정으로 가입합니다.'),
+            ],
+          ),
+          style: text.bodyLarge,
+        ),
+        const RequiredNote(padding: EdgeInsets.only(top: 4, bottom: 8)),
+      ];
+    }
+    return [
+      SocialSignIn(
+        session: widget.session,
+        action: '가입',
+        busy: _busy,
+        onBusy: (busy) => setState(() => _busy = busy),
+        onSignedIn: () => Navigator.of(context).pop(true),
+        links: widget.links,
+        openBrowser: widget.openBrowser,
+      ),
+      Wrap(
+        spacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (widget.session.socialProviders.isNotEmpty)
+            Text('아이디로 가입', style: text.titleSmall),
+          const RequiredNote(padding: EdgeInsets.zero),
+        ],
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final api = widget.session.api;
-    if (_form == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('회원가입')),
-        body: LoadingBody(error: _loadError, onRetry: _load),
-      );
-    }
+    final agreement = _agreement;
     return Scaffold(
       appBar: AppBar(title: const Text('회원가입')),
-      body: ListView(
-        controller: _scroll,
-        padding: const EdgeInsets.all(24),
-        children: [
-          Column(children: [
-            _box('username', fill: AutofillHints.newUsername),
-            _box('password', secret: true, fill: AutofillHints.newPassword),
-            _box('passwordConfirm', secret: true),
-            _box('nickname'),
-            _box('email',
-                keyboard: TextInputType.emailAddress,
-                fill: AutofillHints.email),
-          ]),
-          const SizedBox(height: 12),
-          Card.outlined(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+      body: agreement == null
+          ? LoadingBody(error: _loadError, onRetry: _load)
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _allAgreed,
-                    onChanged: (v) => _agreeAll(v ?? false),
-                    title: Text.rich(TextSpan(children: [
-                      TextSpan(
-                          text: '전체 동의 ', style: theme.textTheme.titleSmall),
-                      TextSpan(
-                          text: '(선택 항목 포함)', style: theme.textTheme.bodySmall),
-                    ])),
-                  ),
-                  const Divider(height: 1),
-                  ConsentCheck(
-                    title: '만 14세 이상',
-                    sentence: '만 14세 이상입니다',
-                    required: true,
-                    value: _over14,
-                    onChanged: (v) => setState(() => _over14 = v),
-                  ),
-                  for (final consent in _consents) ...[
-                    ConsentCheck(
-                      title: consent.title,
-                      required: consent.required,
-                      value: _agreed.contains(consent.id),
-                      onChanged: (v) => _agree(consent, v),
-                      onView: () => openPolicy(api, consent.url),
+                  ..._top(theme.textTheme),
+                  AutofillGroup(
+                    onDisposeAction: AutofillContextAction.cancel,
+                    child: Column(
+                      children: [
+                        for (final (i, box) in _boxes.indexed)
+                          _field(box, _boxes.elementAtOrNull(i + 1)),
+                      ],
                     ),
-                    if (consent.marketing)
-                      ChannelChoices(
-                        channels: _channels,
-                        chosen: _chosenChannels,
-                        enabled: _agreed.contains(consent.id),
-                        onChanged: (v) => setState(() => _chosenChannels = v),
+                  ),
+                  const SizedBox(height: 12),
+                  SignupAgreementCard(
+                    agreement: agreement,
+                    api: widget.session.api,
+                    onChanged: () => setState(() {}),
+                  ),
+                  if (_error case final error? when error.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        error,
+                        style: TextStyle(color: theme.colorScheme.error),
                       ),
-                  ],
-                  const Divider(height: 1),
-                  Row(children: [
-                    Expanded(
-                      child: Text('회원 정보는 개인정보처리방침에 따라 처리됩니다.',
-                          style: theme.textTheme.bodySmall),
                     ),
-                    TextButton(
-                      onPressed: () => openPolicy(api, _form!.privacyUrl),
-                      child: const Text('보기'),
-                    ),
-                  ]),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: const Text('가입하기'),
+                  ),
                 ],
               ),
             ),
-          ),
-          if (_error case final error? when error.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child:
-                  Text(error, style: TextStyle(color: theme.colorScheme.error)),
-            ),
-          const RequiredNote(padding: EdgeInsets.only(top: 24, bottom: 8)),
-          FilledButton(
-            onPressed: _busy ? null : _submit,
-            child: const Text('가입하기'),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -129,16 +129,28 @@ void main() {
         baseUrl: 'http://server',
         client: MockClient((req) async {
           urls.add('${req.url}');
-          return req.url.path.endsWith('/login')
+          return req.method == 'POST' && !req.url.path.endsWith('/refresh')
               ? json({'tokens': _tokens, 'member': {}})
               : json({}, 401);
         })));
     await session.login('me', 'secret-pw');
+    final social = SocialSignup(
+        const {'ticket': 'secret', 'verifier': 'secret'},
+        const {'provider': '카카오'});
+    await session.socialLink(social, 'secret-pw');
+    await session.register({'password': 'secret-pw'}, social: social);
+    await session.socialExchange('secret', 'secret');
     await expectLater(session.api.get('/api/v1/me'), throwsException);
     expect(urls, [
-      'http://server/api/v1/auth/login',
-      'http://server/api/v1/me',
-      'http://server/api/v1/auth/refresh',
+      for (final path in [
+        'auth/login',
+        'auth/social/link',
+        'auth/social/register',
+        'auth/social/exchange',
+        'me',
+        'auth/refresh',
+      ])
+        'http://server/api/v1/$path'
     ]);
   });
 

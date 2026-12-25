@@ -4,6 +4,8 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/home_data.dart';
 
+import '../support/fake_server.dart';
+
 /// 서버가 준 JSON을 앱이 바르게 읽는지: 빠진 칸, 큰 번호, 한글·그림 글자, 오류 모양.
 void main() {
   test('글: 칸이 빠지거나 null이어도 읽는다', () {
@@ -48,6 +50,34 @@ void main() {
     final hidden = comments({'items': null, 'count': 3, 'membersOnly': true});
     expect(
         (hidden.membersOnly, hidden.count, hidden.items.length), (true, 3, 0));
+  });
+
+  test('회원가입 규칙: 어긴 첫 규칙의 말만, 모자란 것은 모아서 한 번에 말한다', () {
+    final form = SignupForm.from(FakeServer.signupForm);
+    for (final (box, text, problem) in [
+      ('username', 'newbie', null),
+      ('username', '한글', '아이디는 영문·숫자·점·밑줄·하이픈만 됩니다.'),
+      ('username', 'ab', '아이디는 4~50자여야 합니다.'),
+      ('password', 'Pass!word1', null),
+      ('password', 'abc', '비밀번호에 더 필요한 것: 8자 이상, 숫자, 특수문자'),
+      // 서버는 이모지도 한 글자로 셉니다.
+      ('nickname', '👍', '닉네임은 2~30자여야 합니다.'),
+      ('nickname', '👍' * 30, null),
+      ('규칙 없는 칸', '아무거나', null),
+    ]) {
+      expect(form.problem(box, text), problem, reason: '$box $text');
+    }
+    expect(SignupForm.from(const {}).problem('username', 'ab'), isNull);
+  });
+
+  test('SNS 계정: 닉네임·이메일이나 같은 이메일의 계정이 없어도 읽는다', () {
+    final bare = SocialSignup(const {}, const {'provider': '애플'});
+    expect((bare.nickname, bare.email, bare.account), (null, null, null));
+    final hidden = SocialSignup(const {}, const {
+      'provider': '애플',
+      'account': {'username': null, 'refusal': '연동할 수 없습니다.'}
+    });
+    expect(hidden.account, (username: null, refusal: '연동할 수 없습니다.'));
   });
 
   test('첫 화면 글: 게시판마다의 새 글이 없어도 읽는다', () {

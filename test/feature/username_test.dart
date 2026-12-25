@@ -137,6 +137,14 @@ void main() {
     await tester.tap(find.text('카카오로 확인'));
     await tester.pump();
     expect(opened.single.path, '/app/social/kakao');
+    // 연동하지 않은 카카오 계정으로 로그인하고 오면 확인되지 않습니다.
+    links.add(Uri.parse('javaboard://auth?signup=stranger'));
+    await tester.pumpAndSettle();
+    expect(find.text('이 계정에 연동된 SNS로 다시 로그인하세요.'), findsOneWidget);
+    expect(log, isEmpty);
+
+    await tester.tap(find.text('카카오로 확인'));
+    await tester.pump();
     links.add(Uri.parse('javaboard://auth?code=xyz'));
     await tester.pumpAndSettle();
     expect(log.single, startsWith('POST /api/v1/me/reauth/sns {"code":"xyz"'));
