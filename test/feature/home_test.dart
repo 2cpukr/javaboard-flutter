@@ -63,7 +63,7 @@ Map<String, dynamic> _attendance(
                 'phrases': ['좋은 하루'],
                 'maxLength': 20
               }
-            : {'greetingLength': 20},
+            : {'minLength': 5, 'maxLength': 20},
       },
       'attend': {
         'canAttend': !attended,
@@ -368,6 +368,8 @@ void main() {
     FilledButton button() =>
         tester.widget(find.widgetWithText(FilledButton, '출석하기'));
     expect(button().onPressed, isNull);
+    // 입력칸 이름은 웹과 같이 모든 방식에서 덕담입니다.
+    expect(find.widgetWithText(TextField, '덕담'), findsOneWidget);
     await tester.tap(find.text('✌️ 가위'));
     await tester.tap(find.text('좋은 하루'));
     await tester.pumpAndSettle();
