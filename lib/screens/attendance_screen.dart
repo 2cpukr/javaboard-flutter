@@ -405,11 +405,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 style: theme.textTheme.bodySmall),
           ]),
         ),
-      if (ranking?['note'] != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('${ranking!['note']}', style: theme.textTheme.bodySmall),
-        ),
     ]);
   }
 
