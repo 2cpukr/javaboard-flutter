@@ -148,7 +148,7 @@ class CategoryMark extends StatelessWidget {
       );
 }
 
-/// 첫 화면의 글 한 줄: 아래 줄은 게시판·글쓴이·날짜(모두 같은 흐린 색). 누르면 그 글을 엽니다.
+/// 첫 화면의 글 한 줄: 아래 줄은 게시판(대표 색)·글쓴이·날짜. 누르면 그 글을 엽니다.
 class FeedRow extends StatelessWidget {
   const FeedRow({
     super.key,
@@ -178,6 +178,7 @@ class FeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final id = (article['id'] as num).toInt();
     return ReadBuilder(
         reads: session.reads,
@@ -193,7 +194,10 @@ class FeedRow extends StatelessWidget {
               )),
               meta: Text.rich(
                 TextSpan(children: [
-                  if (boardName.isNotEmpty) TextSpan(text: '$boardName  '),
+                  if (boardName.isNotEmpty)
+                    TextSpan(
+                        text: '$boardName  ',
+                        style: TextStyle(color: colors.primary)),
                   TextSpan(
                       text:
                           '${article['author'] ?? ''}  ${article['date'] ?? ''}'),
