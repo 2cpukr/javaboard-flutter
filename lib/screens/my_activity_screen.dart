@@ -128,6 +128,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                   builder: (_) => ArticleScreen(
                       session: widget.session,
                       boardCode: '${row['boardCode']}',
+                      boardName: '${row['boardName'] ?? ''}',
                       articleId: (row['articleId'] as num).toInt(),
                       commentId: (row['commentId'] as num?)?.toInt()),
                 )),

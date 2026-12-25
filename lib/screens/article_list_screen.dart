@@ -11,6 +11,7 @@ import '../widgets/member_name.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/read_mark.dart';
+import '../widgets/search_row.dart';
 import '../widgets/site_banners.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
@@ -396,9 +397,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               },
             ),
           if (widget.author == null)
-            IconButton(
-              tooltip: _searching ? '검색 닫기' : '검색',
-              icon: Icon(_searching ? Icons.search_off : Icons.search),
+            SearchToggle(
+              open: _searching,
               onPressed: () => _searching
                   ? _closeSearch()
                   : setState(() => _searching = true),
@@ -407,36 +407,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         bottom: !_searching
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(56),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                  child: Row(children: [
-                    DropdownButton<String>(
-                      value: _field,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final field in _fields)
-                          DropdownMenuItem(
-                              value: field.$1, child: Text(field.$2)),
-                      ],
-                      onChanged: (v) => setState(() => _field = v ?? _field),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _search,
-                        autofocus: true,
-                        textInputAction: TextInputAction.search,
-                        decoration: const InputDecoration(
-                            hintText: '검색어', isDense: true),
-                        onSubmitted: (_) => _find(),
-                      ),
-                    ),
-                    IconButton(
-                        tooltip: '찾기',
-                        icon: const Icon(Icons.search),
-                        onPressed: _find),
-                  ]),
+                preferredSize: const Size.fromHeight(SearchRow.height),
+                child: SearchRow(
+                  controller: _search,
+                  onFind: _find,
+                  fields: _fields,
+                  field: _field,
+                  onField: (field) => setState(() => _field = field),
                 ),
               ),
       ),
