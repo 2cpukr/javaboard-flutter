@@ -12,6 +12,7 @@ import 'package:javaboard_app/screens/home_shell.dart';
 import 'package:javaboard_app/widgets/article_body.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/feed_row.dart';
+import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/fake_server.dart';
 
@@ -30,6 +31,42 @@ void main() {
       'GET /api/v1/notifications/unread-count',
       'GET /api/v1/popups?home=true',
     ]);
+  });
+
+  testWidgets('최근 탭: 끝까지 내려도 쪽마다 한 번씩만 묻고, 화면 근처의 줄만 그린다', (tester) async {
+    phone(tester);
+    final server = FakeServer();
+    await show(tester, HomeShell(session: await server.session()));
+    await tester.tap(find.text('최근'));
+    await tester.pumpAndSettle();
+    server.asked.clear();
+    for (var i = 0; i < 15; i++) {
+      await tester.fling(find.byType(ListView), const Offset(0, -2000), 5000);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('글 제목 60'), findsOneWidget);
+    expect(server.asked, [
+      for (var page = 1; page <= 3; page++) 'GET /api/v1/recent?page=$page',
+    ]);
+    expect(
+      find.byType(ArticleTile, skipOffstage: false).evaluate().length,
+      lessThan(25),
+    );
+  });
+
+  test('아주 긴 글에서 주소를 찾아도 느려지지 않는다', () {
+    // 길이의 제곱만큼 걸리면 몇 분이 걸리는 글들. 지금은 0.1초쯤이라 넉넉한 한도로 봅니다.
+    final watch = Stopwatch()..start();
+    for (final text in [
+      'https://a.kr/${'(' * 200000}',
+      'https://a.kr/${')' * 200000}',
+      'https://' * 25000,
+      'https://a.kr ' * 15000,
+      '가' * 200000,
+    ]) {
+      linkParts(text);
+    }
+    expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
   });
 
   testWidgets('글 목록: 열 때 첫 쪽만, 끝까지 내리면 쪽마다 한 번씩만 묻는다', (tester) async {

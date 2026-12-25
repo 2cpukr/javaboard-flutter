@@ -92,6 +92,11 @@ class HomeScreen extends StatelessWidget {
             ),
             ('내 게시판', _FavoriteFeed(session, data.favorites, onShowBoards)),
           ];
+          final tabBar = TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: [for (final tab in tabs) Tab(text: tab.$1)],
+          );
           return DefaultTabController(
             key: ValueKey(tabs.length),
             length: tabs.length,
@@ -108,19 +113,22 @@ class HomeScreen extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4)),
                       ]),
                 ),
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _TabsHeader(
-                    TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      tabs: [for (final tab in tabs) Tab(text: tab.$1)],
-                    ),
-                    theme.scaffoldBackgroundColor,
+                // 목록이 탭 줄 뒤로 들어가지 않게 탭 줄만큼 비우고 시작합니다.
+                // (한 탭을 내린 채 다른 탭을 열면 첫 글이 가려졌습니다.)
+                SliverOverlapAbsorber(
+                  handle:
+                      NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                  sliver: SliverPersistentHeader(
+                    pinned: true,
+                    delegate:
+                        _TabsHeader(tabBar, theme.scaffoldBackgroundColor),
                   ),
                 ),
               ],
-              body: TabBarView(children: [for (final tab in tabs) tab.$2]),
+              body: Padding(
+                padding: EdgeInsets.only(top: tabBar.preferredSize.height),
+                child: TabBarView(children: [for (final tab in tabs) tab.$2]),
+              ),
             ),
           );
         },

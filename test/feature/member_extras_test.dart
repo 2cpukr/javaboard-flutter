@@ -57,7 +57,7 @@ void main() {
     expect(asked.last, '$boardPath/articles?page=1');
   });
 
-  testWidgets('사진 글만 단추는 켠 게시판에만 있고, 분류와 함께 걸린다', (tester) async {
+  testWidgets('사진 글만 아이콘은 켠 게시판에만 있고, 분류와 함께 걸린다', (tester) async {
     phone(tester);
     final asked = <String>[];
     Future<void> open(Map<String, dynamic> board) async => show(
@@ -73,15 +73,21 @@ void main() {
                 'totalPages': 1,
               },
             }, asked: asked)));
-    final photos = find.widgetWithText(ChoiceChip, '사진 글만');
+    final photos = find.byTooltip('사진 글만');
+    bool on() => tester
+        .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.photo_outlined))
+        .isSelected!;
 
     await open({});
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(photos, findsNothing);
 
     await open({'photoFilter': true});
-    expect(find.byType(ChoiceChip), findsOneWidget, reason: '분류가 없으면 단추 하나');
+    expect(find.byType(ChoiceChip), findsNothing, reason: '분류가 없으면 단추 줄도 없음');
+    expect(on(), isFalse);
     await tester.tap(photos);
     await tester.pumpAndSettle();
+    expect(on(), isTrue);
     expect(asked.last, '$boardPath/articles?page=1&photos=true');
     await tester.tap(photos);
     await tester.pumpAndSettle();

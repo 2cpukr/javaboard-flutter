@@ -146,7 +146,7 @@ class BoardInfo {
   /// 글의 분류(글 목록 위의 단추). 안 쓰는 게시판은 빈 목록.
   final List<({int id, String name})> categories;
 
-  /// 글 목록에 "사진 글만" 단추를 두는 게시판.
+  /// 글 목록 위에 "사진 글만" 아이콘을 두는 게시판.
   final bool photoFilter;
 
   /// 그 분류의 이름. 없으면 null.
