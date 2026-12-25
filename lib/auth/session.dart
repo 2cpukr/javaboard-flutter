@@ -81,8 +81,9 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 로그인·가입 답의 토큰과 회원을 넣습니다.
-  Future<void> _signedIn(Map<String, dynamic> res) async {
+  /// 로그인이나 가입을 보내고, 답의 토큰과 회원을 넣습니다.
+  Future<void> _signIn(String path, Map<String, dynamic> body) async {
+    final res = await api.post(path, body) as Map<String, dynamic>;
     await api.tokens.save(res['tokens'] as Map<String, dynamic>);
     api.forgetPhotos();
     _member = res['member'] as Map<String, dynamic>;
@@ -144,23 +145,33 @@ class Session extends ChangeNotifier {
             )
           : null;
 
-  /// SNS 로그인으로 받은 코드를 토큰으로 바꿉니다(POST /api/v1/auth/social/exchange).
-  Future<void> socialExchange(String code, String verifier) async {
-    final res = await api.post('/api/v1/auth/social/exchange', {
-      'code': code,
-      'verifier': verifier,
-    }) as Map<String, dynamic>;
-    await _signedIn(res);
+  /// SNS 로그인으로 받은 코드를 토큰으로 바꿉니다.
+  Future<void> socialExchange(String code, String verifier) => _signIn(
+        '/api/v1/auth/social/exchange',
+        {'code': code, 'verifier': verifier},
+      );
+
+  /// 아직 회원이 아닌 SNS 계정: 가입 화면을 채울 것을 받습니다.
+  Future<SocialSignup> socialSignup(String ticket, String verifier) async {
+    final proof = {'ticket': ticket, 'verifier': verifier};
+    return SocialSignup(
+      proof,
+      await api.post('/api/v1/auth/social/signup', proof)
+          as Map<String, dynamic>,
+    );
   }
 
-  /// 회원가입(POST /api/v1/auth/register). 성공하면 바로 로그인 상태가 되고,
-  /// 인증 메일을 보냈는지 돌려줍니다.
-  Future<bool> register(Map<String, dynamic> form) async {
-    final res =
-        await api.post('/api/v1/auth/register', form) as Map<String, dynamic>;
-    await _signedIn(res);
-    return res['emailVerification'] == true;
-  }
+  /// 회원가입. SNS로 시작했으면 [social]을 함께. 성공하면 바로 로그인 상태가 됩니다.
+  Future<void> register(Map<String, dynamic> form, {SocialSignup? social}) =>
+      social == null
+          ? _signIn('/api/v1/auth/register', form)
+          : _signIn('/api/v1/auth/social/register', {...social.proof, ...form});
+
+  /// SNS를 같은 이메일로 가입한 계정에 연동하고, 그 계정으로 로그인합니다.
+  Future<void> socialLink(SocialSignup social, String password) => _signIn(
+        '/api/v1/auth/social/link',
+        {...social.proof, 'password': password},
+      );
 
   /// 앱 설정(GET /api/v1/app)을 불러옵니다. 실패해도 기본값으로 계속합니다.
   Future<void> loadAppInfo() async {
@@ -199,6 +210,9 @@ class Session extends ChangeNotifier {
   bool get signedIn => _member != null;
   String get nickname => (_member?['nickname'] as String?) ?? '';
 
+  /// 이메일 인증을 마쳐야 글·댓글·쪽지를 쓸 수 있는지.
+  bool get emailAwaited => _member?['emailVerification'] != null;
+
   /// 앱을 켤 때: 저장된 토큰이 아직 쓸 수 있으면 로그인 상태로.
   Future<void> restore() async {
     try {
@@ -223,13 +237,10 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String username, String password) async {
-    final res = await api.post('/api/v1/auth/login', {
-      'username': username,
-      'password': password,
-    }) as Map<String, dynamic>;
-    await _signedIn(res);
-  }
+  Future<void> login(String username, String password) => _signIn(
+        '/api/v1/auth/login',
+        {'username': username, 'password': password},
+      );
 
   Future<void> logout() async {
     try {

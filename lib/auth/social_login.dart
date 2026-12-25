@@ -21,9 +21,10 @@ class SocialChallenge {
       .replaceAll('=', '');
 }
 
-/// 브라우저가 연 앱 주소(예: javaboard://auth?code=...)에서 결과를 읽습니다.
-/// [callback]으로 시작하지 않는 주소면 null(우리 것이 아님).
-({String? code, String? error})? readSignInCallback(Uri uri, String callback) {
+/// 브라우저가 연 앱 주소(예: javaboard://auth?code=...)에서 결과를 읽습니다: 회원이면 code, 아직
+/// 회원이 아니면 signup. [callback]으로 시작하지 않는 주소면 null(우리 것이 아님).
+({String? code, String? signup, String? error})? readSignInCallback(
+    Uri uri, String callback) {
   final expected = Uri.tryParse(callback);
   if (expected == null ||
       uri.scheme != expected.scheme ||
@@ -31,8 +32,10 @@ class SocialChallenge {
       uri.path != expected.path) {
     return null;
   }
+  final result = uri.queryParameters;
   return (
-    code: uri.queryParameters['code'],
-    error: uri.queryParameters['error']
+    code: result['code'],
+    signup: result['signup'],
+    error: result['error']
   );
 }

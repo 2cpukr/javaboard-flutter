@@ -37,9 +37,9 @@ class _OwnerCheckState extends State<OwnerCheck> {
     openBrowser: widget.openBrowser,
     onCode: (code, verifier) =>
         _confirm('/api/v1/me/reauth/sns', {'code': code, 'verifier': verifier}),
-    onError: (message) {
-      if (mounted) setState(() => _error = message);
-    },
+    // 이 회원에게 연동되지 않은 SNS 계정으로 로그인한 때.
+    onSignup: (_, __) async => _tell('이 계정에 연동된 SNS로 다시 로그인하세요.'),
+    onError: _tell,
   );
 
   /// 확인할 수 있는 방법.
@@ -72,6 +72,10 @@ class _OwnerCheckState extends State<OwnerCheck> {
     _browser.dispose();
     _code.dispose();
     super.dispose();
+  }
+
+  void _tell(String message) {
+    if (mounted) setState(() => _error = message);
   }
 
   Future<void> _run(Future<void> Function() request) async {
