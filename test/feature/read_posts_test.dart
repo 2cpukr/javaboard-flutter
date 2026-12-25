@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/widgets/read_mark.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/read_posts.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/widgets/read_mark.dart';
 
 import '../support/fake_server.dart';
 
