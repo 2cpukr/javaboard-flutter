@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -90,6 +91,74 @@ class FakeServer {
     }
   ];
 
+  /// 앱 설정(GET /api/v1/app) 가운데 로그인에 쓰는 것.
+  static final signIn = {
+    'socialProviders': [
+      for (final (id, label) in const [
+        ('naver', '네이버'),
+        ('kakao', '카카오'),
+        ('google', '구글'),
+        ('apple', '애플'),
+      ])
+        {'id': id, 'label': label, 'startPath': '/app/social/$id'}
+    ],
+    'signInCallback': 'javaboard://auth',
+    'accountRecovery': true,
+  };
+
+  /// 가입 화면(GET /api/v1/auth/register). 규칙은 진짜 서버의 것 가운데 하나씩입니다.
+  static final signupForm = {
+    'hints': {
+      'username': '영문 소문자·숫자·점·밑줄·하이픈, 4~50자',
+      'password': '8~72자, 영문·숫자·특수문자 포함',
+      'nickname': '2~30자',
+    },
+    'rules': {
+      'username': [
+        {
+          'pattern': r'^[A-Za-z0-9._-]*$',
+          'message': '아이디는 영문·숫자·점·밑줄·하이픈만 됩니다.'
+        },
+        {'pattern': r'^.{4,50}$', 'message': '아이디는 4~50자여야 합니다.'},
+      ],
+      'password': [
+        for (final (pattern, missing) in [
+          (r'^.{8,}$', '8자 이상'),
+          ('[A-Za-z]', '영문'),
+          ('[0-9]', '숫자'),
+          ('[^A-Za-z0-9]', '특수문자'),
+        ])
+          {'pattern': pattern, 'message': '비밀번호에 더 필요한 것: ', 'missing': missing}
+      ],
+      'nickname': [
+        {'pattern': r'^.{2,30}$', 'message': '닉네임은 2~30자여야 합니다.'},
+      ],
+      'email': [
+        {'pattern': r'^[^\s@]+@[^\s@]+$', 'message': '올바른 이메일 형식이 아닙니다.'},
+      ],
+    },
+    'consents': [
+      {'id': 'terms', 'title': '이용약관', 'required': true, 'url': '/legal/terms'},
+      {
+        'id': 'collection',
+        'title': '개인정보 수집·이용 동의',
+        'required': true,
+        'url': '/legal/collection'
+      },
+      {
+        'id': 'marketing',
+        'title': '마케팅 정보 수신 동의',
+        'required': false,
+        'url': '/legal/marketing'
+      },
+    ],
+    'channels': [
+      {'id': 'notification', 'label': '알림', 'chosen': false},
+      {'id': 'message', 'label': '쪽지', 'chosen': false},
+    ],
+    'privacyUrl': '/legal/privacy',
+  };
+
   /// 로그인한(또는 [login]이 false면 방문자) 세션.
   Future<Session> session({bool login = true}) async {
     final session = Session(ApiClient(
@@ -155,37 +224,19 @@ class FakeServer {
     final path = req.url.path;
     switch (path) {
       case '/api/v1/app':
-        return json(
-            {'attendance': true, 'miniGames': true, 'memberBlocks': true});
+        return json({
+          'attendance': true,
+          'miniGames': true,
+          'memberBlocks': true,
+          ...signIn,
+        });
       case '/api/v1/auth/login':
         return json({
           'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
           'member': {'nickname': '나'}
         });
       case '/api/v1/auth/register':
-        return json({
-          'consents': [
-            {
-              'id': 'terms',
-              'title': '이용약관',
-              'required': true,
-              'url': '/legal/terms'
-            },
-            {
-              'id': 'collection',
-              'title': '개인정보 수집·이용 동의',
-              'required': true,
-              'url': '/legal/collection'
-            },
-          ],
-          'channels': [],
-          'privacyUrl': '/legal/privacy',
-          'hints': {
-            'username': '영문 소문자·숫자·점·밑줄·하이픈, 4~50자',
-            'password': '8~72자, 영문·숫자·특수문자 포함',
-            'nickname': '2~30자',
-          },
-        });
+        return json(signupForm);
       case '/api/v1/home':
         return json({
           'recent': [for (var i = 1; i <= 10; i++) _homeRow(i)],
@@ -427,6 +478,44 @@ List<String> openedLinks(WidgetTester tester) {
   addTearDown(() => tester.binding.defaultBinaryMessenger
       .setMockMethodCallHandler(channel, null));
   return urls;
+}
+
+/// 바깥 브라우저 대신: 앱이 연 주소를 [opened]에 모으고, [back]으로 앱 주소를 열어 돌아옵니다.
+class FakeBrowser {
+  final opened = <Uri>[];
+  final _links = StreamController<Uri>.broadcast();
+
+  Stream<Uri> get links => _links.stream;
+
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+
+  /// 브라우저가 javaboard://auth?[result]를 엽니다(예: code=abc).
+  Future<void> back(WidgetTester tester, String result) async {
+    _links.add(Uri.parse('javaboard://auth?$result'));
+    await tester.pumpAndSettle();
+  }
+}
+
+/// 다른 앱으로 갔다가([leaveApp]) 돌아옵니다([comeBack]).
+Future<void> leaveApp(WidgetTester tester) => goThrough(tester, const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]);
+
+Future<void> comeBack(WidgetTester tester) => goThrough(tester, const [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+
+Future<void> goThrough(
+    WidgetTester tester, List<AppLifecycleState> states) async {
+  states.forEach(tester.binding.handleAppLifecycleStateChanged);
+  await tester.pumpAndSettle();
 }
 
 /// 화면 크기([size], 논리 픽셀)와 글자 크기 배율([textScale])을 정합니다.

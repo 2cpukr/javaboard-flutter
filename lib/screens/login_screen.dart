@@ -112,8 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 : () async {
                     final joined = await Navigator.of(context).push<bool>(
                         MaterialPageRoute(
-                            builder: (_) =>
-                                RegisterScreen(session: widget.session)));
+                            builder: (_) => RegisterScreen(
+                                session: widget.session,
+                                links: widget.links,
+                                openBrowser: widget.openBrowser)));
                     if (joined == true && context.mounted) {
                       Navigator.of(context).pop(true);
                     }

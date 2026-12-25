@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,7 +9,6 @@ import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/article_write_screen.dart';
 import 'package:javaboard_app/screens/find_account_screen.dart';
-import 'package:javaboard_app/screens/login_screen.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 
 import '../support/fake_server.dart' show phone;
@@ -414,59 +412,6 @@ void main() {
       expect(find.byTooltip('글쓰기'),
           session.signedIn ? findsOneWidget : findsNothing);
     }
-  });
-
-  testWidgets('로그인: SNS 버튼이 위에, 브라우저에서 돌아오면 코드를 토큰으로 바꾼다', (tester) async {
-    Map<String, dynamic>? exchanged;
-    final session = Session(ApiClient(
-        baseUrl: 'http://server',
-        client: MockClient((req) async {
-          if (req.url.path == '/api/v1/app') {
-            return _json({
-              'socialProviders': [
-                {
-                  'id': 'kakao',
-                  'label': '카카오',
-                  'startPath': '/app/social/kakao'
-                }
-              ],
-              'signInCallback': 'javaboard://auth',
-              'accountRecovery': true,
-            });
-          }
-          exchanged = jsonDecode(req.body) as Map<String, dynamic>;
-          return _json({'tokens': _tokens, 'member': _member});
-        })));
-    await session.loadAppInfo();
-    final links = StreamController<Uri>();
-    Uri? opened;
-    await tester.pumpWidget(MaterialApp(
-        home: LoginScreen(
-            session: session,
-            links: links.stream,
-            openBrowser: (uri) async {
-              opened = uri;
-              return true;
-            })));
-    expect(
-        tester.getTopLeft(find.text('카카오로 로그인')).dy <
-            tester.getTopLeft(find.text('아이디')).dy,
-        isTrue);
-    expect(find.text('아이디 찾기'), findsOneWidget);
-    expect(find.text('비밀번호 찾기'), findsOneWidget);
-
-    await tester.tap(find.text('카카오로 로그인'));
-    await tester.pump();
-    expect(opened!.path, '/app/social/kakao');
-    final challenge = opened!.queryParameters['challenge']!;
-    expect(challenge.length, 43);
-
-    links.add(Uri.parse('javaboard://auth?code=xyz'));
-    await tester.pumpAndSettle();
-    expect(exchanged!['code'], 'xyz');
-    expect(exchanged!['verifier'], isNot(challenge));
-    expect(session.signedIn, isTrue);
-    unawaited(links.close());
   });
 
   testWidgets('비밀번호 찾기: 아이디와 이메일을 보내고 안내를 보여 준다', (tester) async {

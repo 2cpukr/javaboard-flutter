@@ -57,31 +57,16 @@ void main() {
     expect(find.byTooltip('알림 (안 읽음 2)'), findsOneWidget);
   });
 
-  Future<void> go(WidgetTester tester, List<AppLifecycleState> states) async {
-    states.forEach(tester.binding.handleAppLifecycleStateChanged);
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> leave(WidgetTester tester) => go(tester, [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-      ]);
-  Future<void> comeBack(WidgetTester tester) => go(tester, [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]);
-
   testWidgets('다른 앱에 갔다 돌아오면 보던 알림과 숫자를 다시 받는다', (tester) async {
     final (answers, asked) = await open(tester);
     // 알림창을 내렸다 올린 것은 돌아온 것이 아닙니다.
-    await go(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await goThrough(
+        tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
     expect(asked, isEmpty);
 
     answers['GET /api/v1/notifications'] = alerts(3);
     answers['GET /api/v1/messages/unread-count'] = {'unread': 7};
-    await leave(tester);
+    await leaveApp(tester);
     expect(asked, isEmpty);
     await comeBack(tester);
     expect(find.text('남긴 말 3'), findsOneWidget);
@@ -177,7 +162,7 @@ void main() {
     final (answers, asked) =
         await openHome(tester, keepFor: const Duration(minutes: 1));
     answers.addAll(posts(103));
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
@@ -185,7 +170,7 @@ void main() {
     expect(find.text('글 100'), findsOneWidget);
 
     HomeData.keepFor = Duration.zero;
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     // 게시판 탭의 가장 새 글과 홈의 글을 한 번에 받습니다.
     expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
@@ -208,7 +193,7 @@ void main() {
     final place = tester.getTopLeft(reading);
 
     answers.addAll(posts(103));
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     expect(tester.getTopLeft(reading), place);
 
@@ -231,7 +216,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(titles(tester), isNot(contains('글 100')));
     answers.addAll(posts(150));
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     expect(titles(tester).first, '글 150');
   });
@@ -239,7 +224,7 @@ void main() {
   testWidgets('첫 화면: 돌아왔을 때 받지 못하면 보던 글이 그대로 있고, 다음에 다시 받는다', (tester) async {
     final (answers, _) = await openHome(tester);
     answers['GET /api/v1/home'] = json({'detail': '점검 중입니다.'}, 503);
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     expect(titles(tester).first, '글 100');
     answers.addAll(posts(101));
@@ -254,7 +239,7 @@ void main() {
         keepFor: const Duration(minutes: 1));
     expect(find.textContaining('서버에 연결하지 못했습니다'), findsOneWidget);
     answers.addAll(posts(100));
-    await leave(tester);
+    await leaveApp(tester);
     await comeBack(tester);
     expect(titles(tester).first, '글 100');
   });
