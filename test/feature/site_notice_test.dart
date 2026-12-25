@@ -139,7 +139,7 @@ void main() {
     SitePopups.store = hidden;
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
-    var key = '7-100';
+    var key = '7';
     final session = _session(
         log,
         (_) => {
@@ -173,10 +173,9 @@ void main() {
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     expect(log.last, 'POST /popups/7/hidden');
-    expect(
-        hidden.values['7-100'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
+    expect(hidden.values['7'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
 
-    // 같은 날에는 다시 띄우지 않고, 다음 날이나 팝업을 고친 뒤에는 다시 띄운다.
+    // 같은 날에는 다시 띄우지 않고, 다음 날이나 다른 팝업은 띄운다.
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
     expect(find.text('점검 안내입니다'), findsNothing);
@@ -186,7 +185,7 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
-    key = '7-200';
+    key = '8';
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
     expect(find.text('점검 안내입니다'), findsOneWidget);
@@ -204,7 +203,7 @@ void main() {
               'popups': [
                 {
                   'id': 7,
-                  'key': '7-${version++}', // 고친 팝업도 통계에서는 같은 팝업
+                  'key': '${version++}', // 숨긴 뒤에도 다시 띄워 세는 규칙만 봄
                   'text': '행사 안내',
                   'clickUrl': '/popups/7/click',
                   'hideDays': 1,
