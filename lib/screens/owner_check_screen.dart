@@ -12,7 +12,6 @@ class OwnerCheckScreen extends StatefulWidget {
     required this.title,
     required this.text,
     required this.action,
-    this.danger = false,
     this.links,
     this.openBrowser,
   });
@@ -23,9 +22,6 @@ class OwnerCheckScreen extends StatefulWidget {
   /// 무엇을 하려는지와 하고 나면 어떻게 되는지.
   final String text;
   final String action;
-
-  /// 되돌릴 수 없는 일이면 버튼을 빨갛게.
-  final bool danger;
 
   /// 테스트에서 바꿉니다([OwnerCheck]).
   final Stream<Uri>? links;
@@ -40,7 +36,6 @@ class _OwnerCheckScreenState extends State<OwnerCheckScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -59,11 +54,6 @@ class _OwnerCheckScreenState extends State<OwnerCheckScreen> {
         FilledButton(
           onPressed:
               _ticket == null ? null : () => Navigator.of(context).pop(_ticket),
-          style: widget.danger
-              ? FilledButton.styleFrom(
-                  backgroundColor: colors.error,
-                  foregroundColor: colors.onError)
-              : null,
           child: Text(widget.action),
         ),
       ]),

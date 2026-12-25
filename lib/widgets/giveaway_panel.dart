@@ -146,8 +146,6 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
               if (_giveaway['canCancel'] == true)
                 OutlinedButton(
                     onPressed: _busy ? null : () => _send('cancel'),
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error),
                     child: Text(ladder == null ? '나눔 취소' : '사다리 취소')),
               if (_giveaway['canApply'] == true)
                 FilledButton(
