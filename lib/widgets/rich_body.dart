@@ -7,8 +7,9 @@ import 'article_body.dart' show openLink;
 import 'auth_image.dart';
 import 'comment_media.dart';
 
-/// 글쓴이가 정한 크기의 사진: 글 폭의 몇 %인지 클래스로 옵니다(`rich-size-40`, 웹의 `rich.css`).
-/// 원래 크기보다 키우지 않고, 정하지 않은 사진은 그대로 둡니다.
+/// 글쓴이가 정한 크기와 자리의 사진: 글 폭의 몇 %인지(`rich-size-40`)와 가운데·오른쪽
+/// (`text-align-center`)이 클래스로 옵니다(웹의 `rich.css`). 원래 크기보다 키우지 않고,
+/// 정하지 않은 사진은 그대로 둡니다.
 class SizedPhoto extends StatelessWidget {
   const SizedPhoto(this.classes, {super.key, required this.child});
 
@@ -21,12 +22,21 @@ class SizedPhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final percent =
         classes.map((name) => _size.firstMatch(name)?.group(1)).nonNulls;
-    if (percent.isEmpty) return child;
-    return FractionallySizedBox(
-      alignment: Alignment.topLeft,
-      widthFactor: int.parse(percent.first) / 100,
-      child: Align(alignment: Alignment.topLeft, heightFactor: 1, child: child),
-    );
+    final sized = percent.isEmpty
+        ? child
+        : FractionallySizedBox(
+            alignment: Alignment.topLeft,
+            widthFactor: int.parse(percent.first) / 100,
+            child: Align(
+                alignment: Alignment.topLeft, heightFactor: 1, child: child),
+          );
+    final place = classes.contains('text-align-center')
+        ? Alignment.topCenter
+        : classes.contains('text-align-right')
+            ? Alignment.topRight
+            : null;
+    if (place == null) return sized;
+    return Align(alignment: place, heightFactor: 1, child: sized);
   }
 }
 

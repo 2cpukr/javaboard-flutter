@@ -110,6 +110,34 @@ void main() {
         tester.getTopLeft(find.byType(RichBody)).dx);
   });
 
+  testWidgets('사진은 글쓴이가 정렬한 자리에 보인다', (tester) async {
+    await show(
+        tester,
+        '<img src="/a.png" class="rich-size-40 text-align-center">'
+        '<img src="/b.png" class="rich-size-40 text-align-right">'
+        '<img src="/c.png" class="rich-size-40">');
+    final body = tester.getRect(find.byType(RichBody));
+    final photos = find.byType(AuthImage);
+    expect(tester.getRect(photos.at(0)).center.dx,
+        moreOrLessEquals(body.center.dx));
+    expect(tester.getRect(photos.at(1)).right, moreOrLessEquals(body.right));
+    expect(tester.getRect(photos.at(2)).left, moreOrLessEquals(body.left));
+    expect(
+        tester.getSize(photos.at(0)).width, moreOrLessEquals(body.width * 0.4));
+  });
+
+  testWidgets('크기를 정하지 않은 작은 사진도 정렬한 자리에 보인다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: SingleChildScrollView(
+            child: SizedPhoto(['text-align-center'],
+                child:
+                    SizedBox(width: 40, height: 20, child: Placeholder())))));
+    final photo = tester.getRect(find.byType(Placeholder));
+    expect(photo.size, const Size(40, 20));
+    expect(photo.center.dx,
+        moreOrLessEquals(tester.getCenter(find.byType(MaterialApp)).dx));
+  });
+
   testWidgets('작은 사진은 정한 크기까지 키우지 않는다', (tester) async {
     await tester.pumpWidget(const MaterialApp(
         home: SingleChildScrollView(
