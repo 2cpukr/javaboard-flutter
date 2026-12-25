@@ -21,14 +21,14 @@ class ReadBuilder extends StatelessWidget {
       builder: (context, _) => builder(context, reads[post]));
 }
 
-/// 목록의 제목 글자: 읽은 글은 연한 회색(사용자가 고른 모양, 웹보다 연함).
+/// 앱의 흐린 색 하나: 읽은 글의 제목(사용자가 고른 모양, 웹보다 연함), 꺼진 아이콘.
+Color faintColor(BuildContext context) =>
+    Theme.of(context).colorScheme.outline.withValues(alpha: 0.72);
+
+/// 목록의 제목 글자: 읽은 글은 흐리게.
 TextStyle? postTitleStyle(BuildContext context, TextStyle? style,
         {required bool read}) =>
-    read
-        ? style?.copyWith(
-            color:
-                Theme.of(context).colorScheme.outline.withValues(alpha: 0.72))
-        : style;
+    read ? style?.copyWith(color: faintColor(context)) : style;
 
 /// 목록의 댓글 수. 읽은 뒤 댓글이 늘었으면 뒤에 같은 모양의 "+3"(강조하지 않음: 제목이 먼저 보이게).
 class CommentCount extends StatelessWidget {
