@@ -8,6 +8,8 @@ import '../api/api_client.dart';
 class IconEditor extends StatefulWidget {
   const IconEditor({super.key, required this.api, required this.nickname});
 
+  static const path = '/api/v1/me/icon';
+
   final ApiClient api;
   final String nickname;
 
@@ -16,8 +18,6 @@ class IconEditor extends StatefulWidget {
 }
 
 class _IconEditorState extends State<IconEditor> {
-  static const _path = '/api/v1/me/icon';
-
   Map<String, dynamic>? _icon;
   bool _hidden = false;
   bool _busy = false;
@@ -30,7 +30,8 @@ class _IconEditorState extends State<IconEditor> {
 
   Future<void> _load() async {
     try {
-      final json = await widget.api.get(_path) as Map<String, dynamic>;
+      final json =
+          await widget.api.get(IconEditor.path) as Map<String, dynamic>;
       if (mounted) setState(() => _icon = json);
     } on ApiException catch (e) {
       if (e.notFound && mounted) setState(() => _hidden = true);
@@ -65,7 +66,8 @@ class _IconEditorState extends State<IconEditor> {
     if (file == null) return;
     final bytes = await file.readAsBytes();
     if (!mounted) return;
-    await _run(() => widget.api.upload(_path, 'file', bytes, file.name));
+    await _run(
+        () => widget.api.upload(IconEditor.path, 'file', bytes, file.name));
   }
 
   @override
@@ -81,7 +83,6 @@ class _IconEditorState extends State<IconEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Divider(height: 40),
         Text('닉네임 아이콘', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         if (url != null)
@@ -113,8 +114,9 @@ class _IconEditorState extends State<IconEditor> {
           ),
           if (url != null)
             OutlinedButton(
-              onPressed:
-                  _busy ? null : () => _run(() => widget.api.delete(_path)),
+              onPressed: _busy
+                  ? null
+                  : () => _run(() => widget.api.delete(IconEditor.path)),
               child: const Text('아이콘 지우기'),
             ),
         ]),

@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/count_tab.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/search_row.dart';
 import 'blocks_screen.dart';
 import 'message_screen.dart';
 import 'message_write_screen.dart';
 
 /// 쪽지함: 받은 쪽지, 보낸 쪽지, 보관함. 검색하고, 여러 통을 골라 보관하거나 지웁니다(웹과 같음).
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.session});
+  const MessagesScreen(
+      {super.key, required this.session, this.visits, this.onUnread});
 
   final Session session;
+
+  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 그때 새 쪽지를 받습니다.
+  final Listenable? visits;
+
+  /// 목록을 받을 때마다 안 읽은 수를 알립니다.
+  final ValueChanged<int>? onUnread;
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -36,6 +46,9 @@ class _MessagesScreenState extends State<MessagesScreen>
   final _search = TextEditingController();
   String _field = 'TITLE_CONTENT';
   bool _searching = false;
+
+  /// 지금 찾는 조건(주소 뒤에 붙음). 적기만 하고 아직 찾지 않은 말은 넣지 않습니다.
+  String _query = '';
   int _unread = 0;
 
   /// 쪽지함마다 목록 위의 안내(보관 기간·한도, 찾는 중이면 찾은 수).
@@ -60,36 +73,44 @@ class _MessagesScreenState extends State<MessagesScreen>
   }
 
   @override
+  void initState() {
+    super.initState();
+    widget.visits?.addListener(_renewAll);
+  }
+
+  @override
   void dispose() {
+    widget.visits?.removeListener(_renewAll);
     _tabs.dispose();
     _search.dispose();
     super.dispose();
   }
 
   void _closeSearch() {
-    final searched = _search.text.trim().isNotEmpty;
     _search.clear();
     setState(() => _searching = false);
-    if (searched) _refreshAll();
+    if (_query.isNotEmpty) _find();
   }
 
   void _find() {
+    final q = _search.text.trim();
+    _query = q.isEmpty ? '' : '&field=$_field&q=${Uri.encodeQueryComponent(q)}';
     setState(() => _picked = null);
     _refreshAll();
   }
 
   Future<PageData<Map<String, dynamic>>> _load(String box, int page) async {
-    final q = _search.text.trim();
-    final json = await widget.session.api.get('/api/v1/messages?box=$box'
-        '&page=$page${q.isEmpty ? '' : '&field=$_field'
-            '&q=${Uri.encodeQueryComponent(q)}'}');
-    if (mounted && q == _search.text.trim()) {
+    final query = _query;
+    final json = await widget.session.api
+        .get('/api/v1/messages?box=$box&page=$page$query');
+    if (mounted && query == _query) {
       setState(() {
         _unread = (json['unread'] as num?)?.toInt() ?? 0;
-        _notes[box] = q.isEmpty
+        _notes[box] = query.isEmpty
             ? (json['notice'] as String?) ?? ''
-            : '검색 결과 ${json['total'] ?? 0}통';
+            : '검색 결과 ${json['total'] ?? 0}';
       });
+      widget.onUnread?.call(_unread);
     }
     return pageOf(json);
   }
@@ -143,6 +164,13 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
   }
 
+  /// 보던 자리 그대로 다시 받습니다.
+  void _renewAll() {
+    for (final key in _keys) {
+      key.currentState?.renew();
+    }
+  }
+
   Future<void> _write() async {
     final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => MessageWriteScreen(session: widget.session)));
@@ -184,9 +212,8 @@ class _MessagesScreenState extends State<MessagesScreen>
                         child: const Text('삭제')),
                 ]
               : [
-                  IconButton(
-                    tooltip: _searching ? '검색 닫기' : '검색',
-                    icon: Icon(_searching ? Icons.search_off : Icons.search),
+                  SearchToggle(
+                    open: _searching,
                     onPressed: () => _searching
                         ? _closeSearch()
                         : setState(() => _searching = true),
@@ -206,55 +233,19 @@ class _MessagesScreenState extends State<MessagesScreen>
                   ),
                 ],
           bottom: PreferredSize(
-            preferredSize: Size.fromHeight(_searching ? 104 : 48),
+            preferredSize:
+                Size.fromHeight(48 + (_searching ? SearchRow.height : 0)),
             child: Column(children: [
               if (_searching)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                  child: Row(children: [
-                    DropdownButton<String>(
-                      value: _field,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final field in _fields)
-                          DropdownMenuItem(
-                              value: field.$1, child: Text(field.$2)),
-                      ],
-                      onChanged: (v) => setState(() => _field = v ?? _field),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _search,
-                        autofocus: true,
-                        textInputAction: TextInputAction.search,
-                        decoration: const InputDecoration(
-                            hintText: '검색어', isDense: true),
-                        onSubmitted: (_) => _find(),
-                      ),
-                    ),
-                    IconButton(
-                        tooltip: '찾기',
-                        icon: const Icon(Icons.search),
-                        onPressed: _find),
-                  ]),
-                ),
+                SearchRow(
+                    controller: _search,
+                    fields: _fields,
+                    field: _field,
+                    onField: (field) => setState(() => _field = field),
+                    onFind: _find),
               TabBar(controller: _tabs, tabs: [
                 for (final box in _boxes)
-                  Tab(
-                    child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(box.$2,
-                                maxLines: 1, overflow: TextOverflow.ellipsis),
-                          ),
-                          if (box.$1 == 'inbox' && _unread > 0) ...[
-                            const SizedBox(width: 6),
-                            Badge(label: Text('$_unread')),
-                          ],
-                        ]),
-                  ),
+                  CountTab(box.$2, count: box.$1 == 'inbox' ? _unread : 0),
               ]),
             ]),
           ),
@@ -312,7 +303,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                   ),
                   subtitle: Text(
                     '${row['fromSite'] == true ? '[사이트] ' : ''}${row['counterpart'] ?? ''} · ${row['sentAt'] ?? ''}'
-                    '${received ? '' : row['readAt'] == null ? ' · 안 읽음' : ' · 읽음 ${row['readAt']}'}',
+                    '${received ? '' : row['readAt'] == null ? ' · 안 읽음' : ' · 읽음 ${noSeconds(row['readAt'])}'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -329,7 +320,7 @@ class _MessagesScreenState extends State<MessagesScreen>
                           session: widget.session,
                           id: (row['id'] as num).toInt()),
                     ));
-                    _refreshAll();
+                    _renewAll();
                   },
                 );
               },

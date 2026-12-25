@@ -31,6 +31,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('뒤로, 복사 같은 Flutter의 기본 글자도 한국어로 나온다', (tester) async {
+    final session = await FakeServer().session();
+    await tester.pumpWidget(JavaboardApp(session: session));
+    await tester.pumpAndSettle();
+    final words =
+        MaterialLocalizations.of(tester.element(find.byType(NavigationBar)));
+    expect(words.backButtonTooltip, '뒤로');
+    expect(words.copyButtonLabel, '복사');
+    expect(words.pasteButtonLabel, '붙여넣기');
+  });
+
   testWidgets('비밀번호 눈 아이콘: 관리자 설정을 따르고, 값이 없으면 보임', (tester) async {
     for (final (info, shown) in [
       (<String, dynamic>{}, true),

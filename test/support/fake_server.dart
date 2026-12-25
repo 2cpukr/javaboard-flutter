@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,11 +18,14 @@ http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
     );
 
 /// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로, 함수면 요청을 넣어 부른 답을),
-/// 나머지는 [FakeServer]의 답을 주는 세션.
+/// 나머지는 [server]의 답을 주는 세션.
 /// 읽은 주소는 [asked]에 "경로?쿼리"로, 바꾸는 요청은 [sent]에 "METHOD 경로 본문"으로 남깁니다.
 Future<Session> sessionWith(Map<String, Object?> answers,
-    {List<String>? asked, List<String>? sent, bool login = true}) async {
-  final fake = FakeServer();
+    {List<String>? asked,
+    List<String>? sent,
+    bool login = true,
+    FakeServer? server}) async {
+  final fake = server ?? FakeServer();
   final session = Session(ApiClient(
       baseUrl: 'http://server',
       tokens: MemoryTokenStore(),
@@ -56,12 +60,21 @@ class MemoryValue implements DeviceValue {
 }
 
 /// 주요 화면이 묻는 것에 답하는 가짜 서버. 받은 요청을 [asked]에 "METHOD 경로?쿼리"로 남깁니다.
-/// [title]은 글 제목, [comments]는 글 하나의 댓글 수입니다. 게시판에는 공지가 하나 있습니다.
+/// [title]은 글 제목, [comments]는 글 하나의 댓글 수이고 한 쪽에 [commentsPerPage]개씩 줍니다. 게시판에는
+/// 공지가 하나 있습니다.
 class FakeServer {
-  FakeServer({this.title = '글 제목', this.comments = 3});
+  FakeServer(
+      {this.title = '글 제목', this.comments = 3, this.commentsPerPage = 1000});
+
+  /// 가장 긴 닉네임(30자).
+  static const longNickname = '가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나';
 
   final String title;
-  final int comments;
+  int comments;
+  final int commentsPerPage;
+
+  /// 앱이 쓴 댓글의 번호(내 댓글).
+  final _mine = <int>{};
   final asked = <String>[];
 
   /// 주면 답을 이 일이 끝난 뒤에 보냅니다(느린 서버).
@@ -111,6 +124,28 @@ class FakeServer {
         'content': '댓글 내용 $id',
         'canReply': true,
         'byWriter': id == 1,
+        'mine': _mine.contains(id),
+      };
+
+  Map<String, dynamic> _commentPage(int page) => {
+        'items': [
+          for (var i = (page - 1) * commentsPerPage + 1;
+              i <= min(comments, page * commentsPerPage);
+              i++)
+            _comment(i)
+        ],
+        'count': comments,
+        'pages': {
+          'current': page,
+          'total': max(1, (comments / commentsPerPage).ceil()),
+        },
+      };
+
+  Map<String, dynamic> _pageOf(List<Map<String, dynamic>> rows) => {
+        'rows': rows,
+        'total': rows.length,
+        'page': 1,
+        'totalPages': 1,
       };
 
   Future<http.Response> handle(http.Request req) async {
@@ -120,7 +155,8 @@ class FakeServer {
     final path = req.url.path;
     switch (path) {
       case '/api/v1/app':
-        return json({'attendance': true, 'miniGames': true});
+        return json(
+            {'attendance': true, 'miniGames': true, 'memberBlocks': true});
       case '/api/v1/auth/login':
         return json({
           'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
@@ -214,14 +250,131 @@ class FakeServer {
           'notice': '쪽지는 2년이 지나면 자동으로 지워집니다. 남겨 둘 쪽지는 보관하세요.',
         });
       case '/api/v1/messages/compose':
+        // 진짜 서버처럼 받는 사람은 to나 toKey, 답장 제목과 이전 내용은 reply를 줬을 때만 넣습니다.
+        final to = req.url.queryParameters['to'];
+        final answer = req.url.queryParameters.containsKey('reply');
         return json({
-          'recipients': ['가나다라마바사아자차카타파하가나다라마바사아자차카타파하가나'],
-          'title': 'Re: $title',
+          'recipients': [
+            if (to != null)
+              to
+            else if (req.url.queryParameters.containsKey('toKey'))
+              longNickname,
+          ],
+          'title': answer ? 'Re: $title' : '',
           'maxRecipients': 10,
           'dailyLimit': 100,
           'notice': '쪽지 내용은 암호화되어 저장되지 않습니다.',
-          'recent': ['산들바람', '가나다라마바사아자차카타파하가나다라마바사아자차카타파하나나'],
-          'quote': '\n\n----- 이전 쪽지 -----\n이전 내용',
+          'recent': answer ? [] : ['산들바람', '$longNickname나'],
+          'quote': answer ? '\n\n----- 이전 쪽지 -----\n이전 내용' : '',
+        });
+      case '/api/v1/messages/blocks':
+        return json([
+          {'key': 'key1', 'name': longNickname, 'since': '2026-12-20'}
+        ]);
+      case '/api/v1/messages/blocks/allowed':
+        return json({
+          'enabled': true,
+          'allowed': true,
+          'cost': 1000,
+          'rules': ['한 명을 차단할 때 포인트 1,000점이 빠집니다.'],
+        });
+      case '/api/v1/notifications':
+        return json({
+          'items': [
+            {
+              'id': 1,
+              'type': 'COMMENT',
+              'label': '댓글',
+              'actor': longNickname,
+              'sentence': '님이 내 글에 댓글을 남겼습니다.',
+              'post': title,
+              'summary': '댓글 내용',
+              'read': false,
+              'createdAt': '12-21 10:00',
+            },
+            {
+              'id': 2,
+              'type': 'AI_APP',
+              'label': 'AI 앱',
+              'actor': '새 AI 앱',
+              'sentence': '이 내 계정에 연결되었습니다. 내가 한 일이 아니면 마이페이지에서 '
+                  '연결을 끊고 비밀번호를 바꾸세요.',
+              'summary': 'Claude',
+              'read': true,
+              'createdAt': '12-20 10:00',
+            },
+          ],
+          'nav': {'current': 1, 'total': 1},
+          'unread': 1,
+        });
+      case '/api/v1/me/profile':
+        return json({
+          'profile': {'nickname': longNickname},
+          'consents': [
+            {
+              'document': {'id': 'marketing', 'title': '소식 받기'},
+              'agreed': false,
+            }
+          ],
+        });
+      case '/api/v1/me/bio':
+        return json({'content': '소개', 'open': true, 'maxLength': 200});
+      case '/api/v1/me/icon':
+        return json(
+            {'iconUrl': null, 'height': 20, 'maxWidth': 80, 'maxKb': 50});
+      case '/api/v1/me/ai':
+        return json({'hidden': false, 'apps': false});
+      case '/api/v1/me/sign-ins':
+        return json(_pageOf([
+          for (final success in [true, false])
+            {
+              'time': '2026-12-21 10:00:27',
+              'success': success,
+              'method': '아이디',
+              'result': success ? '성공' : '비밀번호 틀림',
+              'ipAddress': '1.2.3.4',
+              'browser': 'Chrome · Android',
+            }
+        ]));
+      case '/api/v1/me/articles':
+      case '/api/v1/me/comments':
+      case '/api/v1/me/scraps':
+        return json(_pageOf([
+          {
+            'boardCode': 'free',
+            'boardName': '자유게시판',
+            'articleId': 7,
+            'title': title,
+            'date': '12-21',
+            'comments': 3,
+            if (path.endsWith('comments')) ...{'commentId': 3, 'text': '댓글 내용'},
+            if (path.endsWith('scraps')) 'scrapId': 1,
+          }
+        ]));
+      case '/api/v1/rankings':
+        return json({
+          'from': '2026-12-14',
+          'to': '2026-12-20',
+          'boards': [
+            for (final (label, unit) in [
+              ('포인트', '점'),
+              ('게시글', '개'),
+              ('댓글', '개')
+            ])
+              {
+                'label': label,
+                'unit': unit,
+                'places': [
+                  for (final (i, name) in [longNickname, '나', '영희'].indexed)
+                    {
+                      'rank': i + 1,
+                      'name': name,
+                      'key': 'key$i',
+                      'score': 12000 - i,
+                    }
+                ],
+              }
+          ],
         });
       case '/api/v1/popups':
         return json({'popups': []});
@@ -247,12 +400,16 @@ class FakeServer {
           'mine': null,
           'canVote': false,
         },
-        'comments': {
-          'items': [for (var i = 1; i <= comments; i++) _comment(i)],
-          'count': comments,
-          'pages': {'current': 1, 'total': 1},
-        },
+        'comments': _commentPage(1),
       });
+    }
+    if (RegExp(r'^/api/v1/boards/free/articles/\d+/comments$').hasMatch(path)) {
+      if (req.method == 'POST') {
+        _mine.add(++comments);
+        return json({'id': comments}, 201);
+      }
+      return json(
+          _commentPage(int.parse(req.url.queryParameters['page'] ?? '1')));
     }
     return json({'detail': '없음'}, 404);
   }

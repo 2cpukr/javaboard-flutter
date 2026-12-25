@@ -6,12 +6,8 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/account_screen.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/attendance_screen.dart';
-import 'package:javaboard_app/screens/blocks_screen.dart';
-import 'package:javaboard_app/screens/my_profile_screen.dart';
-import 'package:javaboard_app/screens/notifications_screen.dart';
 import 'package:javaboard_app/screens/point_gift_screen.dart';
 import 'package:javaboard_app/screens/points_screen.dart';
-import 'package:javaboard_app/screens/sign_in_history_screen.dart';
 import 'package:javaboard_app/screens/snail_screen.dart';
 
 import '../support/fake_server.dart';
@@ -21,13 +17,9 @@ import '../support/main_screens.dart';
 void main() {
   final screens = <String, Widget Function(Session)>{
     ...mainScreens,
-    '알림': (s) => NotificationsScreen(session: s),
-    '내 프로필': (s) => MyProfileScreen(session: s),
     '계정 정보': (s) => AccountScreen(session: s),
-    '로그인 기록': (s) => SignInHistoryScreen(api: s.api),
     '포인트': (s) => PointsScreen(session: s),
     '포인트 선물': (s) => PointGiftScreen(session: s),
-    '차단한 회원': (s) => BlocksScreen(session: s),
     '출석체크': (s) => AttendanceScreen(session: s),
     '달팽이 경주': (s) => SnailScreen(session: s),
   };

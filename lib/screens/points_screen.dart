@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 import 'point_gift_screen.dart';
 
@@ -85,7 +86,7 @@ class _PointsScreenState extends State<PointsScreen> {
             dense: true,
             title: Text('${row['description'] ?? row['type'] ?? ''}'),
             subtitle: Text(
-                '${row['time'] ?? ''}${row['board'] == null ? '' : ' · ${row['board']}'}'),
+                '${noSeconds(row['time'])}${row['board'] == null ? '' : ' · ${row['board']}'}'),
             trailing: Text(
               '${delta > 0 ? '+' : ''}$delta',
               style: theme.textTheme.titleSmall?.copyWith(

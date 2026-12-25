@@ -82,12 +82,15 @@ void main() {
               'permissions': {'write': true},
               'postForm': true,
             }),
+            pickPhotos: ({required camera}) async =>
+                [UploadFile('사진.jpg', jpegPhoto)],
             pickFiles: () async => [
-                  UploadFile('사진.jpg', jpegPhoto),
-                  const UploadFile('메모.txt', [65, 66, 67]),
+                  const UploadFile('메모.txt', [65, 66, 67])
                 ])));
-    await tester.tap(find.text('사진·파일'));
-    await tester.pumpAndSettle();
+    for (final button in ['사진', '파일']) {
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+    }
     final turn = find.byTooltip('오른쪽으로 90도 돌리기');
     expect(turn, findsOneWidget);
     await tester.ensureVisible(turn);

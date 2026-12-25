@@ -218,77 +218,71 @@ void main() {
     expect(htmlToText('<p>안녕 &amp; <b>반가워</b></p><p>둘째</p>'), '안녕 & 반가워\n둘째');
   });
 
-  testWidgets('내 정보: 아이콘·프로필 기능이 꺼지면(404) 칸을 숨긴다', (tester) async {
-    tester.view.physicalSize = const Size(800, 4000);
-    addTearDown(tester.view.resetPhysicalSize);
-    for (final enabled in [true, false]) {
-      final session = _session((req) async {
-        switch (req.url.path) {
-          case '/api/v1/me/profile':
-            return _json({
-              'profile': {'nickname': '나', 'iconUrl': null}
-            });
-          case '/api/v1/me/icon':
-            return enabled
-                ? _json({
-                    'iconUrl': '/level-icons/a.png',
-                    'height': 20,
-                    'maxWidth': 80,
-                    'maxKb': 50
-                  })
-                : _json({'detail': '없음'}, 404);
-          case '/api/v1/me/bio':
-            return enabled
-                ? _json({'content': '소개', 'open': true, 'maxLength': 200})
-                : _json({'detail': '없음'}, 404);
-        }
-        return _json({}, 500);
-      });
+  testWidgets('내 정보: 자기소개와 아이콘은 켠 것만 보이고, 둘 다 끄면(404) 메뉴도 없다', (tester) async {
+    for (final (bio, icon) in [
+      (true, true),
+      (true, false),
+      (false, true),
+      (false, false)
+    ]) {
+      final session = _session((req) async => switch (req.url.path) {
+            '/api/v1/me/profile' => _json({
+                'profile': {'nickname': '나', 'iconUrl': null}
+              }),
+            '/api/v1/me/icon' when icon => _json({
+                'iconUrl': '/level-icons/a.png',
+                'height': 20,
+                'maxWidth': 80,
+                'maxKb': 50
+              }),
+            '/api/v1/me/bio' when bio =>
+              _json({'content': '소개', 'open': true, 'maxLength': 200}),
+            _ => _json({'detail': '없음'}, 404),
+          });
       await tester.pumpWidget(MaterialApp(
-          home: MyProfileScreen(key: UniqueKey(), session: session)));
+          key: UniqueKey(), home: MyProfileScreen(session: session)));
       await tester.pumpAndSettle();
-      final shown = enabled ? findsOneWidget : findsNothing;
-      expect(find.text('닉네임 아이콘'), shown);
-      expect(find.text('아이콘 지우기'), shown);
-      expect(find.text('프로필 저장'), shown);
+      final menu = find.text('자기소개·아이콘');
+      expect(menu, bio || icon ? findsOneWidget : findsNothing);
+      if (!bio && !icon) continue;
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('자기소개 저장'), bio ? findsOneWidget : findsNothing);
+      expect(find.text('닉네임 아이콘'), icon ? findsOneWidget : findsNothing);
+      expect(find.text('아이콘 지우기'), icon ? findsOneWidget : findsNothing);
     }
   });
 
-  Map<String, dynamic> signIn(int i) => {
-        'time': '12-16 10:$i',
-        'success': i.isEven,
-        'method': '아이디',
-        'result': i.isEven ? '성공' : '비밀번호 틀림',
-        'ipAddress': '1.2.3.$i',
-        'browser': 'Chrome · Android',
-      };
-
-  testWidgets('로그인 기록: 최근 10개, 전체 보기는 페이지를 이어 불러온다', (tester) async {
+  testWidgets('로그인 기록: 초 없이 새것부터, 끝에 가까워지면 다음 페이지를 불러온다', (tester) async {
     final asked = <String>[];
     final session = _session((req) async {
       asked.add(req.url.query);
       final page = int.parse(req.url.queryParameters['page']!);
       return _json({
-        'rows': [for (var i = 0; i < (page == 1 ? 20 : 5); i++) signIn(i)],
+        'rows': [
+          for (var i = 10; i < (page == 1 ? 30 : 15); i++)
+            {
+              'time': '2026-12-${17 - page} 10:$i:59',
+              'success': i.isEven,
+              'method': '아이디',
+              'result': i.isEven ? '성공' : '비밀번호 틀림',
+              'ipAddress': '1.2.3.$i',
+              'browser': 'Chrome · Android',
+            }
+        ],
         'total': 25,
         'page': page,
         'totalPages': 2,
       });
     });
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: SingleChildScrollView(
-                child: RecentSignIns(api: session.api)))));
+    await tester
+        .pumpWidget(MaterialApp(home: SignInHistoryScreen(api: session.api)));
     await tester.pumpAndSettle();
-    expect(find.byType(SignInTile), findsNWidgets(10));
-    await tester.tap(find.text('전체 보기'));
-    await tester.pumpAndSettle();
-    expect(find.text('로그인 기록 (25)'), findsOneWidget);
-    // 스크롤해서 끝에 가까워지면 다음 페이지를 불러온다.
-    await tester.drag(find.byType(ListView), const Offset(0, -2000));
-    await tester.pumpAndSettle();
-    expect(asked, contains('page=2'));
-    expect(find.byType(SignInTile), findsWidgets);
-    expect(find.text('더 보기'), findsNothing);
+    expect(asked, ['page=1']);
+    expect(find.text('2026-12-16 10:10  성공'), findsOneWidget);
+    expect(find.text('아이디 · 1.2.3.10 · Chrome · Android'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('2026-12-15 10:14  성공'), 400,
+        scrollable: find.byType(Scrollable).first);
+    expect(asked, ['page=1', 'page=2']);
   });
 }

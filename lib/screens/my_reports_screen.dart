@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/destination.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 
-/// 신고 내역: 내가 신고한 글·댓글·쪽지와 처리 상태(새것부터).
+/// 내 신고: 내가 신고한 글·댓글·쪽지와 처리 상태(새것부터).
 class MyReportsScreen extends StatelessWidget {
   const MyReportsScreen({super.key, required this.session});
 
@@ -15,7 +16,7 @@ class MyReportsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
     return Scaffold(
-      appBar: AppBar(title: const Text('신고 내역')),
+      appBar: AppBar(title: const Text('내 신고')),
       body: PagedList<Map<String, dynamic>>(
         emptyText: '신고한 내역이 없습니다.',
         load: (page) async =>
@@ -29,7 +30,7 @@ class MyReportsScreen extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text('${row['reason'] ?? ''} · ${row['time'] ?? ''}',
+            subtitle: Text('${row['reason'] ?? ''} · ${noSeconds(row['time'])}',
                 style: small),
             trailing: Chip(
               visualDensity: VisualDensity.compact,

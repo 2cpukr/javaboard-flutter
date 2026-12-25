@@ -5,8 +5,8 @@ import '../widgets/member_blocks.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 
-/// 차단 관리(웹의 /my/blocks와 같음): 켜진 차단 규칙, 조건을 채우면 닉네임으로 차단,
-/// 차단한 회원 목록과 풀기. 차단 기능이 꺼져도 이미 차단한 회원은 풀 수 있습니다.
+/// 차단 관리(웹의 /my/blocks와 같음): 차단한 회원 목록과 풀기, 그 아래에 켜진 차단 규칙과 조건을
+/// 채우면 닉네임으로 차단. 차단 기능이 꺼져도 이미 차단한 회원은 풀 수 있습니다.
 class BlocksScreen extends StatefulWidget {
   const BlocksScreen({super.key, required this.session});
 
@@ -104,7 +104,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
     if (!check.enabled) {
       return [
         note('지금은 회원 차단을 쓰지 않아 새로 차단할 수 없습니다. '
-            '이미 차단한 회원은 그대로이고, 아래에서 풀 수 있습니다.'),
+            '이미 차단한 회원은 그대로이고, 위에서 풀 수 있습니다.'),
       ];
     }
     return [
@@ -176,20 +176,8 @@ class _BlocksScreenState extends State<BlocksScreen> {
           : blocks == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Text('차단하면 그 회원과 서로 쪽지를 주고받을 수 없고, 게시판에서 '
-                          '그 회원의 글·댓글 내용이 가려지며 이름은 "차단한 회원"으로 보입니다. '
-                          '상대에게는 알리지 않습니다.'),
-                    ),
-                    ..._blockForm(Theme.of(context)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                      child: Text('차단한 회원 ${blocks.length}명',
-                          style: Theme.of(context).textTheme.titleSmall),
-                    ),
-                    const SizedBox(height: 8),
                     if (blocks.isEmpty)
                       const Padding(
                         padding: EdgeInsets.all(24),
@@ -205,6 +193,19 @@ class _BlocksScreenState extends State<BlocksScreen> {
                             onPressed: () => _unblock(block),
                             child: const Text('차단 풀기')),
                       ),
+                    const Divider(height: 32),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text('새로 차단',
+                          style: Theme.of(context).textTheme.titleMedium),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                      child: Text('차단하면 그 회원과 서로 쪽지를 주고받을 수 없고, 게시판에서 '
+                          '그 회원의 글·댓글 내용이 가려지며 이름은 "차단한 회원"으로 보입니다. '
+                          '상대에게는 알리지 않습니다.'),
+                    ),
+                    ..._blockForm(Theme.of(context)),
                   ],
                 ),
     );

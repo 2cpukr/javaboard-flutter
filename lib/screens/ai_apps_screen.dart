@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 
 /// AI 앱 연결(웹 마이페이지의 "AI 앱(MCP)" 상자와 같음): 내 글을 AI 앱에 보이지 않기, 연결 주소, 연결된 앱 끊기.
@@ -137,8 +138,8 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('${app['name']}'),
-            subtitle:
-                Text('연결 ${app['connectedAt']}\n최근 사용 ${app['lastUsedAt']}'),
+            subtitle: Text('연결 ${noSeconds(app['connectedAt'])}\n'
+                '최근 사용 ${noSeconds(app['lastUsedAt'])}'),
             trailing: TextButton(
                 onPressed: () => _disconnect(app), child: const Text('연결 끊기')),
           ),

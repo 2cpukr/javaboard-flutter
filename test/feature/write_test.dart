@@ -11,7 +11,6 @@ import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/article_write_screen.dart';
 import 'package:javaboard_app/screens/find_account_screen.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
-import 'package:javaboard_app/screens/notifications_screen.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 
 import '../support/fake_server.dart' show phone;
@@ -487,54 +486,6 @@ void main() {
     expect(sent!.url.path, '/api/v1/auth/find-password');
     expect(jsonDecode(sent!.body), {'username': 'me', 'email': 'me@a.com'});
     expect(find.text('로그인으로 돌아가기'), findsOneWidget);
-  });
-
-  testWidgets('알림: 목록을 보여 주고, 누르면 읽음으로 바꾸고 그 글을 연다', (tester) async {
-    final asked = <String>[];
-    final session = await _signedIn((req) async {
-      asked.add('${req.method} ${req.url.path}');
-      if (req.url.path == '/api/v1/notifications') {
-        return _json({
-          'items': [
-            {
-              'id': 5,
-              'label': '댓글',
-              'actor': '철수',
-              'sentence': '님이 댓글을 남겼습니다',
-              'post': '내 글 제목',
-              'read': false,
-              'createdAt': '12-20 10:00',
-            }
-          ],
-          'nav': {'current': 1, 'total': 1},
-          'total': 1,
-          'unread': 1,
-          'filter': 'all',
-        });
-      }
-      if (req.url.path == '/api/v1/notifications/5/open') {
-        return _json({
-          'kind': 'ARTICLE',
-          'link': '/boards/free/12#comment-3',
-          'boardCode': 'free',
-          'articleId': 12,
-          'commentId': 3,
-        });
-      }
-      if (req.url.path == '/api/v1/boards/free') return _json(_board);
-      return _json(_article());
-    });
-    await tester
-        .pumpWidget(MaterialApp(home: NotificationsScreen(session: session)));
-    await tester.pumpAndSettle();
-    expect(find.text('알림 (1)'), findsOneWidget);
-    expect(find.text('철수 님이 댓글을 남겼습니다'), findsOneWidget);
-    expect(find.text('내 글 제목'), findsOneWidget);
-    await tester.tap(find.text('내 글 제목'));
-    await tester.pumpAndSettle();
-    expect(asked, contains('POST /api/v1/notifications/5/open'));
-    expect(asked, contains('GET /api/v1/boards/free/articles/12'));
-    expect(find.byType(ArticleScreen), findsOneWidget);
   });
 
   testWidgets('점검 중이면 안내문만, 꼭 업데이트해야 하면 업데이트 안내만 보인다', (tester) async {

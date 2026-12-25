@@ -17,8 +17,16 @@ class HomeData {
   late Future<List<BoardGroup>> boards;
   late final favorites = FavoritePosts(session);
 
+  /// 받은 지 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다(테스트에서 바꿈).
+  static var keepFor = const Duration(minutes: 10);
+
+  /// 첫 화면 글을 받은 때.
+  late DateTime _at;
+  bool _renewing = false;
+
   /// 다시 불러옵니다. 첫 화면 글이 오면 끝납니다.
   Future<void> reload() {
+    session.restartIfFailed();
     favorites.forget();
     home = _home();
     // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
@@ -26,11 +34,32 @@ class HomeData {
     return home;
   }
 
+  /// 받은 지 [keepFor]가 지난 첫 화면 글을 보던 자리 그대로 새것으로 바꿉니다. 받지 못하면 보던 글을 그대로 두고,
+  /// 처음부터 못 받았던 것이면 다시 불러옵니다. 화면을 다시 그려야 하면 true.
+  Future<bool> renew() async {
+    final asked = home;
+    final posts = await asked;
+    if (_renewing || home != asked) return false;
+    if (posts == null) {
+      reload();
+      return true;
+    }
+    if (DateTime.now().difference(_at) < keepFor) return false;
+    _renewing = true;
+    final fresh = await _home();
+    _renewing = false;
+    if (fresh == null || home != asked) return false;
+    posts.renew(fresh);
+    favorites.forget();
+    return true;
+  }
+
   Future<HomePosts?> _home() async {
     try {
       final home = await _ask('/api/v1/home') as Map<String, dynamic>;
       // 앱을 켤 때: 바로가기·글쓰기 버튼도 함께 나타나게 앱 설정·로그인까지 기다립니다.
       await session.started;
+      _at = DateTime.now();
       return HomePosts(session.api, home);
     } catch (_) {
       return null;
@@ -67,10 +96,22 @@ class HomePosts {
         };
 
   final List<Map<String, dynamic>> popular;
-  final RecentPosts recent;
+  RecentPosts recent;
 
   /// 게시판 코드 → 그 게시판의 가장 새 글. 글이 없거나 내 글만 보이는 게시판은 없습니다.
   final Map<String, Map<String, dynamic>> newest;
+
+  /// [fresh]의 글로 바꿉니다. 같은 목록에 담아 보던 자리가 그대로입니다. 그사이 올라온 글이 많아 보던 글과 이어지지
+  /// 않으면 최근 글은 맨 위부터입니다.
+  void renew(HomePosts fresh) {
+    popular
+      ..clear()
+      ..addAll(fresh.popular);
+    newest
+      ..clear()
+      ..addAll(fresh.newest);
+    if (!recent.renew(fresh.recent.rows)) recent = fresh.recent;
+  }
 
   static List<Map<String, dynamic>> _rows(Object? json) =>
       [...((json as List?) ?? const []).cast<Map<String, dynamic>>()];
@@ -95,7 +136,25 @@ class RecentPosts extends ChangeNotifier {
   bool get failed => _failed;
   bool _failed = false;
 
+  /// [renew]가 알릴 때 맨 위에 더한 글 수. 그 밖에는 0.
+  int get added => _added;
+  int _added = 0;
+
   static Object? _id(Map<String, dynamic> row) => (row['article'] as Map)['id'];
+
+  /// 앞쪽을 새로 받은 [fresh]로 바꾸고, 그보다 오래된 글은 이어 받아 둔 그대로 둡니다. 이어지지 않으면 false.
+  bool renew(List<Map<String, dynamic>> fresh) {
+    final end =
+        fresh.isEmpty ? -1 : rows.indexWhere((r) => _id(r) == _id(fresh.last));
+    if (end < 0) return false;
+    rows.replaceRange(0, end + 1, fresh);
+    _shown.addAll(fresh.map(_id));
+    _failed = false;
+    _added = fresh.length - (end + 1);
+    notifyListeners();
+    _added = 0;
+    return true;
+  }
 
   /// 다음 쪽을 받습니다. 받는 중이거나, 실패했거나, 끝이면 그대로 둡니다.
   Future<void> more() async {

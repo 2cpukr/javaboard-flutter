@@ -373,12 +373,46 @@ class _Feed extends StatelessWidget {
 }
 
 /// 최근 탭: 첫 화면에 온 글 뒤로, 끝이 가까워지면 다음 글을 이어 받습니다.
-class _RecentFeed extends StatelessWidget {
+class _RecentFeed extends StatefulWidget {
   const _RecentFeed(this.session, this.posts, this.onReload);
 
   final Session session;
   final RecentPosts posts;
   final Future<void> Function() onReload;
+
+  @override
+  State<_RecentFeed> createState() => _RecentFeedState();
+}
+
+class _RecentFeedState extends State<_RecentFeed> {
+  @override
+  void initState() {
+    super.initState();
+    widget.posts.addListener(_changed);
+  }
+
+  @override
+  void didUpdateWidget(_RecentFeed old) {
+    super.didUpdateWidget(old);
+    old.posts.removeListener(_changed);
+    widget.posts.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.posts.removeListener(_changed);
+    super.dispose();
+  }
+
+  /// 위에 새 글이 들어오면 그만큼 내려 보던 글이 그 자리에 있게 합니다. 맨 위를 보던 중이면 새 글이 보입니다.
+  void _changed() {
+    setState(() {});
+    final by = widget.posts.added * ArticleTile.height(context);
+    if (by == 0) return;
+    for (final list in PrimaryScrollController.of(context).positions) {
+      if (list.pixels > 0) list.jumpTo(list.pixels + by);
+    }
+  }
 
   bool _nearEnd(Notification n) {
     final near = switch (n) {
@@ -387,25 +421,25 @@ class _RecentFeed extends StatelessWidget {
       ScrollMetricsNotification(:final metrics) => metrics.extentAfter == 0,
       _ => false,
     };
-    if (near) posts.more();
+    if (near) widget.posts.more();
     return false;
   }
 
   @override
-  Widget build(BuildContext context) => NotificationListener<Notification>(
-        onNotification: _nearEnd,
-        child: ListenableBuilder(
-          listenable: posts,
-          builder: (context, _) => _Feed(session, posts.rows, onReload,
-              tail: posts.failed
-                  ? _Retry('글을 더 불러오지 못했습니다.', posts.retry)
-                  : SizedBox(
-                      height: _Feed._gap,
-                      child: posts.loading
-                          ? const Center(child: CircularProgressIndicator())
-                          : null)),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final posts = widget.posts;
+    return NotificationListener<Notification>(
+      onNotification: _nearEnd,
+      child: _Feed(widget.session, posts.rows, widget.onReload,
+          tail: posts.failed
+              ? _Retry('글을 더 불러오지 못했습니다.', posts.retry)
+              : SizedBox(
+                  height: _Feed._gap,
+                  child: posts.loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : null)),
+    );
+  }
 }
 
 /// 글이 없는 것이 아니라 서버에서 불러오지 못한 때.
@@ -490,7 +524,7 @@ class _FavoriteFeedState extends State<_FavoriteFeed> {
       ]);
 
   Widget _list(List<(BoardItem, ArticleRow)> rows) => ListView.builder(
-        key: PageStorageKey(identityHashCode(rows)),
+        key: const PageStorageKey('내 게시판'),
         padding: const EdgeInsets.only(bottom: _Feed._gap),
         itemCount: rows.length,
         itemBuilder: (context, i) {

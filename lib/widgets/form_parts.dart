@@ -98,6 +98,22 @@ class FormProblem extends ApiException {
   FormProblem(String message) : super(0, message);
 }
 
+/// 글 제목 칸(글쓰기 화면과 편집기 화면이 함께 씀).
+class TitleField extends StatelessWidget {
+  const TitleField(this.controller, {super.key});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: controller,
+        maxLength: 200,
+        decoration:
+            const InputDecoration(label: RequiredLabel('제목'), counterText: ''),
+        textInputAction: TextInputAction.next,
+      );
+}
+
 /// 칸 묶음의 이름(투표 항목, 결과 공개 …)과 안내.
 class FormHeading extends StatelessWidget {
   const FormHeading(this.text, {super.key, this.required = false, this.help});
