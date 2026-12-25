@@ -6,7 +6,7 @@ import '../widgets/feed_row.dart';
 import '../widgets/member_name.dart';
 import '../widgets/open_failure.dart';
 
-/// 회원 순위: 지난주·지난달의 포인트, 게시글, 댓글 순위를 탭으로 나눠 봅니다(동점은 같은 순위).
+/// 회원순위: 지난주·지난달의 포인트, 게시글, 댓글 순위를 탭으로 나눠 봅니다(동점은 같은 순위).
 class RankingsScreen extends StatefulWidget {
   const RankingsScreen({super.key, required this.session});
 
@@ -27,7 +27,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('회원 순위')),
+      appBar: AppBar(title: const Text('회원순위')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

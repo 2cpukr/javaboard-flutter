@@ -125,7 +125,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   ),
                   (
                     Icons.emoji_events_outlined,
-                    '회원 순위',
+                    '회원순위',
                     (_) => RankingsScreen(session: session)
                   ),
                   (

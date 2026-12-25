@@ -181,7 +181,7 @@ void main() {
 
     expect(find.byTooltip('출석체크'), findsOneWidget);
     expect(find.byTooltip('미니 게임'), findsNothing);
-    expect(find.byTooltip('회원 순위'), findsOneWidget);
+    expect(find.byTooltip('회원순위'), findsOneWidget);
     expect(find.text('인기 있는 글'), findsOneWidget);
     expect(find.text('최근 글 6'), findsNothing);
     await tester.tap(find.text('최근'));

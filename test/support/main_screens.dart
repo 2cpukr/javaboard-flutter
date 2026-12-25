@@ -72,5 +72,5 @@ final mainScreens = <String, Widget Function(Session)>{
   '자기소개·아이콘': (s) => BioScreen(api: s.api, nickname: FakeServer.longNickname),
   '로그인 기록': (s) => SignInHistoryScreen(api: s.api),
   '차단한 회원': (s) => BlocksScreen(session: s),
-  '회원 순위': (s) => RankingsScreen(session: s),
+  '회원순위': (s) => RankingsScreen(session: s),
 };

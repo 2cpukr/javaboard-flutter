@@ -32,7 +32,7 @@ void main() {
     for (final menu in [
       '내 글·댓글·스크랩',
       '포인트',
-      '회원 순위',
+      '회원순위',
       '계정 정보',
       '자기소개·아이콘',
       '로그인 기록',
@@ -66,7 +66,7 @@ void main() {
     expect(find.text('잠시 뒤에'), findsNothing);
 
     answers[path] = broken;
-    await tester.tap(find.text('회원 순위'));
+    await tester.tap(find.text('회원순위'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -110,7 +110,7 @@ void main() {
     expect(find.text('댓글 내용 3').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('회원 순위: 포인트·게시글·댓글을 탭으로 나누고, 내 줄만 옅은 바탕, 기간을 바꿔도 탭은 그대로',
+  testWidgets('회원순위: 포인트·게시글·댓글을 탭으로 나누고, 내 줄만 옅은 바탕, 기간을 바꿔도 탭은 그대로',
       (tester) async {
     phone(tester);
     final asked = <String>[];
