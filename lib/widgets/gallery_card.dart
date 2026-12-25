@@ -5,9 +5,8 @@ import '../api/models.dart';
 import '../read_posts.dart';
 import 'auth_image.dart';
 import 'feed_row.dart';
-import 'read_mark.dart';
 
-/// 갤러리 게시판의 글 하나: 첫 사진(없으면 빈 그림), 제목, 글쓴이와 날짜.
+/// 갤러리 게시판의 글 하나: 첫 사진(없으면 빈 그림), 제목(두 줄까지), 글쓴이와 날짜.
 class GalleryCard extends StatelessWidget {
   const GalleryCard(
       {super.key,
@@ -29,8 +28,7 @@ class GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final small = ArticleTile.metaStyle(context);
     final picture = row.picture;
     return InkWell(
@@ -51,26 +49,24 @@ class GalleryCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Row(children: [
-          if (row.secret)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Icon(Icons.lock_outline,
-                  size: 15, semanticLabel: '비밀글', color: small?.color),
+        // 제목이 한 줄이어도 카드 높이가 같게.
+        SizedBox(
+          height: (PostHeading.lineHeight(context) * 2 +
+                  MediaQuery.textScalerOf(context).scale(12) * 1.5)
+              .ceilToDouble(),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            PostHeading(row.title,
+                comments: row.comments,
+                read: read,
+                secret: row.secret,
+                category: category),
+            Flexible(
+              child: Text('${row.author.name}  ${row.date}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
             ),
-          if (category != null) CategoryMark(category!),
-          Expanded(
-            child: Text(row.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: postTitleStyle(context, theme.textTheme.bodyLarge,
-                    read: read != null)),
-          ),
-          CommentCount(row.comments,
-              read: read, style: theme.textTheme.bodyMedium),
-        ]),
-        Text('${row.author.name}  ${row.date}',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+          ]),
+        ),
       ]),
     );
   }

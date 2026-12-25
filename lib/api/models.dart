@@ -80,6 +80,7 @@ class BoardGroup {
 /// 게시판 정보와 내 권한(GET /api/v1/boards/{code}).
 class BoardInfo {
   const BoardInfo({
+    this.name = '',
     this.canWrite = false,
     this.canReply = false,
     this.canComment = false,
@@ -105,6 +106,7 @@ class BoardInfo {
     final permissions = (json['permissions'] as Map?) ?? const {};
     final postForm = json['postForm'] == true;
     return BoardInfo(
+      name: (board['name'] as String?) ?? '',
       canWrite: postForm && permissions['write'] == true,
       canReply: postForm && permissions['reply'] == true,
       canComment: permissions['comment'] == true,
@@ -130,6 +132,9 @@ class BoardInfo {
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
     );
   }
+
+  /// 게시판 이름. 불러오지 못했으면 빈 문자열.
+  final String name;
 
   /// 내 글에 투표, 나눔·사다리를 만들 수 있는 게시판.
   final bool polls;
@@ -367,7 +372,8 @@ class CommentVideo {
 
 /// 댓글 한 페이지: 답글 아닌 댓글 N개와 그 답글.
 class CommentPage {
-  const CommentPage(this.items, this.count, this.current, this.total);
+  const CommentPage(this.items, this.count, this.current, this.total,
+      {this.membersOnly = false});
 
   factory CommentPage.from(Map<String, dynamic> json) {
     final pages = (json['pages'] as Map?) ?? const {};
@@ -378,6 +384,7 @@ class CommentPage {
       (json['count'] as num?)?.toInt() ?? 0,
       (pages['current'] as num?)?.toInt() ?? 1,
       (pages['total'] as num?)?.toInt() ?? 1,
+      membersOnly: json['membersOnly'] == true,
     );
   }
 
@@ -385,6 +392,9 @@ class CommentPage {
   final int count;
   final int current;
   final int total;
+
+  /// 댓글이 있지만 회원에게만 보이는 글(수만 알려 줌).
+  final bool membersOnly;
 
   bool get hasMore => current < total;
 }
@@ -700,12 +710,13 @@ class MyConsent {
   bool get marketing => id == 'marketing';
 }
 
-/// 가입 화면이 묻는 것(GET /api/v1/auth/register): 약관, 마케팅 받을 방법, 개인정보처리방침 주소.
+/// 가입 화면이 묻는 것(GET /api/v1/auth/register): 약관, 마케팅 받을 방법, 개인정보처리방침 주소, 칸의 규칙.
 class SignupForm {
   const SignupForm(
       {required this.consents,
       required this.channels,
-      required this.privacyUrl});
+      required this.privacyUrl,
+      this.hints = const {}});
 
   factory SignupForm.from(Map<String, dynamic> json) => SignupForm(
         consents: ((json['consents'] as List?) ?? const [])
@@ -715,11 +726,19 @@ class SignupForm {
             .map((c) => MarketingChannel.from(c as Map<String, dynamic>))
             .toList(),
         privacyUrl: (json['privacyUrl'] as String?) ?? '/policies/privacy',
+        hints: {
+          for (final MapEntry(:key, :value)
+              in ((json['hints'] as Map?) ?? const {}).entries)
+            '$key': '$value'
+        },
       );
 
   final List<SignupConsent> consents;
   final List<MarketingChannel> channels;
   final String privacyUrl;
+
+  /// 칸 이름 → 그 칸의 규칙("2~30자"). 규칙이 없는 칸은 없습니다.
+  final Map<String, String> hints;
 }
 
 /// 미니 게임 목록(GET /api/v1/games)의 한 줄.

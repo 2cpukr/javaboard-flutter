@@ -80,7 +80,7 @@ class _UsernameScreenState extends State<UsernameScreen> {
           if (mounted) Navigator.of(context).pop(true);
         } on ApiException catch (e) {
           // 아이디 때문이 아니면 확인한 지 오래된 것: 다시 확인하게 합니다.
-          if (e.statusCode == 400 && !e.fields.contains('username')) {
+          if (e.statusCode == 400 && !e.fields.containsKey('username')) {
             _ticket = null;
           }
           rethrow;
