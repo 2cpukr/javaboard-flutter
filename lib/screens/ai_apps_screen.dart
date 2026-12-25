@@ -140,10 +140,7 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
             subtitle:
                 Text('연결 ${app['connectedAt']}\n최근 사용 ${app['lastUsedAt']}'),
             trailing: TextButton(
-                style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error),
-                onPressed: () => _disconnect(app),
-                child: const Text('연결 끊기')),
+                onPressed: () => _disconnect(app), child: const Text('연결 끊기')),
           ),
       ],
     ]);

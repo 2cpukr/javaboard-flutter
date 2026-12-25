@@ -181,8 +181,6 @@ class _MessagesScreenState extends State<MessagesScreen>
                         onPressed: picked.isEmpty
                             ? null
                             : () => _doPicked(delete: true),
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
                         child: const Text('삭제')),
                 ]
               : [

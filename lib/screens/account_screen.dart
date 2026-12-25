@@ -215,15 +215,13 @@ class _AccountScreenState extends State<AccountScreen>
     required String title,
     required String text,
     required String action,
-    bool danger = false,
   }) async {
     if (_hasPassword) {
       final password =
           await _askPassword(title: title, text: text, action: action);
       return password == null ? null : {'password': password};
     }
-    final ticket = await _checkOwner(
-        title: title, text: text, action: action, danger: danger);
+    final ticket = await _checkOwner(title: title, text: text, action: action);
     return ticket == null ? null : {'reauthTicket': ticket};
   }
 
@@ -231,7 +229,6 @@ class _AccountScreenState extends State<AccountScreen>
     required String title,
     required String text,
     required String action,
-    bool danger = false,
   }) =>
       Navigator.of(context).push<String>(MaterialPageRoute(
         builder: (_) => OwnerCheckScreen(
@@ -239,7 +236,6 @@ class _AccountScreenState extends State<AccountScreen>
           title: title,
           text: text,
           action: action,
-          danger: danger,
           links: widget.links,
           openBrowser: widget.openBrowser,
         ),
@@ -287,7 +283,6 @@ class _AccountScreenState extends State<AccountScreen>
       title: '회원 탈퇴',
       text: '탈퇴하면 모든 기기에서 로그아웃되고, 되돌릴 수 없습니다. 쓴 글과 댓글은 남습니다.',
       action: '탈퇴하기',
-      danger: true,
     );
     if (owner == null || !mounted) return;
     try {
@@ -467,8 +462,6 @@ class _AccountScreenState extends State<AccountScreen>
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         onPressed: _busy ? null : _withdraw,
-                        style: TextButton.styleFrom(
-                            foregroundColor: theme.colorScheme.error),
                         child: const Text('회원 탈퇴'),
                       ),
                     ),

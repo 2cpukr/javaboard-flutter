@@ -147,16 +147,14 @@ class _PollPanelState extends State<PollPanel> {
             if (_poll['canEdit'] == true && widget.onEdit != null)
               OutlinedButton(
                   onPressed: _busy ? null : widget.onEdit,
-                  child: Text(
-                      _poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
+                  child:
+                      Text(_poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
             if (_poll['canClose'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : _close, child: const Text('지금 마감')),
             if (_poll['canDelete'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : _delete,
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error),
                   child: const Text('투표 삭제')),
           ]),
         ],
