@@ -31,7 +31,7 @@ class ArticleListScreen extends StatefulWidget {
   final Session session;
   final BoardItem board;
 
-  /// 주면 이 회원이 이 게시판에 쓴 글만 보입니다(회원 메뉴의 "쓴 글 보기").
+  /// 주면 이 회원이 이 게시판에 쓴 글만 보입니다(회원 메뉴의 "작성글 보기").
   final Author? author;
 
   /// 열자마자 글쓰기 화면을 엽니다(첫 화면의 글쓰기 버튼에서 게시판을 고른 때).
@@ -209,7 +209,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   }
 
   Future<void> _deleteLine(ArticleRow row) async {
-    if (!await confirm(context, '이 글을 지울까요?')) return;
+    if (!await confirm(context, '이 글을 삭제할까요?')) return;
     try {
       await widget.session.api
           .delete('/api/v1/boards/${widget.board.code}/articles/${row.id}');
@@ -487,7 +487,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               ? FloatingActionButton.extended(
                   onPressed: _ask,
                   icon: const Icon(Icons.edit),
-                  label: const Text('문의하기'),
+                  label: const Text('문의'),
                 )
               : null,
       bottomNavigationBar:
@@ -603,8 +603,7 @@ class _AskSignedOut extends StatelessWidget {
           const SizedBox(height: 16),
           FilledButton(onPressed: onLogIn, child: const Text('로그인')),
           const SizedBox(height: 8),
-          TextButton(
-              onPressed: onWeb, child: const Text('로그인 없이 문의하기(웹으로 열림)')),
+          TextButton(onPressed: onWeb, child: const Text('로그인 없이 문의(웹으로 열림)')),
         ]),
       );
 }

@@ -380,7 +380,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
               child: Text(_uploading
                   ? '올리는 중…'
                   : _editing != null
-                      ? '수정하기'
+                      ? '수정'
                       : '글쓰기'),
             ),
           ),

@@ -200,7 +200,7 @@ void main() {
     server.wait = (http.Request req) async {
       if (req.method == 'DELETE') await deleting.future;
     };
-    await tester.tap(find.byTooltip('알림 지우기').first);
+    await tester.tap(find.byTooltip('삭제').first);
     await tester.pump();
     visits.value++;
     await tester.pumpAndSettle();

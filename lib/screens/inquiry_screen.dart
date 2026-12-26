@@ -72,8 +72,8 @@ class _InquiryScreenState extends State<InquiryScreen> {
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: '문의하기',
-        action: '보내기',
+        title: '문의',
+        action: '문의',
         changed: () =>
             _title.text.trim().isNotEmpty || _content.text != _template,
         send: _send,

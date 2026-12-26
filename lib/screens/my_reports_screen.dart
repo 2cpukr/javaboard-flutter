@@ -5,7 +5,7 @@ import '../widgets/destination.dart';
 import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
 
-/// 내 신고: 내가 신고한 글·댓글·쪽지와 처리 상태(새것부터).
+/// 신고: 내가 신고한 글·댓글·쪽지와 처리 상태(새것부터).
 class MyReportsScreen extends StatelessWidget {
   const MyReportsScreen({super.key, required this.session});
 
@@ -16,7 +16,7 @@ class MyReportsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall;
     return Scaffold(
-      appBar: AppBar(title: const Text('내 신고')),
+      appBar: AppBar(title: const Text('신고')),
       body: PagedList<Map<String, dynamic>>(
         emptyText: '신고한 내역이 없습니다.',
         load: (page) async =>

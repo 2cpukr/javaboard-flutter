@@ -194,11 +194,11 @@ class _AccountScreenState extends State<AccountScreen>
     final linked = social['linked'] == true;
     // 연동된 SNS로는 바로 로그인되므로, 로그인된 폰을 잠깐 손에 넣은 사람이 바꾸지 못하게 본인인지 확인합니다.
     final owner = await _confirmOwner(
-      title: linked ? '${social['label']} 연동 풀기' : '${social['label']} 연동하기',
+      title: linked ? '${social['label']} 연동 해제' : '${social['label']} 연동하기',
       text: linked
           ? '연동을 풀면 ${social['label']} 계정으로 로그인할 수 없습니다.'
           : '연동하면 ${social['label']} 계정으로도 로그인할 수 있습니다.',
-      action: linked ? '연동 풀기' : '연동하기',
+      action: linked ? '연동 해제' : '연동하기',
     );
     if (owner == null || !mounted) return;
     if (linked) {
@@ -451,7 +451,7 @@ class _AccountScreenState extends State<AccountScreen>
                           trailing: social['linked'] == true
                               ? TextButton(
                                   onPressed: _busy ? null : () => _link(social),
-                                  child: const Text('연동 풀기'))
+                                  child: const Text('연동 해제'))
                               : social['available'] == true
                                   ? OutlinedButton(
                                       onPressed:

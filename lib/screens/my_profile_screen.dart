@@ -150,14 +150,10 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       'AI 앱 연결',
                       (_) => AiAppsScreen(api: _api)
                     ),
-                  (
-                    Icons.block,
-                    '차단한 회원',
-                    (_) => BlocksScreen(session: session)
-                  ),
+                  (Icons.block, '차단', (_) => BlocksScreen(session: session)),
                   (
                     Icons.flag_outlined,
-                    '내 신고',
+                    '신고',
                     (_) => MyReportsScreen(session: session)
                   ),
                   if (_consents.isNotEmpty)

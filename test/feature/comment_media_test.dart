@@ -97,7 +97,7 @@ void main() {
     await tester.enterText(
         find.widgetWithText(TextField, '댓글을 입력하세요'), '영상 댓글');
     await tester.pump();
-    await tester.tap(find.byTooltip('댓글 올리기'));
+    await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
     expect(jsonDecode(sent.single), {
       'content': '영상 댓글',
@@ -158,7 +158,7 @@ void main() {
     expect(video.onPressed, isNull);
     await tester.enterText(find.byType(TextField), '사진 댓글');
     await tester.pump();
-    await tester.tap(find.byTooltip('댓글 올리기'));
+    await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
     expect(media?.photo?.name, 'a.png');
     expect(media?.videoUrl, isNull);

@@ -101,7 +101,7 @@ void main() {
     await tester.pump();
     // 사진은 시험 시계 밖에서 풀립니다.
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip('댓글 올리기'));
+      await tester.tap(find.byTooltip('댓글'));
       while (sent == null) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }

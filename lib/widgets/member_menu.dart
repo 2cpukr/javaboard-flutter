@@ -9,8 +9,8 @@ import 'member_blocks.dart';
 import 'paged_list.dart';
 import 'profile_dialog.dart';
 
-/// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 보내기,
-/// 포인트 선물하기(켜졌을 때), 이 게시판에서 쓴 글 보기, 차단하기. 나 자신에게는
+/// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 쓰기,
+/// 포인트 선물하기(켜졌을 때), 이 게시판에서 작성글 보기, 차단하기. 나 자신에게는
 /// 쪽지·선물·차단이 없고, 차단하기는 지금 차단 조건을 채울 때만 보입니다.
 Future<void> showMemberMenu(
     BuildContext context, Session session, Author author,
@@ -38,7 +38,7 @@ Future<void> showMemberMenu(
         if (!me)
           ListTile(
             leading: const Icon(Icons.mail_outline),
-            title: const Text('쪽지 보내기'),
+            title: const Text('쪽지 쓰기'),
             onTap: () => Navigator.of(context).pop('message'),
           ),
         if (!me && session.pointGift)
@@ -50,7 +50,7 @@ Future<void> showMemberMenu(
         if (board != null)
           ListTile(
             leading: const Icon(Icons.article_outlined),
-            title: const Text('쓴 글 보기'),
+            title: const Text('작성글 보기'),
             onTap: () => Navigator.of(context).pop('posts'),
           ),
         FutureBuilder<BlockCheck>(

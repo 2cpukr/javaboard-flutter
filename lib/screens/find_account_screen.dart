@@ -115,7 +115,7 @@ class _FindAccountScreenState extends State<FindAccountScreen> {
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _busy ? null : _submit,
-                  child: const Text('메일 보내기'),
+                  child: Text(what),
                 ),
               ],
       ),

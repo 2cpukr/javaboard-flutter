@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     for (final (menu, item, button, expected) in [
       (false, '보관', null, 'POST /api/v1/messages/keep {"ids":[7],"keep":true}'),
-      (true, '이 회원 차단', '차단', 'POST /api/v1/messages/blocks {"nickname":"철수"}'),
+      (true, '차단', '차단', 'POST /api/v1/messages/blocks {"nickname":"철수"}'),
       (false, '삭제', '삭제', 'DELETE /api/v1/messages/7'),
     ]) {
       if (menu) {
@@ -288,7 +288,7 @@ void main() {
     await tester.tap(find.byTooltip('스크랩'));
     await tester.pumpAndSettle();
     expect(log, contains('PUT /api/v1/boards/free/articles/12/scrap'));
-    expect(find.byTooltip('스크랩 지우기'), findsOneWidget);
+    expect(find.byTooltip('스크랩 취소'), findsOneWidget);
 
     await tester.tap(find.text('짜장'));
     await tester.tap(find.text('짬뽕'));
@@ -334,14 +334,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('철수'));
     await tester.pumpAndSettle();
-    expect(find.text('쪽지 보내기'), findsNothing);
+    expect(find.text('쪽지 쓰기'), findsNothing);
     expect(find.byType(ArticleScreen), findsOneWidget);
     await tester.tap(find.text('글쓴이'));
     await tester.pumpAndSettle();
-    expect(find.text('쪽지 보내기'), findsOneWidget);
+    expect(find.text('쪽지 쓰기'), findsOneWidget);
     expect(find.text('포인트 선물하기'), findsOneWidget);
     expect(log, contains('GET /api/v1/messages/blocks/allowed?member=writer'));
-    await tester.tap(find.text('쓴 글 보기'));
+    await tester.tap(find.text('작성글 보기'));
     await tester.pumpAndSettle();
     expect(find.text('글쓴이님의 글'), findsOneWidget);
     expect(
@@ -415,7 +415,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('이메일 인증을 기다리고 있습니다.'), findsOneWidget);
     expect(find.text('서명'), findsNothing);
-    expect(find.text('연동 풀기'), findsOneWidget);
+    expect(find.text('연동 해제'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '새이름');
     await tester.tap(find.widgetWithText(FilledButton, '저장'));
     await tester.pumpAndSettle();
@@ -466,7 +466,7 @@ void main() {
 
     for (final (button, request) in [
       ('연동하기', 'POST /api/v1/me/social/naver/link'),
-      ('연동 풀기', 'DELETE /api/v1/me/social/kakao'),
+      ('연동 해제', 'DELETE /api/v1/me/social/kakao'),
     ]) {
       await tester.tap(find.text(button));
       await tester.pumpAndSettle();

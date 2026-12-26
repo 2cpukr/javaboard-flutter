@@ -6,7 +6,7 @@ import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 
-/// 차단 관리(웹의 /my/blocks와 같음): 차단한 회원 목록과 풀기, 그 아래에 켜진 차단 규칙과 조건을
+/// 차단(웹의 /my/blocks와 같음): 차단한 회원 목록과 풀기, 그 아래에 켜진 차단 규칙과 조건을
 /// 채우면 닉네임으로 차단. 차단 기능이 꺼져도 이미 차단한 회원은 풀 수 있습니다.
 class BlocksScreen extends StatefulWidget {
   const BlocksScreen({super.key, required this.session});
@@ -173,7 +173,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
   Widget build(BuildContext context) {
     final blocks = _blocks;
     return Scaffold(
-      appBar: AppBar(title: const Text('차단한 회원')),
+      appBar: AppBar(title: const Text('차단')),
       body: _error != null
           ? Center(child: OpenFailure(_error!, onRetry: _load))
           : blocks == null

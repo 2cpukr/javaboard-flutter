@@ -108,7 +108,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (action == 'read') {
         await api.post('/api/v1/notifications/read-all');
       } else {
-        if (!await confirm(context, '알림을 모두 지울까요?', action: '모두 지우기')) return;
+        if (!await confirm(context, '알림을 모두 삭제할까요?', action: '전체 삭제')) return;
         await api.delete('/api/v1/notifications');
       }
     } catch (e) {
@@ -129,7 +129,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 onSelected: _all,
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'read', child: Text('모두 읽음')),
-                  PopupMenuItem(value: 'delete', child: Text('모두 지우기')),
+                  PopupMenuItem(value: 'delete', child: Text('전체 삭제')),
                 ],
               ),
             ],
@@ -204,7 +204,7 @@ class NotificationTile extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: '알림 지우기',
+            tooltip: '삭제',
             icon: Icon(Icons.close, size: 18, color: theme.hintColor),
             onPressed: onDelete,
           ),

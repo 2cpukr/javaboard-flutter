@@ -370,7 +370,7 @@ void main() {
     expect(sent.single.url.query, 'article=9');
     expect(find.text('본문 고치기'), findsOneWidget);
     expect(find.textContaining('글자만 남고'), findsNothing);
-    await tester.tap(find.text('수정하기'));
+    await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
     expect((jsonDecode(bodies.last) as Map)['contentDoc'], _form['doc']);
   });

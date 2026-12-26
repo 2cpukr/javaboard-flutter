@@ -144,7 +144,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     final keep = !_kept;
     if (delete &&
         !await confirm(
-            context, '고른 쪽지 ${ids.length}통을 지울까요? 내 쪽지함에서만 지워집니다.')) {
+            context, '고른 쪽지 ${ids.length}통을 삭제할까요? 내 쪽지함에서만 지워집니다.')) {
       return;
     }
     try {

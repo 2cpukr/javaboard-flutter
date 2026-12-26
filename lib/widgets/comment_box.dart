@@ -197,7 +197,7 @@ class _CommentBoxState extends State<CommentBox> {
         ),
     ];
     final send = IconButton(
-      tooltip: widget.editing != null ? '댓글 저장' : '댓글 올리기',
+      tooltip: widget.editing != null ? '수정' : '댓글',
       icon: _busy
           ? const SizedBox(
               width: 20,
