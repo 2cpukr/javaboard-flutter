@@ -67,7 +67,7 @@ class Session extends ChangeNotifier {
   int get maxMessageLength =>
       (_appInfo?['maxMessageLength'] as num?)?.toInt() ?? 0;
 
-  /// 검색어 낱말마다 최소 글자 수(관리자 설정, 보통 3).
+  /// 검색어의 낱말 가운데 하나는 이 글자 수 이상이어야 함(관리자 설정, 보통 3).
   int get minSearchWordLength =>
       (_appInfo?['minSearchWordLength'] as num?)?.toInt() ?? 3;
 

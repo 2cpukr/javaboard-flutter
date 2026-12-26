@@ -255,7 +255,7 @@ void main() {
       final short = req.url.queryParameters['q'] == '짧';
       return _json({
         'q': req.url.queryParameters['q'],
-        'refusal': short ? '검색어는 낱말마다 3글자 이상 입력하세요.' : null,
+        'refusal': short ? '3글자 이상인 낱말을 하나는 넣어 주세요.' : null,
         'total': short ? 0 : 2,
         'capped': false,
         'page': 1,
@@ -309,7 +309,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '짧');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.text('검색어는 낱말마다 3글자 이상 입력하세요.'), findsOneWidget);
+    expect(find.text('3글자 이상인 낱말을 하나는 넣어 주세요.'), findsOneWidget);
   });
 
   testWidgets('출석체크: 덕담을 쓰고 출석하면 결과를 보이고, 내 덕담을 지운다', (tester) async {
