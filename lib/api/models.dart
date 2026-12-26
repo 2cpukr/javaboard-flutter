@@ -164,6 +164,10 @@ class BoardInfo {
   /// 글에서 이름을 눌러 쓰는 쪽지에 글 제목을 넣는 게시판(웹과 같음).
   bool get messagesNamePost => skin == 'market';
 
+  /// 닉네임 아이콘 옆에 닉네임도 보이는 게시판(웹과 같음). 아이콘은 따라 만들 수 있지만 닉네임은
+  /// 겹치지 않으므로, 거래하는 상대를 닉네임으로 확인합니다(사용자 결정 2026-12-27).
+  bool get namesBesideIcons => skin == 'market';
+
   /// 그 분류의 이름. 없으면 null.
   String? categoryName(int? id) =>
       categories.where((each) => each.id == id).firstOrNull?.name;

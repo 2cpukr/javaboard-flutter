@@ -6,7 +6,8 @@ import '../auth/session.dart';
 import 'member_menu.dart';
 import 'profile_dialog.dart';
 
-/// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을 보여 줍니다(웹과 같음).
+/// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을, 중고장터([besideIcon])에서는 아이콘과 이름을
+/// 함께 보여 줍니다(웹과 같음).
 /// 아이콘 그림은 2배 크기로 오므로 높이 20으로 그립니다.
 /// 로그인한 사람이 프로필을 볼 수 있는 글쓴이를 누르면 프로필 팝업이 뜹니다.
 /// 로그인하지 않은 방문자에게는 누를 것이 없습니다(웹과 같음, 사용자 결정 2026-12-19).
@@ -20,9 +21,16 @@ class MemberName extends StatelessWidget {
       this.board,
       this.about,
       this.roomy = false,
+      this.besideIcon = false,
       this.writerMark = false});
 
   static const iconHeight = 20.0;
+
+  /// 이름과 함께 보이는 아이콘의 너비 한도(웹과 같음). 긴 아이콘이 이름을 밀어내지 않게 합니다.
+  static const iconWidthBesideName = 80.0;
+
+  /// 아이콘 옆에 닉네임도 보입니다([BoardItem.namesBesideIcons]).
+  final bool besideIcon;
 
   /// 로그인한 사람에게 누르는 곳을 48 이상으로 둡니다(글자 크기는 그대로, 뒤에 6 띄움).
   final bool roomy;
@@ -53,20 +61,16 @@ class MemberName extends StatelessWidget {
         style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
     final Widget shown = author.icon == null
         ? text
-        : Tooltip(
-            message: author.name,
-            child: Semantics(
-              label: author.name,
-              image: true,
-              child: Image.network(
-                api.resolve(author.icon!),
-                height: iconHeight,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.medium,
-                errorBuilder: (_, __, ___) => text,
-              ),
-            ),
-          );
+        : besideIcon
+            ? _iconAndName(text)
+            : Tooltip(
+                message: author.name,
+                child: Semantics(
+                  label: author.name,
+                  image: true,
+                  child: _icon((_, __, ___) => text),
+                ),
+              );
     final name = !writerMark
         ? shown
         : Row(
@@ -103,6 +107,29 @@ class MemberName extends StatelessWidget {
       child: Semantics(button: true, hint: '프로필 보기', child: label),
     );
   }
+
+  Widget _icon(ImageErrorWidgetBuilder onError) => Image.network(
+        api.resolve(author.icon!),
+        height: iconHeight,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: onError,
+      );
+
+  /// 아이콘과 이름. 이름을 글자로 읽어 주므로 그림은 읽지 않습니다. 못 받은 그림은 자리도 없앱니다.
+  Widget _iconAndName(Widget text) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: iconWidthBesideName),
+              child: _icon((_, __, ___) => const SizedBox.shrink()),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(child: text),
+        ],
+      );
 }
 
 class _WriterDot extends StatelessWidget {

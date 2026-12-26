@@ -90,6 +90,8 @@ class _IconEditorState extends State<IconEditor> {
     final icon = _icon;
     if (icon == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    // 관리자가 이 회원의 아이콘을 막았으면 서버가 안내 문구를 줍니다(javaboard 0.5.58부터).
+    final banned = icon['banned'] as String?;
     final url = icon['iconUrl'] as String?;
     final height = (icon['height'] as num?)?.toDouble() ?? 20;
     final maxWidth = (icon['maxWidth'] as num?)?.toDouble() ?? 80;
@@ -98,40 +100,44 @@ class _IconEditorState extends State<IconEditor> {
       children: [
         Text('닉네임 아이콘', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
-        if (url != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Image.network(
-              widget.api.resolve(url),
-              key: ValueKey(url),
-              height: height,
-              fit: BoxFit.contain,
-              semanticLabel: widget.nickname,
-              errorBuilder: (_, __, ___) =>
-                  const Icon(Icons.broken_image_outlined, size: 20),
-            ),
-          )
-        else
-          Text('아이콘이 없습니다.', style: theme.textTheme.bodyMedium),
-        const SizedBox(height: 4),
-        Text(
-          '아이콘이 있으면 글과 댓글에 닉네임 대신 보입니다. 큰 사진은 작게 줄여 씁니다.',
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          FilledButton.tonal(
-            onPressed: _busy ? null : _pick,
-            child: Text(url == null ? '아이콘 올리기' : '아이콘 바꾸기'),
-          ),
+        if (banned != null)
+          Text(banned, style: theme.textTheme.bodyMedium)
+        else ...[
           if (url != null)
-            OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : () => _run(() => widget.api.delete(IconEditor.path)),
-              child: const Text('지우기'),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Image.network(
+                widget.api.resolve(url),
+                key: ValueKey(url),
+                height: height,
+                fit: BoxFit.contain,
+                semanticLabel: widget.nickname,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.broken_image_outlined, size: 20),
+              ),
+            )
+          else
+            Text('아이콘이 없습니다.', style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 4),
+          Text(
+            '아이콘이 있으면 글과 댓글에 닉네임 대신 보입니다. 큰 사진은 작게 줄여 씁니다.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            FilledButton.tonal(
+              onPressed: _busy ? null : _pick,
+              child: Text(url == null ? '아이콘 올리기' : '아이콘 바꾸기'),
             ),
-        ]),
+            if (url != null)
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() => widget.api.delete(IconEditor.path)),
+                child: const Text('지우기'),
+              ),
+          ]),
+        ],
       ],
     );
   }
