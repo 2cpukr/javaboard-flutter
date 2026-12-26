@@ -3,9 +3,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
 import 'package:javaboard_app/screens/register_screen.dart';
 import 'package:javaboard_app/widgets/feed_row.dart';
+import 'package:javaboard_app/widgets/member_name.dart';
 
 import '../support/fake_server.dart';
 
@@ -78,6 +80,75 @@ void main() {
       expect(height('자유게시판'), height('질문답변'));
       expect(height('질문답변'), greaterThanOrEqualTo(48));
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('중고장터: 목록·글·댓글에서 아이콘 옆에 닉네임이 보이고 넘치지 않는다(글자 $scale배)',
+        (tester) async {
+      phone(tester, size: const Size(320, 3000), textScale: scale);
+      const name = '아주 긴 닉네임을 쓰는 중고장터의 판매자입니다 정말로';
+      Future<Session> board(String skin) => sessionWith({
+            'GET /api/v1/boards/free': {'skin': skin},
+            'GET /api/v1/boards/free/articles': {
+              'rows': [
+                row(1, '팝니다', {'author': name, 'authorIcon': '/icon.png'})
+              ],
+              'page': 1,
+              'totalPages': 1,
+            },
+            'GET /api/v1/boards/free/articles/7': {
+              'article': {
+                'id': 7,
+                'title': '팝니다',
+                'content': '본문',
+                'author': name,
+                'authorKey': 'key7',
+                'authorIcon': '/icon.png',
+                'writtenAt': '2026-12-27',
+                'views': 1,
+              },
+              'comments': {
+                'items': [
+                  {
+                    'id': 1,
+                    'content': '저요',
+                    'author': name,
+                    'authorKey': 'key7',
+                    'authorIcon': '/icon.png',
+                    'writtenAt': '2026-12-27',
+                  }
+                ],
+                'count': 1,
+              },
+            },
+          });
+      for (final (skin, both) in [('market', true), ('basic', false)]) {
+        final session = await board(skin);
+        final icons = find.descendant(
+            of: find.byType(MemberName), matching: find.byType(Image));
+        final names = find.descendant(
+            of: find.byWidgetPredicate((w) => w is MemberName && w.besideIcon),
+            matching: find.text(name));
+        await show(
+            tester,
+            ArticleListScreen(
+                key: UniqueKey(),
+                session: session,
+                board: const BoardItem('free', '게시판')));
+        expect(icons, findsOneWidget);
+        expect(names, both ? findsOneWidget : findsNothing);
+        await show(
+            tester,
+            ArticleScreen(
+                key: UniqueKey(),
+                session: session,
+                boardCode: 'free',
+                articleId: 7));
+        expect(icons, findsNWidgets(2));
+        expect(names, both ? findsNWidgets(2) : findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
   }
 
