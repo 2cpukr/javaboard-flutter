@@ -380,7 +380,8 @@ void main() {
     }
   });
 
-  testWidgets('글 목록: 검색어가 짧으면 알리고, 맞으면 찾는다. 전체 공지는 그 게시판으로 연다', (tester) async {
+  testWidgets('글 목록: 검색어가 모두 짧으면 알리고, 긴 낱말이 하나 있거나 글쓴이면 찾는다. 전체 공지는 그 게시판으로 연다',
+      (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {
       if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
@@ -406,11 +407,24 @@ void main() {
     await tester.enterText(find.byType(TextField), '램');
     await tester.tap(find.byTooltip('찾기'));
     await tester.pumpAndSettle();
-    expect(find.text('검색어는 낱말마다 3글자 이상 입력해 주세요.'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '메모리');
+    expect(find.text('3글자 이상인 낱말을 하나는 넣어 주세요.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '메모리 램 v4');
     await tester.tap(find.byTooltip('찾기'));
     await tester.pumpAndSettle();
-    expect(log.last, contains('field=TITLE_CONTENT&q='));
+    expect(
+        log.last,
+        contains(
+            'field=TITLE_CONTENT&q=${Uri.encodeQueryComponent('메모리 램 v4')}'));
+    // 닉네임은 짧아도 찾는다.
+    await tester.tap(find.text('제목+내용'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('글쓴이').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '구름');
+    await tester.tap(find.byTooltip('찾기'));
+    await tester.pumpAndSettle();
+    expect(
+        log.last, contains('field=AUTHOR&q=${Uri.encodeQueryComponent('구름')}'));
     await tester.tap(find.text('전체 공지'));
     await tester.pumpAndSettle();
     expect(log, contains('GET /api/v1/boards/notice/articles/99'));

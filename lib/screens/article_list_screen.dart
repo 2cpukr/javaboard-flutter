@@ -103,8 +103,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   void _find() {
     final q = _search.text.trim();
     final min = widget.session.minSearchWordLength;
-    if (q.isNotEmpty && q.split(RegExp(r'\s+')).any((w) => w.length < min)) {
-      setState(() => _error = '검색어는 낱말마다 $min글자 이상 입력해 주세요.');
+    // 닉네임은 짧아도 찾습니다(서버와 같은 규칙).
+    if (q.isNotEmpty &&
+        _field != 'AUTHOR' &&
+        !q.split(RegExp(r'\s+')).any((w) => w.runes.length >= min)) {
+      setState(() => _error = '$min글자 이상인 낱말을 하나는 넣어 주세요.');
       return;
     }
     _q = q;

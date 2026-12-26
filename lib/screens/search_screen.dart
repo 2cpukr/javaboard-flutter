@@ -135,7 +135,7 @@ class _SearchScreenState extends State<SearchScreen> {
           final words = snap.data ?? const <String>[];
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(
-                '낱말마다 ${widget.session.minSearchWordLength}글자 이상 적어 주세요. '
+                '${widget.session.minSearchWordLength}글자 이상인 낱말을 하나는 넣어 주세요. '
                 '띄어 쓴 낱말이 모두 든 글을 찾습니다.',
                 style: theme.textTheme.bodySmall),
             if (words.isNotEmpty) ...[
