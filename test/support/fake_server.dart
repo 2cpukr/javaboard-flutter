@@ -18,8 +18,8 @@ http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
       headers: {'content-type': 'application/json; charset=utf-8'},
     );
 
-/// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로, 함수면 요청을 넣어 부른 답을),
-/// 나머지는 [server]의 답을 주는 세션.
+/// [answers]에 있는 "METHOD 경로"에는 그 값을([http.Response]면 그대로, 함수면 요청을 넣어 부른 답을,
+/// [Future]면 그때까지 늦게), 나머지는 [server]의 답을 주는 세션.
 /// 읽은 주소는 [asked]에 "경로?쿼리"로, 바꾸는 요청은 [sent]에 "METHOD 경로 본문"으로 남깁니다.
 Future<Session> sessionWith(Map<String, Object?> answers,
     {List<String>? asked,
@@ -42,6 +42,7 @@ Future<Session> sessionWith(Map<String, Object?> answers,
         if (!answers.containsKey(key)) return fake.handle(req);
         var answer = answers[key];
         if (answer is Object? Function(http.Request)) answer = answer(req);
+        if (answer is Future) answer = await answer;
         return answer is http.Response ? answer : json(answer);
       })));
   await session.loadAppInfo();

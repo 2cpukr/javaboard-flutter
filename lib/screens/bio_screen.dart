@@ -68,10 +68,12 @@ class _BioScreenState extends State<BioScreen> {
 
   /// 앱으로 돌아오면 PC에서 그사이 바꾼 것을 보입니다. 못 받으면 저장하기 전에 다시 받습니다.
   Future<void> _renew() async {
-    if (_bio == null || _saving) return;
+    final before = _bio;
+    if (before == null || _saving) return;
     try {
       final json = await widget.api.get(BioScreen._path);
-      if (mounted && !_saving) _show(json);
+      // 그사이 저장했으면 늦게 온 옛 값이라 버립니다.
+      if (mounted && !_saving && identical(before, _bio)) _show(json);
     } catch (_) {}
   }
 

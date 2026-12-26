@@ -186,8 +186,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     }
   }
 
+  bool _openingLine = false;
+
   /// 내 한 줄을 고칩니다. PC에서 그사이 고친 것을 되돌리지 않게 지금 글을 다시 받아 엽니다.
   Future<void> _editLine(ArticleRow row) async {
+    if (_openingLine) return;
+    _openingLine = true;
     final TextEditingController input;
     try {
       final now = ArticleDetail.from(await widget.session.api
@@ -197,6 +201,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     } catch (e) {
       if (mounted) toast(context, '$e');
       return;
+    } finally {
+      _openingLine = false;
     }
     if (!mounted) return;
     final text = await showDialog<String>(

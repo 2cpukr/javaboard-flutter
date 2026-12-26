@@ -39,6 +39,9 @@ class _AccountScreenState extends State<AccountScreen>
   final _signature = StoredText();
   Map<String, dynamic>? _view;
   int? _signatureMax;
+
+  /// 서명을 저장할 때마다 늘립니다. 그 전에 물은 답은 옛 서명이라 버립니다.
+  int _signatureSaves = 0;
   Object? _error;
   String? _formError;
   bool _busy = false;
@@ -95,19 +98,22 @@ class _AccountScreenState extends State<AccountScreen>
 
   /// 관리자가 서명을 켜지 않았으면 404: 서명 칸을 숨깁니다.
   Future<void> _loadSignature() async {
+    final saves = _signatureSaves;
     try {
       final json =
           await _api.get('/api/v1/me/signature') as Map<String, dynamic>;
-      if (!mounted) return;
+      if (!mounted || saves != _signatureSaves) return;
       _signature.renew(json['signature']);
       setState(() => _signatureMax = (json['maxLength'] as num?)?.toInt() ?? 0);
     } catch (_) {}
   }
 
   Future<void> _reload() async {
+    final before = _view;
     try {
       final view = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
-      if (mounted) _fill(view);
+      // 그사이 저장했으면 늦게 온 옛 값이라 버립니다.
+      if (mounted && identical(before, _view)) _fill(view);
     } catch (_) {}
   }
 
@@ -178,7 +184,9 @@ class _AccountScreenState extends State<AccountScreen>
 
   Future<void> _saveSignature() async {
     final signature = _signature.text;
+    _signatureSaves++;
     await _api.put('/api/v1/me/signature', {'signature': signature});
+    _signatureSaves++;
     _signature.renew(signature);
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -312,6 +313,32 @@ void main() {
         expect(find.widgetWithText(TextField, text), findsOneWidget);
       }
     });
+
+    testWidgets('돌아올 때 물은 옛 답이 저장한 뒤에 늦게 와도, 저장한 값이 그대로 보인다', (tester) async {
+      const old = {'signature': '옛 서명', 'maxLength': 100};
+      server = {
+        profile: member(),
+        signature: old,
+        'PUT /api/v1/me/profile': {'profile': member(nickname: '새이름')},
+        'PUT /api/v1/me/signature': null,
+      };
+      await open(tester);
+      final late = Completer<void>();
+      server[profile] = late.future.then((_) => member());
+      server[signature] = late.future.then((_) => old);
+      await leaveApp(tester);
+      await comeBack(tester);
+
+      server[profile] = member();
+      await tester.enterText(nickname, '새이름');
+      await tap(tester, find.widgetWithText(FilledButton, '저장'));
+      await tester.enterText(find.widgetWithText(TextField, '옛 서명'), '새 서명');
+      await tap(tester, find.text('서명 저장'));
+      late.complete();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '새이름'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '새 서명'), findsOneWidget);
+    });
   });
 
   group('자기소개', () {
@@ -344,6 +371,22 @@ void main() {
       await tap(tester, find.text('자기소개 저장'));
       expect(saved(), {'content': 'PC에서 고친 소개', 'open': false});
       expect(find.widgetWithText(TextField, 'PC에서 고친 소개'), findsOneWidget);
+    });
+
+    testWidgets('돌아올 때 물은 옛 답이 저장한 뒤에 늦게 와도, 저장한 글이 그대로 보인다', (tester) async {
+      await open(tester);
+      final late = Completer<void>();
+      server['GET $bio'] = late.future.then((_) => now('옛 소개', open: true));
+      await leaveApp(tester);
+      await comeBack(tester);
+
+      server['GET $bio'] = now('옛 소개', open: true);
+      server['PUT $bio'] = now('새 소개', open: true);
+      await tester.enterText(find.byType(TextField), '새 소개');
+      await tap(tester, find.text('자기소개 저장'));
+      late.complete();
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '새 소개'), findsOneWidget);
     });
   });
 
