@@ -8,6 +8,7 @@ import 'package:javaboard_app/screens/message_screen.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 import 'package:javaboard_app/widgets/feed_row.dart';
 import 'package:javaboard_app/widgets/gallery_card.dart';
+import 'package:javaboard_app/widgets/post_notice.dart';
 
 import '../support/fake_server.dart';
 
@@ -77,6 +78,72 @@ void main() {
     expect(y(notice), lessThan(y(find.text('본문 글'))));
     await open(false);
     expect(y(notice), greaterThan(y(find.text('본문 글'))));
+  });
+
+  testWidgets('게시판 안내문은 글쓰기·답글·수정 화면의 맨 위에도 보인다', (tester) async {
+    phone(tester);
+    final me = await sessionWith({});
+    Future<void> open(Object? notice, [int? replyTo, ArticleDetail? editing]) =>
+        show(
+            tester,
+            ArticleWriteScreen(
+                key: UniqueKey(),
+                session: me,
+                boardCode: 'free',
+                board: BoardInfo.from({'postNotice': notice}),
+                replyTo: replyTo,
+                editing: editing));
+
+    final band = find.byType(PostNoticeBand);
+    final mine = ArticleDetail.from({
+      'article': {'id': 7, 'title': '제목', 'content': '본문', 'mine': true}
+    });
+    for (final (replyTo, editing) in [(null, null), (3, null), (null, mine)]) {
+      await open({
+        'top': false,
+        'bottom': true,
+        'parts': [
+          {'text': '거래 전에 꼭 읽어 주세요. '},
+          {'text': 'https://a.kr', 'href': 'https://a.kr'}
+        ],
+      }, replyTo, editing);
+      expect(
+          find.descendant(
+              of: band,
+              matching: find.textContaining('거래 전에', findRichText: true)),
+          findsOneWidget);
+      expect(
+          tester.getTopLeft(band), tester.getBottomLeft(find.byType(AppBar)));
+      expect(tester.getSize(band).width, 390);
+    }
+    await open(null);
+    expect(band, findsNothing);
+  });
+
+  testWidgets('긴 안내문은 여섯 줄 높이까지만 차지하고 그 안에서 내려 본다', (tester) async {
+    final me = await sessionWith({});
+    for (final scale in [1.0, 2.0]) {
+      phone(tester, size: const Size(360, 640), textScale: scale);
+      await show(
+          tester,
+          ArticleWriteScreen(
+              key: UniqueKey(),
+              session: me,
+              boardCode: 'free',
+              board: BoardInfo(
+                  notice: PostNotice([
+                for (var i = 1; i <= 40; i++) TextPart('$i번째 줄\n', null)
+              ]))));
+      final band = find.byType(PostNoticeBand);
+      final text = find.descendant(of: band, matching: find.byType(RichText));
+      final place = tester.getRect(band);
+      expect(place.height, 6 * 21 + 20 + 1);
+      final before = tester.getTopLeft(text).dy;
+      await tester.drag(band, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(text).dy, lessThan(before));
+      expect(tester.getRect(band), place, reason: '제목과 본문 칸은 그 자리에');
+    }
   });
 
   testWidgets('글쓰기 양식은 새 글에만 채우고, 그대로 나가면 묻지 않는다', (tester) async {
