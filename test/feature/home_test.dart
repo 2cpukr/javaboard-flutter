@@ -345,7 +345,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(log.last, 'GET /api/v1/attendance?date=2026-12-20&page=1');
 
-    await tester.tap(find.byTooltip('내 덕담 지우기'));
+    await tester.tap(find.byTooltip('삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));
     await tester.pumpAndSettle();

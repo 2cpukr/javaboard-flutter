@@ -35,11 +35,11 @@ class MemberName extends StatelessWidget {
   final bool signedIn;
   final TextStyle? style;
 
-  /// 주면 누를 때 회원 메뉴(프로필 보기, 쪽지 보내기, 쓴 글 보기, 차단)가 뜹니다.
+  /// 주면 누를 때 회원 메뉴(프로필 보기, 쪽지 쓰기, 작성글 보기, 차단)가 뜹니다.
   /// 없으면 프로필 팝업만 뜹니다.
   final Session? session;
 
-  /// 지금 보는 게시판(회원 메뉴의 "쓴 글 보기"가 이 게시판에서 찾음).
+  /// 지금 보는 게시판(회원 메뉴의 "작성글 보기"가 이 게시판에서 찾음).
   final BoardItem? board;
 
   @override

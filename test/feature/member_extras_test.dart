@@ -167,13 +167,13 @@ void main() {
                     'content': '이름과 연락처를 받습니다.',
                   }),
                   sent: sent)));
-      await tester.tap(find.text('문의하기'));
+      await tester.tap(find.text('문의'));
       await tester.pumpAndSettle();
       expect(find.text('me@example.com'), findsOneWidget, reason: '처음 값');
       await tester.enterText(find.byType(TextField).first, '견적 문의');
       await tester.enterText(find.byType(TextField).last, '얼마인가요?');
 
-      await tester.tap(find.text('보내기'));
+      await tester.tap(find.widgetWithText(FilledButton, '문의'));
       await tester.pumpAndSettle();
       expect(find.textContaining('동의해야'), findsOneWidget);
       expect(sent, isEmpty);
@@ -186,7 +186,7 @@ void main() {
 
       await tester.tap(find.byType(Checkbox));
       await tester.pump();
-      await tester.tap(find.text('보내기'));
+      await tester.tap(find.widgetWithText(FilledButton, '문의'));
       await tester.pumpAndSettle();
       expect(sent, hasLength(1));
       expect(jsonDecode(sent.single.split('/contact ').last), {
@@ -205,10 +205,10 @@ void main() {
           tester,
           ArticleListScreen(
               board: free, session: await sessionWith(answers())));
-      await tester.tap(find.text('문의하기'));
+      await tester.tap(find.text('문의'));
       await tester.pumpAndSettle();
       expect(find.text('지금은 문의를 받을 수 없습니다.'), findsOneWidget);
-      expect(find.text('보내기'), findsNothing);
+      expect(find.widgetWithText(FilledButton, '문의'), findsNothing);
     });
 
     testWidgets('로그인하지 않으면 로그인과 웹 문의 폼을 안내한다', (tester) async {
@@ -222,8 +222,8 @@ void main() {
                 'GET $boardPath/articles': json({'detail': '로그인하세요.'}, 401),
               }, login: false)));
       expect(find.text('로그인'), findsOneWidget);
-      expect(find.textContaining('로그인 없이 문의하기'), findsOneWidget);
-      expect(find.text('문의하기'), findsNothing);
+      expect(find.textContaining('로그인 없이 문의'), findsOneWidget);
+      expect(find.text('문의'), findsNothing);
     });
   });
 

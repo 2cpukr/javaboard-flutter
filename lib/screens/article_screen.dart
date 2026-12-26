@@ -455,7 +455,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
         actions: [
           if (article != null && !article.secret)
             IconButton(
-              tooltip: '주소 복사',
+              tooltip: 'URL',
               icon: const Icon(Icons.link),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(
@@ -466,7 +466,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             ),
           if (article != null && widget.session.signedIn && _scrapped != null)
             IconButton(
-              tooltip: _scrapped! ? '스크랩 지우기' : '스크랩',
+              tooltip: _scrapped! ? '스크랩 취소' : '스크랩',
               icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),
               onPressed: _scrap,
             ),
@@ -487,11 +487,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
               },
               itemBuilder: (_) => [
                 if (article.canReply && (_board?.canReply ?? false))
-                  const PopupMenuItem(value: 'reply', child: Text('답글 쓰기')),
+                  const PopupMenuItem(value: 'reply', child: Text('답글')),
                 if (article.mine) ...[
                   const PopupMenuItem(value: 'edit', child: Text('수정')),
                   if (article.poll == null && (_board?.polls ?? false))
-                    const PopupMenuItem(value: 'poll', child: Text('투표 만들기')),
+                    const PopupMenuItem(value: 'poll', child: Text('투표')),
                   if (article.giveaway == null && (_board?.giveaways ?? false))
                     const PopupMenuItem(
                         value: 'giveaway', child: Text('나눔·사다리 만들기')),

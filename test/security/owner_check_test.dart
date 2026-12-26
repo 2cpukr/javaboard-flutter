@@ -127,10 +127,10 @@ void main() {
 
   testWidgets('SNS 연동 풀기와 탈퇴는 본인 확인을 마쳐야 보낸다', (tester) async {
     final sent = await open(tester);
-    await tester.tap(find.text('연동 풀기'));
+    await tester.tap(find.text('연동 해제'));
     await tester.pumpAndSettle();
     await check(tester);
-    await tester.tap(find.widgetWithText(FilledButton, '연동 풀기'));
+    await tester.tap(find.widgetWithText(FilledButton, '연동 해제'));
     await tester.pumpAndSettle();
     expect(sent.single,
         'DELETE /api/v1/me/social/kakao {"reauthTicket":"ticket"}');

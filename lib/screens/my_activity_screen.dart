@@ -119,7 +119,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
                 ),
                 trailing: row['scrapId'] != null
                     ? IconButton(
-                        tooltip: '스크랩 지우기',
+                        tooltip: '삭제',
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () => _unscrap(row),
                       )

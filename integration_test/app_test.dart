@@ -52,10 +52,10 @@ void main() {
     await tester.see(find.text(body));
     // 너무 짧으면 서버의 이유가 보입니다.
     await tester.type('댓글을 입력하세요', '첫');
-    await tester.tapOn(find.byTooltip('댓글 올리기'));
+    await tester.tapOn(find.byTooltip('댓글'));
     await tester.see(find.textContaining('자 이상 입력하세요'));
     await tester.type('댓글을 입력하세요', comment);
-    await tester.tapOn(find.byTooltip('댓글 올리기'));
+    await tester.tapOn(find.byTooltip('댓글'));
     await tester.see(find.text('댓글 1'), scroll: true);
     await tester.see(find.text(comment), scroll: true);
 
@@ -82,7 +82,7 @@ void main() {
     await tester.tapOn(find.byTooltip('글 메뉴'));
     await tester.tapOn(find.text('수정'));
     await tester.type('내용', '고쳐 쓴 본문입니다.');
-    await tester.tapOn(find.text('수정하기'));
+    await tester.tapOn(find.text('수정'));
     await tester.see(find.text('고쳐 쓴 본문입니다.'));
     await tester.tapOn(find.byTooltip('글 메뉴'));
     await tester.tapOn(find.text('삭제'));

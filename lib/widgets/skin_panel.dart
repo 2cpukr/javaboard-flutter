@@ -144,7 +144,7 @@ class SkinPanel extends StatelessWidget {
               await _run(
                   context, () => api.post('$articlePath/close'), '공고를 마감했습니다.');
             },
-            child: const Text('마감하기'),
+            child: const Text('마감'),
           ),
         ));
       }

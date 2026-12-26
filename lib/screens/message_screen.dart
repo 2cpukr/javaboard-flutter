@@ -64,7 +64,7 @@ class _MessageScreenState extends State<MessageScreen> {
           setState(() => _message = {...message, 'kept': keep});
           toast(context, keep ? '보관했습니다.' : '보관을 해제했습니다.');
         case 'delete':
-          if (!await confirm(context, '이 쪽지를 지울까요? 상대의 쪽지함에는 남습니다.')) return;
+          if (!await confirm(context, '이 쪽지를 삭제할까요? 상대의 쪽지함에는 남습니다.')) return;
           await api.delete('/api/v1/messages/${widget.id}');
           if (!mounted) return;
           toast(context, '쪽지를 지웠습니다.');
@@ -105,7 +105,7 @@ class _MessageScreenState extends State<MessageScreen> {
                 if (reportable)
                   const PopupMenuItem(value: 'report', child: Text('신고')),
                 if (blockable)
-                  const PopupMenuItem(value: 'block', child: Text('이 회원 차단')),
+                  const PopupMenuItem(value: 'block', child: Text('차단')),
               ],
             ),
         ],

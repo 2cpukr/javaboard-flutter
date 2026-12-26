@@ -117,7 +117,7 @@ class _IconEditorState extends State<IconEditor> {
               onPressed: _busy
                   ? null
                   : () => _run(() => widget.api.delete(IconEditor.path)),
-              child: const Text('아이콘 지우기'),
+              child: const Text('지우기'),
             ),
         ]),
       ],

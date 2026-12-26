@@ -157,7 +157,7 @@ void main() {
             ArticleScreen(session: session, boardCode: 'jobs', articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.text('모집 중'), findsOneWidget);
-    await tester.tap(find.text('마감하기'));
+    await tester.tap(find.text('마감'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '마감'));
     await tester.pumpAndSettle();
@@ -171,7 +171,7 @@ void main() {
             boardCode: 'jobs',
             articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.text('마감하기'), findsNothing);
+    expect(find.text('마감'), findsNothing);
   });
 
   testWidgets('목록: 스킨 딱지를 보이고, 한줄 게시판은 아래 칸으로 바로 쓴다', (tester) async {
@@ -223,7 +223,7 @@ void main() {
     // 글 화면이 없는 한줄 게시판은 목록에서 회원 메뉴를 엽니다.
     await tester.tap(find.text('남'));
     await tester.pumpAndSettle();
-    expect(find.text('쓴 글 보기'), findsOneWidget);
+    expect(find.text('작성글 보기'), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '오늘도 좋은 하루');
@@ -386,7 +386,7 @@ void main() {
             ArticleScreen(session: session, boardCode: 'free', articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.textContaining('내 서명', findRichText: true), findsOneWidget);
-    await tester.tap(find.byTooltip('주소 복사'));
+    await tester.tap(find.byTooltip('URL'));
     await tester.pumpAndSettle();
     expect(copied, ['http://server/boards/free/12']);
     expect(find.text('글 주소를 복사했습니다.'), findsOneWidget);
@@ -399,6 +399,6 @@ void main() {
             boardCode: 'free',
             articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('주소 복사'), findsNothing);
+    expect(find.byTooltip('URL'), findsNothing);
   });
 }

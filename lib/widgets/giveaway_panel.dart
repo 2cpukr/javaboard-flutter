@@ -150,7 +150,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
               if (_giveaway['canApply'] == true)
                 FilledButton(
                     onPressed: _busy ? null : () => _send('apply'),
-                    child: Text(ladder == null ? '신청하기' : '사다리 참가'))
+                    child: Text(ladder == null ? '신청' : '사다리 참가'))
               else if (_giveaway['canWithdraw'] == true)
                 OutlinedButton(
                     onPressed: _busy ? null : () => _send('withdraw'),

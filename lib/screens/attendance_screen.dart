@@ -94,7 +94,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> row) async {
-    if (!await confirm(context, '덕담을 지울까요? 받은 포인트를 돌려놓고, 오늘은 다시 출석할 수 없습니다.')) {
+    if (!await confirm(
+        context, '덕담을 삭제할까요? 받은 포인트를 돌려놓고, 오늘은 다시 출석할 수 없습니다.')) {
       return;
     }
     try {
@@ -444,7 +445,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                     ?.copyWith(color: theme.colorScheme.primary)),
             if (row['mine'] == true)
               IconButton(
-                tooltip: '내 덕담 지우기',
+                tooltip: '삭제',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => _delete(row),
               ),

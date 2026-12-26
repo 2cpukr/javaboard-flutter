@@ -249,7 +249,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('자기소개 저장'), bio ? findsOneWidget : findsNothing);
       expect(find.text('닉네임 아이콘'), icon ? findsOneWidget : findsNothing);
-      expect(find.text('아이콘 지우기'), icon ? findsOneWidget : findsNothing);
+      expect(find.text('지우기'), icon ? findsOneWidget : findsNothing);
     }
   });
 

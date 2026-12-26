@@ -180,7 +180,7 @@ void main() {
     expect(find.textContaining('서식과 본문 속 사진은 사라집니다'), findsOneWidget);
     expect(find.text('굵게 쓴 글'), findsOneWidget);
     expect(find.text('비밀글'), findsNothing);
-    await tester.tap(find.text('수정하기'));
+    await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
     expect(sent!.method, 'PUT');
     expect(sent!.url.path, '/api/v1/boards/free/articles/12');
@@ -251,7 +251,7 @@ void main() {
 
     await tester.tap(find.byTooltip('글 메뉴'));
     await tester.pumpAndSettle();
-    expect(find.text('답글 쓰기'), findsOneWidget);
+    expect(find.text('답글'), findsOneWidget);
     expect(find.text('수정'), findsOneWidget);
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
@@ -357,7 +357,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '새 댓글');
     await tester.tap(find.byTooltip('비밀 댓글로 쓰기'));
     await tester.pump();
-    await tester.tap(find.byTooltip('댓글 올리기'));
+    await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
     expect(
         sent.last, contains('POST /api/v1/boards/free/articles/12/comments'));
@@ -369,7 +369,7 @@ void main() {
     expect(find.text('남님에게 답글'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '답글입니다');
     await tester.pump();
-    await tester.tap(find.byTooltip('댓글 올리기'));
+    await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
     expect(sent.last, contains('"parentId":1'));
 
@@ -380,7 +380,7 @@ void main() {
     expect(find.text('댓글 수정'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '고친 댓글');
     await tester.pump();
-    await tester.tap(find.byTooltip('댓글 저장'));
+    await tester.tap(find.byTooltip('수정'));
     await tester.pumpAndSettle();
     expect(sent.last,
         startsWith('PUT /api/v1/boards/free/articles/12/comments/2'));
@@ -426,7 +426,7 @@ void main() {
         MaterialApp(home: FindAccountScreen(session: session, password: true)));
     await tester.enterText(find.byType(TextField).first, 'me');
     await tester.enterText(find.byType(TextField).last, 'me@a.com');
-    await tester.tap(find.text('메일 보내기'));
+    await tester.tap(find.widgetWithText(FilledButton, '비밀번호 찾기'));
     await tester.pumpAndSettle();
     expect(sent!.url.path, '/api/v1/auth/find-password');
     expect(jsonDecode(sent!.body), {'username': 'me', 'email': 'me@a.com'});

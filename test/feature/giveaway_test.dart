@@ -46,12 +46,12 @@ void main() {
     await show(tester, _giveaway());
     expect(find.text('당첨 시 500점 차감, 미당첨 시 50점'), findsOneWidget);
 
-    await tester.tap(find.text('신청하기'));
+    await tester.tap(find.text('신청'));
     await tester.pumpAndSettle();
     expect(find.text('나눔을 신청할까요? 당첨되면 500점, 안 되면 50점이 빠집니다.'), findsOneWidget);
     expect(sent, isEmpty, reason: '확인하기 전에는 보내지 않음');
 
-    await tester.tap(find.text('신청'));
+    await tester.tap(find.text('신청').last);
     await tester.pumpAndSettle();
     expect(sent, ['/a/7/giveaway/apply']);
     expect(find.text('신청 취소'), findsOneWidget);
