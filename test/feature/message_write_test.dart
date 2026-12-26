@@ -20,13 +20,14 @@ void main() {
 
   /// 새 쪽지를 엽니다. 쪽지를 받을 수 있는 회원은 철수와 영희뿐입니다.
   Future<(List<String>, List<String>)> open(WidgetTester tester,
-      {String? toKey}) async {
+      {String? toKey, String? title}) async {
     final asked = <String>[], sent = <String>[];
     phone(tester);
     await show(
         tester,
         MessageWriteScreen(
             toKey: toKey,
+            title: title,
             session: await sessionWith({
               'GET /api/v1/messages/compose': {
                 'recipients': [if (toKey != null) '철수'],
@@ -57,6 +58,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(tag('철수'), findsOneWidget);
     expect(tag('영희'), findsOneWidget);
+  });
+
+  testWidgets('장터 글에서 왔으면 글 제목이 제목 칸에 있고, 그대로 닫을 때는 묻지 않는다', (tester) async {
+    final (_, sent) = await open(tester, toKey: 'key1', title: '서버 팝니다');
+    expect(tester.widget<TextField>(title).controller!.text, '서버 팝니다');
+    await tester.enterText(content, '아직 있나요');
+    await tester.tap(find.text('보내기'));
+    await tester.pumpAndSettle();
+    expect(sent.single, contains('"title":"서버 팝니다"'));
   });
 
   testWidgets('닉네임을 적다가 최근 회원을 고르면, 적던 글자는 지워지고 그대로 보내진다', (tester) async {

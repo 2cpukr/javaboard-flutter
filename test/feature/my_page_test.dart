@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/account_screen.dart';
 import 'package:javaboard_app/screens/ai_apps_screen.dart';
@@ -94,6 +95,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(asked.last, '/api/v1/me/scraps?page=1');
     expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('내 글: 거래 상태를 보이고 게시판과 상태로 거른다. 끝난 글은 다시 올린다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    Map<String, Object?> row(int id, String title, String tone, String text,
+            {bool relist = false}) =>
+        {
+          'articleId': id,
+          'boardCode': 'market',
+          'boardName': '중고장터',
+          'title': title,
+          'writtenAt': '12-26',
+          'state': {'text': text, 'tone': tone},
+          'relist': relist,
+        };
+    final session = await sessionWith({
+      'GET /api/v1/me/articles': (http.Request req) => {
+            'rows': [
+              row(1, '서버 팝니다', 'OPEN', '판매중'),
+              row(2, '메모리 팝니다', 'OVER', '완료', relist: true),
+            ],
+            'page': 1,
+            'totalPages': 1,
+            'tabs': [
+              {'boardId': 7, 'name': '중고장터', 'count': 2}
+            ],
+            'states': [
+              if (req.url.queryParameters['board'] == '7') ...[
+                {'key': 'SELLING', 'label': '판매중', 'count': 1},
+                {'key': 'OVER', 'label': '끝남', 'count': 1},
+              ]
+            ],
+          },
+      'GET /api/v1/boards/market/articles/2/relist':
+          json({'message': '이미 다시 올린 글입니다.'}, 409),
+    }, asked: asked);
+    await show(tester, MyActivityScreen(session: session));
+    expect(find.text('판매중'), findsOneWidget);
+    expect(find.text('다시 올리기'), findsOneWidget);
+
+    await tester.tap(find.text('중고장터 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('끝남 1'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '/api/v1/me/articles?page=1&board=7&state=OVER');
+    await tester.tap(find.text('전체'));
+    await tester.pumpAndSettle();
+    expect(asked.last, '/api/v1/me/articles?page=1');
+    expect(find.text('끝남 1'), findsNothing);
+
+    await tester.tap(find.text('다시 올리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('이미 다시 올린 글입니다.'), findsOneWidget);
+    expect(find.byType(MyActivityScreen), findsOneWidget);
   });
 
   testWidgets('내 댓글을 누르면 그 댓글 자리가 열린다', (tester) async {

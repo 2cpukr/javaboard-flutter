@@ -11,10 +11,10 @@ import 'profile_dialog.dart';
 
 /// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 쓰기,
 /// 포인트 선물하기(켜졌을 때), 이 게시판에서 작성글 보기, 차단하기. 나 자신에게는
-/// 쪽지·선물·차단이 없고, 차단하기는 지금 차단 조건을 채울 때만 보입니다.
+/// 쪽지·선물·차단이 없고, [about](글 제목)을 주면 쪽지 제목에 넣습니다. 차단하기는 지금 차단 조건을 채울 때만 보입니다.
 Future<void> showMemberMenu(
     BuildContext context, Session session, Author author,
-    {BoardItem? board}) async {
+    {BoardItem? board, String? about}) async {
   final me = author.name == session.nickname;
   final blockCheck = me || author.key == null
       ? Future.value(BlockCheck.off)
@@ -75,8 +75,8 @@ Future<void> showMemberMenu(
       await showProfileDialog(context, session.api, author);
     case 'message':
       await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) =>
-              MessageWriteScreen(session: session, toKey: author.key)));
+          builder: (_) => MessageWriteScreen(
+              session: session, toKey: author.key, title: about)));
     case 'gift':
       await Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => PointGiftScreen(session: session, to: author.name)));

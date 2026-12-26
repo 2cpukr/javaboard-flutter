@@ -348,6 +348,38 @@ void main() {
         log, contains('GET /api/v1/boards/free/articles?page=1&author=writer'));
   });
 
+  testWidgets('장터 글에서 이름을 눌러 쓰는 쪽지는 글 제목으로 시작하고, 다른 게시판은 비어 있다',
+      (tester) async {
+    for (final (skin, start) in [('market', '제목'), ('basic', '')]) {
+      final session = await _signedIn([], (req) async {
+        if (req.url.path == '/api/v1/boards/free') {
+          return _json({..._boardJson, 'skin': skin});
+        }
+        return _json(req.url.path.contains('/articles/')
+            ? _article()
+            : {
+                'recipients': ['글쓴이'],
+                'maxRecipients': 10
+              });
+      });
+      await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: ArticleScreen(
+              session: session, boardCode: 'free', articleId: 1)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('글쓴이'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('쪽지 쓰기'));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+                  .widget<MessageWriteScreen>(find.byType(MessageWriteScreen))
+                  .title ??
+              '',
+          start);
+    }
+  });
+
   testWidgets('글 목록: 검색어가 짧으면 알리고, 맞으면 찾는다. 전체 공지는 그 게시판으로 연다', (tester) async {
     final log = <String>[];
     final session = await _signedIn(log, (req) async {

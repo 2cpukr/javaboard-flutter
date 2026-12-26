@@ -112,6 +112,89 @@ void main() {
         sent, ['POST /api/v1/boards/qna/articles/12/answer {"commentId":5}']);
   });
 
+  testWidgets('장터: 끝난 글을 지난 글로 채워 다시 올리고, 새 글이 열린다', (tester) async {
+    _tall(tester);
+    final sent = <String>[];
+    final session = await _session(
+        sent,
+        (req) => switch (req.url.path) {
+              '/api/v1/boards/market' => _board('market'),
+              '/api/v1/boards/market/articles/12/relist' => {
+                  'note': '올리면 100점을 씁니다.'
+                },
+              '/api/v1/boards/market/articles/9' => _article({
+                  'trade': {'status': 'SELLING', 'seller': true}
+                }),
+              _ => _article({
+                  'trade': {
+                    'status': 'SOLD',
+                    'seller': true,
+                    'completed': 3,
+                    'relist': {'now': true, 'postId': null, 'from': null}
+                  }
+                }),
+            });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            session: session, boardCode: 'market', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('이 판매자가 완료한 거래 3건'), findsOneWidget);
+    await tester.tap(find.text('다시 올리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('올리면 100점을 씁니다.'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '제목'), findsWidgets);
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
+    await tester.pumpAndSettle();
+    expect(sent.single,
+        startsWith('POST /api/v1/boards/market/articles/12/relist {'));
+    expect(sent.single, allOf(contains('"제목"'), contains('"본문"')));
+    expect(find.widgetWithText(OutlinedButton, '보류'), findsOneWidget);
+  });
+
+  testWidgets('장터: 다시 올릴 수 없으면 까닭만 알리고, 남의 글에는 단추가 없다', (tester) async {
+    _tall(tester);
+    final session = await _session(
+        [],
+        (_) => _article({
+              'trade': {
+                'status': 'UNSOLD',
+                'seller': true,
+                'completed': 0,
+                'relist': {'now': false, 'postId': null, 'from': '2027-01-02'}
+              }
+            }));
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            session: session, boardCode: 'market', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('2027-01-02부터 다시 올릴 수 있습니다.'), findsOneWidget);
+    expect(find.text('다시 올리기'), findsNothing);
+  });
+
+  testWidgets('장터: 판매중만 아이콘으로 목록을 거르고 다시 누르면 모두', (tester) async {
+    _tall(tester);
+    final asked = <String>[];
+    final session = await _session([], (req) {
+      asked.add('${req.url}');
+      return req.url.path.endsWith('/articles')
+          ? {'rows': [], 'page': 1, 'totalPages': 1}
+          : {
+              ..._board('market'),
+              'openState': {'key': 'SELLING', 'label': '판매중'}
+            };
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('market', '장터'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('판매중만'));
+    await tester.pumpAndSettle();
+    expect(asked.last, contains('state=SELLING'));
+    await tester.tap(find.byTooltip('판매중만'));
+    await tester.pumpAndSettle();
+    expect(asked.last, isNot(contains('state=')));
+  });
+
   testWidgets('장터: 판 회원이 거래 상태를 바꾸고, 끝내는 상태는 한 번 더 묻는다', (tester) async {
     _tall(tester);
     final sent = <String>[];
