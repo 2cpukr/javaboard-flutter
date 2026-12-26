@@ -95,8 +95,10 @@ void main() {
             boardCode: 'free',
             articleId: 12,
             commentId: 70)));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
+    // 한 화면씩 올라오며 찾으므로 프레임을 넉넉히 그립니다.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(tone(70), isNotNull);
     expect(tone(71), isNull);
     await tester.pump(const Duration(seconds: 3));

@@ -800,29 +800,37 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   child: Icon(Icons.lock_outline,
                       size: 14, semanticLabel: '비밀 댓글', color: small?.color),
                 ),
+              // 긴 이름이나 큰 글자로 한 줄에 다 안 들어가면 시각을 다음 줄로 내립니다.
               Expanded(
-                child: Row(children: [
-                  Flexible(
-                    child: MemberName(c.author,
-                        writerMark: c.byWriter,
-                        api: widget.session.api,
-                        signedIn: widget.session.signedIn,
-                        session: widget.session,
-                        board: _boardItem,
-                        about: _about,
-                        roomy: true,
-                        style: small?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurface)),
-                  ),
-                  Text(
-                      '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}',
-                      style: small),
-                  if (_isNew(c)) ...[
-                    const SizedBox(width: 4),
-                    const NewMark('N', label: '새 댓글'),
-                  ],
-                ]),
+                child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      MemberName(c.author,
+                          writerMark: c.byWriter,
+                          api: widget.session.api,
+                          signedIn: widget.session.signedIn,
+                          session: widget.session,
+                          board: _boardItem,
+                          about: _about,
+                          roomy: true,
+                          style: small?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurface)),
+                      Text.rich(
+                          TextSpan(children: [
+                            TextSpan(
+                                text:
+                                    '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}'),
+                            if (_isNew(c))
+                              const WidgetSpan(
+                                  alignment: PlaceholderAlignment.middle,
+                                  child: Padding(
+                                    padding: EdgeInsets.only(left: 4),
+                                    child: NewMark('N', label: '새 댓글'),
+                                  )),
+                          ]),
+                          style: small),
+                    ]),
               ),
               if (SkinPanel.chosenId(skin) == c.id)
                 Padding(
