@@ -99,6 +99,7 @@ class BoardInfo {
     this.editor = false,
     this.categories = const [],
     this.photoFilter = false,
+    this.openState,
     this.canAsk = false,
   });
 
@@ -131,6 +132,12 @@ class BoardInfo {
           (id: (each['id'] as num).toInt(), name: '${each['name']}'),
       ],
       photoFilter: json['photoFilter'] == true,
+      openState: json['openState'] == null
+          ? null
+          : (
+              key: '${json['openState']['key']}',
+              label: '${json['openState']['label']}'
+            ),
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
     );
   }
@@ -150,6 +157,12 @@ class BoardInfo {
 
   /// 글 목록 위에 "사진 글만" 아이콘을 두는 게시판.
   final bool photoFilter;
+
+  /// 글 목록 위에 "<label>만" 아이콘을 두는 상태(중고장터의 판매중). 없으면 null.
+  final ({String key, String label})? openState;
+
+  /// 글에서 이름을 눌러 쓰는 쪽지에 글 제목을 넣는 게시판(웹과 같음).
+  bool get messagesNamePost => skin == 'market';
 
   /// 그 분류의 이름. 없으면 null.
   String? categoryName(int? id) =>

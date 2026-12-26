@@ -10,6 +10,7 @@ import '../widgets/gallery_card.dart';
 import '../widgets/member_name.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/pick_chips.dart';
 import '../widgets/read_mark.dart';
 import '../widgets/search_row.dart';
 import '../widgets/site_banners.dart';
@@ -77,6 +78,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 사진이 있는 글만 보는지.
   bool _photos = false;
 
+  /// 판매중인 글만 보는지(중고장터).
+  bool _openOnly = false;
+
   /// 당겨서 새로 고칠 때 울립니다(배너도 새로 받게).
   final _pulled = ValueNotifier(0);
 
@@ -88,6 +92,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
 
   void _togglePhotos() {
     _photos = !_photos;
+    _refresh();
+  }
+
+  void _toggleOpen() {
+    _openOnly = !_openOnly;
     _refresh();
   }
 
@@ -282,6 +291,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (widget.author?.key != null) 'author': widget.author!.key!,
             if (_category != null) 'category': '$_category',
             if (_photos) 'photos': 'true',
+            if (_openOnly) 'state': _info.openState!.key,
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
       if (!current()) return;
@@ -405,13 +415,21 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         ]),
       );
 
-  /// 제목 줄의 아이콘: 사진 글만, 공지 숨기기, 내 게시판, 검색.
+  /// 제목 줄의 아이콘: 판매중만(중고장터), 사진 글만, 공지 숨기기, 내 게시판, 검색.
   List<Widget> _icons(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final hidden = widget.session.hiddenNotices;
     final noticesHidden = _notices.every(hidden.contains);
     final favorites = widget.session.favorites;
     return [
+      if (_info.openState != null && widget.author == null)
+        IconButton(
+          tooltip: '${_info.openState!.label}만',
+          isSelected: _openOnly,
+          color: _openOnly ? colors.primary : faintColor(context),
+          icon: const Icon(Icons.sell_outlined),
+          onPressed: _toggleOpen,
+        ),
       if (_info.photoFilter && widget.author == null)
         IconButton(
           tooltip: '사진 글만',
@@ -562,10 +580,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       reload: _pulled,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
                   if (_info.categories.isNotEmpty && widget.author == null)
-                    _Categories(
-                        categories: _info.categories,
-                        picked: _category,
-                        onPick: _pick),
+                    PickChips<int>(choices: [
+                      (null, '전체'),
+                      for (final each in _info.categories) (each.id, each.name),
+                    ], picked: _category, onPick: _pick),
                 ]);
               }
               i -= 1;
@@ -627,47 +645,4 @@ class _AskSignedOut extends StatelessWidget {
           TextButton(onPressed: onWeb, child: const Text('로그인 없이 문의(웹으로 열림)')),
         ]),
       );
-}
-
-/// 글 목록 위의 분류 단추: 전체와 분류마다 하나. 많으면 옆으로 밉니다.
-class _Categories extends StatelessWidget {
-  const _Categories(
-      {required this.categories, required this.picked, required this.onPick});
-
-  final List<({int id, String name})> categories;
-  final int? picked;
-  final ValueChanged<int?> onPick;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            _chip(context, null, '전체'),
-            for (final each in categories) _chip(context, each.id, each.name),
-          ]),
-        ),
-      );
-
-  Widget _chip(BuildContext context, int? id, String name) {
-    final colors = Theme.of(context).colorScheme;
-    final on = picked == id;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(name),
-        selected: on,
-        showCheckmark: false,
-        shape: const StadiumBorder(),
-        side: BorderSide(
-            color: on ? colors.secondaryContainer : colors.outlineVariant),
-        selectedColor: colors.secondaryContainer,
-        labelStyle: TextStyle(
-            color: on ? colors.onSecondaryContainer : colors.onSurfaceVariant),
-        onSelected: (_) => onPick(id),
-      ),
-    );
-  }
 }

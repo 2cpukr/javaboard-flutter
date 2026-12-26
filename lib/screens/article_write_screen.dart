@@ -20,7 +20,7 @@ import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
 import 'editor_screen.dart';
 
-/// 글쓰기·답글·수정 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(제목, 서식, 본문 속 사진)
+/// 글쓰기·답글·수정·다시 올리기 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(제목, 서식, 본문 속 사진)
 /// "간단히"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠 때는 간단히로 시작합니다.
 /// 사진과 파일을 붙일 수 있습니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
 class ArticleWriteScreen extends StatefulWidget {
@@ -31,6 +31,8 @@ class ArticleWriteScreen extends StatefulWidget {
     required this.board,
     this.replyTo,
     this.editing,
+    this.relisting,
+    this.note,
     this.editorWeb = WebViewEditor.new,
     this.pickPhotos,
     this.pickFiles,
@@ -45,6 +47,12 @@ class ArticleWriteScreen extends StatefulWidget {
 
   /// 수정이면 고칠 글.
   final ArticleDetail? editing;
+
+  /// 다시 올리기면 지난 글(중고장터의 끝난 글). 제목·내용·첨부를 채워 새 글로 씁니다.
+  final ArticleDetail? relisting;
+
+  /// 칸 위에 보일 안내(다시 올리기의 포인트 안내).
+  final String? note;
 
   /// 편집기 화면을 여는 웹뷰(시험에서 바꿈).
   final EditorWebMaker editorWeb;
@@ -65,12 +73,12 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     for (final field in _fields)
       '${field['name']}': TextEditingController(
           text:
-              '${widget.editing?.extras.where((e) => e['label'] == field['label']).firstOrNull?['value'] ?? ''}'),
+              '${_source?.extras.where((e) => e['label'] == field['label']).firstOrNull?['value'] ?? ''}'),
   };
 
-  late final _title = TextEditingController(text: widget.editing?.title ?? '');
+  late final _title = TextEditingController(text: _source?.title ?? '');
   late final _content = TextEditingController(
-      text: widget.editing?.body ??
+      text: _source?.body ??
           (widget.replyTo == null ? widget.board.writeTemplate : ''));
   late bool _secret = widget.editing?.secret ?? false;
   final _files = <UploadFile>[];
@@ -95,6 +103,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   ArticleDetail? get _editing => widget.editing;
 
+  /// 칸을 채워 시작하는 글(고칠 글이나 다시 올릴 글). 새 글이면 null.
+  ArticleDetail? get _source => widget.editing ?? widget.relisting;
+
   List<String> get _typed => [
         _title.text,
         _rich?.doc ?? _content.text,
@@ -109,7 +120,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       !listEquals(_typed, _opened);
 
   /// 편집기로 쓴 글을 간단히 고치면 서식(굵게, 본문 속 사진 등)이 사라집니다.
-  bool get _losesFormat => _editing?.html != null && _rich == null;
+  bool get _losesFormat => _source?.html != null && _rich == null;
 
   @override
   void initState() {
@@ -118,7 +129,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     for (final field in [_title, _content, ..._extras.values]) {
       field.addListener(() => setState(() {}));
     }
-    if (widget.board.editor && (_editing == null || _editing!.html != null)) {
+    if (widget.board.editor && (_source == null || _source!.html != null)) {
       _startWithEditor();
     }
   }
@@ -137,29 +148,31 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       ? '글 수정'
       : widget.replyTo != null
           ? '답글 쓰기'
-          : '글쓰기';
+          : widget.relisting != null
+              ? '다시 올리기'
+              : '글쓰기';
 
   /// 편집기로 시작합니다: 새 글은 바로 편집기를 열고, 편집기로 쓴 글을 고칠 때는 그 글을 먼저
   /// 보입니다. 편집기를 못 받으면 간단히 씁니다.
   Future<void> _startWithEditor() async {
     final form = await _loadEditor();
     if (form == null || !mounted) return;
-    final editing = _editing;
-    final start = editing == null
+    final source = _source;
+    final start = source == null
         ? EditorText.plain(_content.text)
         : EditorText(
-            doc: '${form['doc']}', text: editing.body, html: editing.html!);
+            doc: '${form['doc']}', text: source.body, html: source.html!);
     setState(() {
       _rich = start;
       _opened[1] = start.doc;
     });
-    if (editing == null) await _openEditor();
+    if (source == null) await _openEditor();
   }
 
   Future<Map<String, dynamic>?> _loadEditor() async {
     if (_editorForm != null) return _editorForm;
     setState(() => _loadingEditor = true);
-    final article = _editing == null ? '' : '?article=${_editing!.id}';
+    final article = _source == null ? '' : '?article=${_source!.id}';
     try {
       final form = await widget.session.api
               .get('/api/v1/boards/${widget.boardCode}/editor$article')
@@ -342,7 +355,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         ? '$base/${editing.id}'
         : widget.replyTo != null
             ? '$base/${widget.replyTo}/replies'
-            : base;
+            : widget.relisting != null
+                ? '$base/${widget.relisting!.id}/relist'
+                : base;
     final method = editing != null ? 'PUT' : 'POST';
     final toast =
         _files.isEmpty ? null : UploadToast.show(context, near: _fileButton);
@@ -425,10 +440,21 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         ? TextStyle(color: theme.colorScheme.error)
         : null;
     final kept = [
-      ...?_editing?.images,
-      ...?_editing?.files,
+      ...?_source?.images,
+      ...?_source?.files,
     ].where((file) => !_removed.contains(file.id)).toList();
     return [
+      if (widget.note case final note?)
+        Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(note,
+              style: TextStyle(color: theme.colorScheme.onPrimaryContainer)),
+        ),
       if (_losesFormat && !_loadingEditor)
         Container(
           margin: const EdgeInsets.only(bottom: 12),
