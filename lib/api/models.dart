@@ -42,7 +42,7 @@ class TextPart {
       : const [];
 }
 
-/// 게시판의 글마다 본문 위나 아래에 보이는 안내문(관리자가 씀).
+/// 게시판의 글마다 본문 위나 아래에, 글을 쓰는 화면에서는 맨 위에 보이는 안내문(관리자가 씀).
 class PostNotice {
   const PostNotice(this.parts, {this.top = false, this.bottom = false});
 
@@ -93,6 +93,7 @@ class BoardInfo {
     this.commentPhotos = false,
     this.commentVideos = false,
     this.writeTemplate = '',
+    this.notice,
     this.polls = false,
     this.giveaways = false,
     this.editor = false,
@@ -122,6 +123,7 @@ class BoardInfo {
       commentPhotos: board['commentPhotos'] == true,
       commentVideos: board['commentVideos'] == true,
       writeTemplate: (json['writeTemplate'] as String?) ?? '',
+      notice: PostNotice.from(json['postNotice']),
       polls: board['polls'] == true,
       giveaways: board['giveaways'] == true,
       editor: json['editor'] == true,
@@ -200,6 +202,9 @@ class BoardInfo {
 
   /// 새 글의 내용 칸에 미리 채우는 글쓰기 양식. 없으면 빈 문자열.
   final String writeTemplate;
+
+  /// 글을 쓰는 화면 맨 위에 보일 안내문. 없으면 null.
+  final PostNotice? notice;
 
   /// 목록을 사진 카드로 보이는 갤러리 게시판.
   bool get gallery => skin == 'gallery';

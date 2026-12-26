@@ -5,12 +5,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../api/models.dart';
 import '../photo_fit.dart';
 import '../photo_pick.dart';
 import '../photo_turn.dart';
 import '../widgets/editor_web.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/post_notice.dart';
 import '../widgets/upload_toast.dart';
 
 /// 편집기로 쓴 본문: 서버에 보낼 문서, 그 글자, 앱에서 미리 보일 HTML.
@@ -76,6 +78,7 @@ class EditorScreen extends StatefulWidget {
     required this.doc,
     required this.heading,
     required this.title,
+    this.notice,
     this.web = WebViewEditor.new,
     this.pick,
     this.openWithin = const Duration(seconds: 20),
@@ -94,6 +97,9 @@ class EditorScreen extends StatefulWidget {
 
   /// 글쓰기 화면의 제목 칸과 같은 글자.
   final TextEditingController title;
+
+  /// 제목 위에 보일 게시판 안내문.
+  final PostNotice? notice;
 
   final EditorWebMaker web;
 
@@ -408,6 +414,9 @@ class _EditorScreenState extends State<EditorScreen> {
           body: SafeArea(
             top: false,
             child: Column(children: [
+              // 편집기는 자기 안에서만 내려가 띠가 늘 떠 있으니, 자판이 올라와도 쓸 자리가 남게 짧게 둡니다.
+              if (widget.notice case final notice?)
+                PostNoticeBand(notice, lines: 3),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: TitleField(widget.title),

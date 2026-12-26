@@ -14,6 +14,7 @@ import '../widgets/editor_web.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/post_notice.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
@@ -213,6 +214,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             doc: _rich!.doc,
             heading: _heading,
             title: _title,
+            notice: widget.board.notice,
             web: widget.editorWeb)));
     if (text != null && mounted) setState(() => _rich = text);
   }
@@ -408,7 +410,16 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       body: Column(children: [
         // 보내는 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
         if (_error != null) ErrorBar(_error!),
-        Expanded(child: _form(context)),
+        Expanded(
+          child: CustomScrollView(slivers: [
+            if (widget.board.notice case final notice?)
+              SliverToBoxAdapter(child: PostNoticeBand(notice)),
+            SliverPadding(
+              padding: const EdgeInsets.all(16),
+              sliver: SliverList.list(children: _form(context)),
+            ),
+          ]),
+        ),
       ]),
     );
     return PopScope(
@@ -420,7 +431,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     );
   }
 
-  Widget _form(BuildContext context) {
+  List<Widget> _form(BuildContext context) {
     final theme = Theme.of(context);
     final max = widget.session.maxContentLength;
     final length = (_rich?.text ?? _content.text).length;
@@ -432,7 +443,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       ...?_source?.images,
       ...?_source?.files,
     ].where((file) => !_removed.contains(file.id)).toList();
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return [
       if (widget.note case final note?)
         Container(
           margin: const EdgeInsets.only(bottom: 16),
@@ -554,7 +565,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           padding: EdgeInsets.all(16),
           child: Center(child: CircularProgressIndicator()),
         ),
-    ]);
+    ];
   }
 }
 

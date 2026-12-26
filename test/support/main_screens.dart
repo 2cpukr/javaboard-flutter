@@ -40,7 +40,13 @@ final mainScreens = <String, Widget Function(Session)>{
   '글쓰기': (s) => ArticleWriteScreen(
       session: s,
       boardCode: 'free',
-      board: const BoardInfo(canWrite: true, secretChoice: true)),
+      board: const BoardInfo(
+          canWrite: true,
+          secretChoice: true,
+          notice: PostNotice([
+            TextPart('거래 전에 꼭 읽어 주세요. ', null),
+            TextPart('https://a.kr', 'https://a.kr')
+          ]))),
   '로그인': (s) => LoginScreen(session: s),
   '회원가입': (s) => RegisterScreen(session: s),
   'SNS로 회원가입': (s) => RegisterScreen(session: s, social: _social(null)),

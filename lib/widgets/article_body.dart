@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import 'auth_image.dart';
 import 'linked_text.dart';
+import 'post_notice.dart';
 import 'rich_body.dart';
 
 /// 글 본문. 편집기로 쓴 글은 서식·사진·링크를 그대로, 일반 글은 글자로(주소는 링크로) 보여 줍니다.
@@ -49,7 +50,7 @@ class ArticleBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (notice != null && notice.top) ...[
-          _PostNotice(notice),
+          PostNoticeBox(notice),
           const SizedBox(height: 16),
         ],
         if (!article.imagesBelow) ...images,
@@ -57,37 +58,9 @@ class ArticleBody extends StatelessWidget {
         if (article.imagesBelow) ...images,
         if (notice != null && notice.bottom) ...[
           const SizedBox(height: 16),
-          _PostNotice(notice),
+          PostNoticeBox(notice),
         ],
       ],
-    );
-  }
-}
-
-/// 관리자가 이 게시판의 글마다 붙인 안내문.
-class _PostNotice extends StatelessWidget {
-  const _PostNotice(this.notice);
-
-  final PostNotice notice;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Semantics(
-      container: true,
-      label: '게시판 안내',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerLow,
-          border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: LinkedText(notice.parts,
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(height: 1.5, color: colors.onSurfaceVariant)),
-      ),
     );
   }
 }

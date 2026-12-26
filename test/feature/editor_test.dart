@@ -11,6 +11,8 @@ import 'package:javaboard_app/auth/session.dart';
 import 'package:javaboard_app/screens/article_write_screen.dart';
 import 'package:javaboard_app/screens/editor_screen.dart';
 import 'package:javaboard_app/widgets/editor_web.dart';
+import 'package:javaboard_app/widgets/form_parts.dart';
+import 'package:javaboard_app/widgets/post_notice.dart';
 
 import '../support/photos.dart';
 
@@ -30,7 +32,7 @@ class _FakeWeb implements EditorWeb {
       events.onMessage({'type': type, ...more});
 
   @override
-  Widget get view => const ColoredBox(color: Colors.white);
+  Widget get view => const ColoredBox(key: Key('편집기'), color: Colors.white);
 
   @override
   Future<void> call(String function,
@@ -285,7 +287,8 @@ void main() {
   Future<void> openWrite(WidgetTester tester,
       {ArticleDetail? editing,
       bool editor = true,
-      String template = ''}) async {
+      String template = '',
+      PostNotice? notice}) async {
     tester.view.physicalSize = const Size(1200, 3000);
     addTearDown(tester.view.reset);
     final api = await server();
@@ -294,7 +297,10 @@ void main() {
             session: Session(api),
             boardCode: 'free',
             board: BoardInfo(
-                canWrite: true, editor: editor, writeTemplate: template),
+                canWrite: true,
+                editor: editor,
+                writeTemplate: template,
+                notice: notice),
             editing: editing,
             editorWeb: make)));
     // 편집기 화면은 열릴 때까지 도는 표시가 있어 멈추기를 기다리지 않습니다.
@@ -328,6 +334,23 @@ void main() {
     expect(body['title'], '제목');
     expect(body['contentDoc'], bold);
     expect(body['content'], '굵게\n[이미지]');
+  });
+
+  testWidgets('게시판 안내문은 제목 위에 보이고, 길어도 작은 폰에서 자판 위에 쓸 자리가 남는다', (tester) async {
+    await openWrite(tester,
+        notice: PostNotice(
+            [for (var i = 1; i <= 40; i++) TextPart('$i번째 줄\n', null)]));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+    await tester.pump();
+    expect(find.byType(EditorScreen), findsOneWidget);
+    final band = tester.getRect(find.byType(PostNoticeBand));
+    expect(band.topLeft, tester.getBottomLeft(find.byType(AppBar)));
+    expect(band.bottom,
+        lessThanOrEqualTo(tester.getTopLeft(find.byType(TitleField)).dy));
+    expect(tester.getSize(find.byKey(const Key('편집기'))).height,
+        greaterThanOrEqualTo(150));
   });
 
   testWidgets('편집기에서 그냥 나와 간단히로 쓸 수 있다', (tester) async {
