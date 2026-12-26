@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
+import 'package:javaboard_app/widgets/code_block.dart';
 import 'package:javaboard_app/widgets/comment_media.dart';
 import 'package:javaboard_app/widgets/rich_body.dart';
 
@@ -46,6 +47,57 @@ void main() {
         .widgetList<RichText>(find.byType(RichText))
         .firstWhere((rich) => rich.text.toPlainText().contains('가운데'));
     expect(centered.textAlign, TextAlign.center);
+  });
+
+  /// [text]만 든 줄이 놓인 자리.
+  Rect lineOf(WidgetTester tester, String text) =>
+      tester.getRect(find.text(text, findRichText: true));
+
+  testWidgets('엔터를 친 다음 줄은 바로 아래에 붙고 빈 줄이 문단을 나눈다', (tester) async {
+    await show(
+        tester,
+        '<p>CPU 7302P</p><p>메모리 64GB * 8장</p><p><br></p><p>아래 문단</p>'
+        '<pre><code>lspci</code></pre><p>코드 뒤</p>'
+        '<ul><li><p>팬</p><p>세 개</p></li></ul>');
+    final first = lineOf(tester, 'CPU 7302P');
+    final second = lineOf(tester, '메모리 64GB * 8장');
+    final next = lineOf(tester, '아래 문단');
+    expect(second.top, moreOrLessEquals(first.bottom, epsilon: 0.5));
+    expect(
+        next.top - second.bottom, moreOrLessEquals(first.height, epsilon: 0.5));
+    expect(lineOf(tester, '세 개').top,
+        moreOrLessEquals(lineOf(tester, '팬').bottom, epsilon: 0.5));
+    // 글과 코드 상자 사이는 띄웁니다.
+    final code = tester.getRect(find.byType(CodeBlock));
+    expect(code.top - next.bottom, greaterThan(8));
+    expect(lineOf(tester, '코드 뒤').top - code.bottom, greaterThan(8));
+  });
+
+  testWidgets('막 쓴 글의 미리보기에도 빈 줄이 보인다', (tester) async {
+    await show(
+        tester,
+        '<p>위</p><p></p><p>아래</p>'
+        '<p class="text-align-center"></p><p>더 아래</p>');
+    final line = lineOf(tester, '위').height;
+    expect(lineOf(tester, '아래').top - lineOf(tester, '위').bottom,
+        moreOrLessEquals(line, epsilon: 0.5));
+    expect(lineOf(tester, '더 아래').top - lineOf(tester, '아래').bottom,
+        moreOrLessEquals(line, epsilon: 0.5));
+  });
+
+  testWidgets('띄어 쓴 칸은 그대로 보이고 긴 줄은 꺾인다', (tester) async {
+    const columns = '3.3V    |  3.31   |  정상';
+    final long = 'nvme0n1   ${'Samsung  PM9A3  ' * 20}끝';
+    await show(
+        tester,
+        '<p>$columns</p><p>$long</p><p><br></p>'
+        '<ul><li><p>12V   11.98</p></li></ul><h2>측정  결과</h2>');
+    final one = lineOf(tester, columns).height;
+    expect(lineOf(tester, long).height, greaterThan(one * 2));
+    expect(lineOf(tester, long).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(RichBody)).right));
+    expect(find.text('12V   11.98', findRichText: true), findsOneWidget);
+    expect(find.text('측정  결과', findRichText: true), findsOneWidget);
   });
 
   testWidgets('할 일 목록은 네모 칸으로, 한 일은 줄을 긋는다', (tester) async {

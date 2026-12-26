@@ -42,8 +42,8 @@ class SizedPhoto extends StatelessWidget {
   }
 }
 
-/// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 표 테두리,
-/// 할 일 목록, 인용, 코드, 유튜브·틱톡 동영상(누르면 재생).
+/// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 줄 간격,
+/// 띄어 쓴 칸, 표 테두리, 할 일 목록, 인용, 코드, 유튜브·틱톡 동영상(누르면 재생).
 class RichBody extends StatelessWidget {
   const RichBody(this.html, {super.key, required this.api, this.style});
 
@@ -65,6 +65,9 @@ class RichBody extends StatelessWidget {
   static final _shape = RegExp(r'^rich-shape-(\d{1,2})$');
 
   static const _packed = {'td', 'th', 'li', 'blockquote'};
+  static const _lines = {'p', 'h2', 'h3', 'summary'};
+  static final _spaces = RegExp(r'\s{2}|\t');
+  static final _blankLine = RegExp(r'<p(\s[^>]*)?></p>');
 
   static final _youtube =
       RegExp(r'^https://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)');
@@ -81,7 +84,9 @@ class RichBody extends StatelessWidget {
     final line = _css(colors.outlineVariant);
     final soft = _css(colors.surfaceContainerHigh);
     return HtmlWidget(
-      html,
+      // 편집기에서 막 쓴 것은 빈 줄이 빈 문단입니다(글 화면의 것에는 줄바꿈이 들어 있음).
+      html.replaceAllMapped(
+          _blankLine, (match) => '<p${match[1] ?? ''}><br></p>'),
       textStyle: style,
       customStylesBuilder: (element) => {
         ...?switch (element.localName) {
@@ -108,16 +113,26 @@ class RichBody extends StatelessWidget {
               'padding-left': '16px',
               'color': _css(colors.onSurfaceVariant),
             },
-          // 칸과 목록 안의 문단은 줄 사이만 조금(편집기는 칸마다 문단을 넣음).
+          // 칸과 목록 안에서는 앞뒤를 띄우지 않습니다(편집기는 칸마다 문단을 넣음).
           'p' when _packed.contains(element.parent?.localName) => {
-              'margin':
-                  element.previousElementSibling == null ? '0' : '4px 0 0 0',
+              'margin': '0'
+            },
+          // Enter를 친 다음 줄은 바로 아래에 붙고, 빈 줄이 문단을 나눕니다.
+          'p' => {
+              if (element.previousElementSibling?.localName == 'p')
+                'margin-top': '0',
+              if (element.nextElementSibling?.localName == 'p')
+                'margin-bottom': '0',
             },
           'code' => {'background-color': soft},
           // 사이는 웹처럼 조금만.
           'pre' || 'figure' => {'margin': '0.75em 0'},
           _ => null,
         },
+        // 띄어 쓴 칸 여러 개는 그대로(로그나 표처럼 맞춰 쓴 줄). 여기의 pre도 긴 줄은 꺾입니다.
+        if (_lines.contains(element.localName) &&
+            _spaces.hasMatch(element.text))
+          'white-space': 'pre',
         if (element.classes.contains('rich-table')) 'margin': '1em 0',
         if (element.classes.contains(_row)) 'margin': '0.75em 0',
         // 글 화면(rich-tasks)과 편집기에서 막 쓴 것(data-type)은 표시가 다릅니다.
