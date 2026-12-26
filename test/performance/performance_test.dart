@@ -190,7 +190,7 @@ void main() {
             'title': '사진 글',
             if (html)
               'contentHtml': [
-                for (var i = 0; i < 20; i++) '<p>글</p><p><img src="/p/$i"></p>',
+                for (var i = 0; i < 20; i++) '<p>글</p><img src="/p/$i">',
               ].join(),
           },
           if (!html)
@@ -235,7 +235,7 @@ void main() {
           'id': 7,
           'title': '사진 글',
           'contentHtml': [
-            for (var i = 0; i < 20; i++) '<p>글</p><p><img src="/p/$i"></p>',
+            for (var i = 0; i < 20; i++) '<p>글</p><img src="/p/$i">',
           ].join(),
         },
         'comments': {
