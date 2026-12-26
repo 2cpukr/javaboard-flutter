@@ -14,6 +14,8 @@ import 'package:javaboard_app/push/push_device.dart';
 import 'package:javaboard_app/screens/home_shell.dart';
 import 'package:javaboard_app/widgets/push_switch.dart';
 
+import '../support/fake_server.dart' show comeBack, leaveApp;
+
 class _FakePhone implements PushDevice {
   bool allows = true;
   int asked = 0;
@@ -52,7 +54,11 @@ void main() {
   var available = true;
   var enabled = true;
 
+  /// 주면 켜져 있는지 묻는 답이 이때까지 늦게 옵니다(값은 물은 때의 것).
+  Completer<void>? slow;
+
   setUp(() {
+    slow = null;
     sent = [];
     phone = _FakePhone();
     available = true;
@@ -72,13 +78,19 @@ void main() {
           final path = request.url.path;
           if (request.method != 'GET') {
             sent.add('${request.method} $path ${request.body}');
+          } else if (path == '/api/v1/me/push') {
+            final now = json({
+              'available': available,
+              'enabled': enabled,
+              'registered': false
+            });
+            await slow?.future;
+            return now;
           }
           return switch (path) {
             '/api/v1/me' => json({'nickname': '나'}),
-            '/api/v1/me/push' when request.method == 'GET' => json({
-                'available': available,
-                'enabled': enabled,
-                'registered': false
+            '/api/v1/me/profile' => json({
+                'profile': {'nickname': '나'}
               }),
             '/api/v1/notifications/5/open' => json({
                 'kind': 'ARTICLE',
@@ -150,6 +162,42 @@ void main() {
     final other = (await tester.runAsync(open))!;
     await tester.pumpWidget(page(other));
     expect(find.text('푸시 알림'), findsNothing);
+  });
+
+  testWidgets('웹이나 다른 폰에서 켜고 끈 것은, 앱으로 돌아오거나 내 정보를 다시 열면 스위치에 보인다',
+      (tester) async {
+    final session = (await tester.runAsync(open))!;
+    await tester.pumpWidget(
+        MaterialApp(home: HomeShell(session: session, initialTab: 4)));
+    await tester.pumpAndSettle();
+    bool on() =>
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+    expect(on(), isTrue);
+
+    await leaveApp(tester);
+    enabled = false;
+    await comeBack(tester);
+    expect(on(), isFalse);
+
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
+    enabled = true;
+    sent.clear();
+    await tester.tap(find.byTooltip('내 정보'));
+    await tester.pumpAndSettle();
+    expect(on(), isTrue);
+    // 다른 곳에서 켰으면 이 폰도 받게 등록합니다.
+    expect(sent, ['PUT /api/v1/me/push/token {"token":"phone-1"}']);
+  });
+
+  test('스위치를 누르기 전에 물은 답이 늦게 와도 누른 대로 남는다', () async {
+    final push = (await open()).push!;
+    final answer = slow = Completer<void>();
+    final renewed = push.renew();
+    await push.enable(false);
+    answer.complete();
+    await renewed;
+    expect(push.enabled, isFalse);
   });
 
   testWidgets('앱을 보고 있을 때 온 푸시는 아래에 알리고, 누르면 읽음으로 바꿔 연다', (tester) async {

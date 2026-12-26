@@ -118,14 +118,18 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     _loadInfo();
     widget.session.addListener(_loadInfo);
     widget.session.hiddenNotices.addListener(_noticesChanged);
+    widget.session.edited.addListener(_edited);
   }
 
   void _noticesChanged() => setState(() {});
+
+  void _edited() => setState(() => widget.session.edited.renew(_rows));
 
   @override
   void dispose() {
     widget.session.removeListener(_loadInfo);
     widget.session.hiddenNotices.removeListener(_noticesChanged);
+    widget.session.edited.removeListener(_edited);
     _search.dispose();
     _line.dispose();
     _pulled.dispose();
@@ -182,8 +186,19 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     }
   }
 
+  /// 내 한 줄을 고칩니다. PC에서 그사이 고친 것을 되돌리지 않게 지금 글을 다시 받아 엽니다.
   Future<void> _editLine(ArticleRow row) async {
-    final input = TextEditingController(text: row.title);
+    final TextEditingController input;
+    try {
+      final now = ArticleDetail.from(await widget.session.api
+              .get('/api/v1/boards/${widget.board.code}/articles/${row.id}')
+          as Map<String, dynamic>);
+      input = TextEditingController(text: now.title);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+      return;
+    }
+    if (!mounted) return;
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -202,7 +217,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (text == null || text.isEmpty || !mounted) return;
     try {
       await widget.session.api.put('$_lines/${row.id}', {'text': text});
-      if (mounted) await _refresh();
+      widget.session.edited.article(row.id, text, secret: row.secret);
     } catch (e) {
       if (mounted) toast(context, '$e');
     }

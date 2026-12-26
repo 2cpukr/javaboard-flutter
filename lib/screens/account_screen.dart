@@ -7,13 +7,14 @@ import '../widgets/no_seconds.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/stored_text.dart';
 import 'owner_check_screen.dart';
 import 'username_screen.dart';
 
 /// 계정 정보: 닉네임·이메일·비밀번호 바꾸기, 이메일 인증, 서명, SNS 연동, 탈퇴.
 ///
 /// 이메일·비밀번호·SNS 연동·탈퇴는 본인 확인을 거칩니다. 비밀번호가 있으면 비밀번호로, 없으면(SNS
-/// 가입) [OwnerCheckScreen]에서 확인합니다.
+/// 가입) [OwnerCheckScreen]에서 확인합니다. 고치지 않은 칸은 언제나 서버의 지금 값입니다([StoredText]).
 class AccountScreen extends StatefulWidget {
   const AccountScreen(
       {super.key, required this.session, this.links, this.openBrowser});
@@ -30,12 +31,12 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen>
     with WidgetsBindingObserver {
-  final _nickname = TextEditingController();
-  final _email = TextEditingController();
+  final _nickname = StoredText();
+  final _email = StoredText();
   final _newPassword = TextEditingController();
   final _newPasswordConfirm = TextEditingController();
   final _currentPassword = TextEditingController();
-  final _signature = TextEditingController();
+  final _signature = StoredText();
   Map<String, dynamic>? _view;
   int? _signatureMax;
   Object? _error;
@@ -73,65 +74,76 @@ class _AccountScreenState extends State<AccountScreen>
     super.dispose();
   }
 
-  /// 브라우저에서 SNS 연동을 마치고 앱으로 돌아오면 연동 상태를 다시 불러옵니다.
+  /// 앱으로 돌아오면 브라우저에서 마친 SNS 연동이나 PC에서 그사이 바꾼 값을 다시 불러옵니다.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _view != null) _reload();
+    if (state != AppLifecycleState.resumed || _view == null) return;
+    _reload();
+    if (_signatureMax != null) _loadSignature();
   }
 
   Future<void> _load() async {
     if (_error != null) setState(() => _error = null);
     try {
       final view = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
-      int? signatureMax;
-      try {
-        // 관리자가 서명을 켜지 않았으면 404: 서명 칸을 숨깁니다.
-        final signature =
-            await _api.get('/api/v1/me/signature') as Map<String, dynamic>;
-        _signature.text = (signature['signature'] as String?) ?? '';
-        signatureMax = (signature['maxLength'] as num?)?.toInt() ?? 0;
-      } catch (_) {}
-      if (!mounted) return;
-      _fill(view);
-      setState(() => _signatureMax = signatureMax);
+      await _loadSignature();
+      if (mounted) _fill(view);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
-  Future<void> _reload() async {
+  /// 관리자가 서명을 켜지 않았으면 404: 서명 칸을 숨깁니다.
+  Future<void> _loadSignature() async {
     try {
-      final view = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
-      if (mounted) setState(() => _view = view);
+      final json =
+          await _api.get('/api/v1/me/signature') as Map<String, dynamic>;
+      if (!mounted) return;
+      _signature.renew(json['signature']);
+      setState(() => _signatureMax = (json['maxLength'] as num?)?.toInt() ?? 0);
     } catch (_) {}
   }
 
-  void _fill(Map<String, dynamic> view) {
+  Future<void> _reload() async {
+    try {
+      final view = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
+      if (mounted) _fill(view);
+    } catch (_) {}
+  }
+
+  /// 서버의 지금 값을 보입니다. [saved](방금 저장한 답)가 아니면 고치던 칸은 그대로 둡니다.
+  void _fill(Map<String, dynamic> view, {bool saved = false}) {
     final profile = (view['profile'] as Map?) ?? const {};
-    _nickname.text = '${profile['nickname'] ?? ''}';
-    _email.text = '${profile['email'] ?? ''}';
+    _nickname.renew(profile['nickname'], saved: saved);
+    _email.renew(profile['email'], saved: saved);
     setState(() => _view = view);
   }
 
   Future<void> _save() async {
-    final newEmail = _email.text.trim() != '${_profile['email'] ?? ''}';
-    final sensitive = _newPassword.text.isNotEmpty || newEmail;
-    if (!_hasPassword && sensitive && _ticket == null) {
-      final ticket = await _checkOwner(
-          title: '본인 확인',
-          text: '이메일을 바꾸거나 비밀번호를 정하려면 본인 확인이 필요합니다.',
-          action: '저장');
-      if (ticket == null || !mounted) return;
-      _ticket = ticket;
-    }
     setState(() {
       _busy = true;
       _formError = null;
     });
     try {
+      // 닉네임과 이메일이 함께 저장되므로, 고치지 않은 칸은 서버의 지금 값으로 보냅니다.
+      final now = await _api.get('/api/v1/me/profile') as Map<String, dynamic>;
+      final stored = (now['profile'] as Map?) ?? const {};
+      final nickname = _nickname.latest(stored['nickname']).trim();
+      final email = _email.latest(stored['email']).trim();
+      if (mounted) _fill(now);
+      final newEmail = email != '${stored['email'] ?? ''}';
+      final sensitive = _newPassword.text.isNotEmpty || newEmail;
+      if (!_hasPassword && sensitive && _ticket == null) {
+        if (!mounted) return;
+        _ticket = await _checkOwner(
+            title: '본인 확인',
+            text: '이메일을 바꾸거나 비밀번호를 정하려면 본인 확인이 필요합니다.',
+            action: '저장');
+        if (_ticket == null || !mounted) return;
+      }
       final saved = await _api.put('/api/v1/me/profile', {
-        'nickname': _nickname.text.trim(),
-        'email': _email.text.trim(),
+        'nickname': nickname,
+        'email': email,
         if (_newPassword.text.isNotEmpty) ...{
           'newPassword': _newPassword.text,
           'newPasswordConfirm': _newPasswordConfirm.text,
@@ -148,7 +160,7 @@ class _AccountScreenState extends State<AccountScreen>
       _newPassword.clear();
       _newPasswordConfirm.clear();
       _currentPassword.clear();
-      _fill(saved['profile'] as Map<String, dynamic>);
+      _fill(saved['profile'] as Map<String, dynamic>, saved: true);
       widget.session.updateMember({'nickname': _nickname.text.trim()});
       // 새 이메일을 인증할 때까지 글을 못 쓰게 될 수 있습니다.
       if (newEmail) widget.session.renewEmailAwaited();
@@ -162,6 +174,12 @@ class _AccountScreenState extends State<AccountScreen>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _saveSignature() async {
+    final signature = _signature.text;
+    await _api.put('/api/v1/me/signature', {'signature': signature});
+    _signature.renew(signature);
   }
 
   /// 짧은 요청 하나를 보내고 결과를 알립니다.
@@ -430,10 +448,7 @@ class _AccountScreenState extends State<AccountScreen>
                         child: OutlinedButton(
                           onPressed: _busy
                               ? null
-                              : () => _run(
-                                  () => _api.put('/api/v1/me/signature',
-                                      {'signature': _signature.text}),
-                                  '서명을 저장했습니다.'),
+                              : () => _run(_saveSignature, '서명을 저장했습니다.'),
                           child: const Text('서명 저장'),
                         ),
                       ),

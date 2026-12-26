@@ -18,6 +18,9 @@ class PushAlerts extends ChangeNotifier {
   bool _available = false;
   bool _enabled = false;
   bool _allowed = true;
+
+  /// 이 앱에서 켜고 끌 때마다 늘립니다. 그 전에 물은 답은 옛 값이라 버립니다.
+  int _turns = 0;
   PushMessage? _waiting;
   void Function(PushMessage)? _onOpened;
 
@@ -87,15 +90,27 @@ class PushAlerts extends ChangeNotifier {
       await _quietly(_device.dropToken);
       return;
     }
-    await _quietly(() async {
-      final status =
-          await _session.api.get('/api/v1/me/push') as Map<String, dynamic>;
-      if (!_signedIn) return;
-      _available = status['available'] == true;
-      _enabled = status['enabled'] == true;
-      if (_available && _enabled) await _connect();
-    });
+    await _quietly(_read);
     notifyListeners();
+  }
+
+  /// 회원이 웹이나 다른 폰에서 켜고 껐으면 여기도 따라갑니다. 서버가 푸시를 보내지 않으면 묻지 않습니다.
+  Future<void> renew() async {
+    if (!_signedIn || !_available) return;
+    await _quietly(_read);
+    notifyListeners();
+  }
+
+  /// 서버의 지금 값을 읽고, 새로 켜졌으면 이 폰을 등록합니다.
+  Future<void> _read() async {
+    final turns = _turns;
+    final status =
+        await _session.api.get('/api/v1/me/push') as Map<String, dynamic>;
+    if (!_signedIn || turns != _turns) return;
+    final connected = _available && _enabled;
+    _available = status['available'] == true;
+    _enabled = status['enabled'] == true;
+    if (_available && _enabled && !connected) await _connect();
   }
 
   /// 폰에 권한을 묻고 토큰을 등록합니다.
@@ -111,7 +126,9 @@ class PushAlerts extends ChangeNotifier {
 
   /// 켜기·끄기. 서버가 거절하면 그대로 던집니다.
   Future<void> enable(bool on) async {
+    _turns++;
     await _session.api.put('/api/v1/me/push', {'enabled': on});
+    _turns++;
     _enabled = on;
     if (on) await _quietly(_connect);
     notifyListeners();

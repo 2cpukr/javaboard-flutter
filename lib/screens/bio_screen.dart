@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../widgets/icon_editor.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/stored_text.dart';
 
 /// 자기소개(공개 여부)와 닉네임 아이콘. 관리자가 끈 기능은 칸을 숨깁니다.
 class BioScreen extends StatefulWidget {
@@ -35,30 +36,44 @@ class BioScreen extends StatefulWidget {
 }
 
 class _BioScreenState extends State<BioScreen> {
-  final _content = TextEditingController();
+  final _content = StoredText();
   MyBio? _bio;
   bool _open = false;
   bool _loading = true;
   bool _saving = false;
   Object? _error;
+  late final AppLifecycleListener _life;
 
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(onShow: _renew);
     _load();
   }
 
   @override
   void dispose() {
+    _life.dispose();
     _content.dispose();
     super.dispose();
   }
 
-  void _show(Object? json) => setState(() {
-        final bio = _bio = MyBio.from(json! as Map<String, dynamic>);
-        _content.text = bio.content;
-        _open = bio.open;
+  /// 서버의 지금 값을 보입니다. [saved](방금 저장한 답)가 아니면 고치던 글과 공개 여부는 그대로 둡니다.
+  void _show(Object? json, {bool saved = false}) => setState(() {
+        final now = MyBio.from(json! as Map<String, dynamic>);
+        if (saved || _bio == null || _open == _bio!.open) _open = now.open;
+        _content.renew(now.content, saved: saved);
+        _bio = now;
       });
+
+  /// 앱으로 돌아오면 PC에서 그사이 바꾼 것을 보입니다. 못 받으면 저장하기 전에 다시 받습니다.
+  Future<void> _renew() async {
+    if (_bio == null || _saving) return;
+    try {
+      final json = await widget.api.get(BioScreen._path);
+      if (mounted && !_saving) _show(json);
+    } catch (_) {}
+  }
 
   Future<void> _load() async {
     if (_error != null) {
@@ -79,11 +94,17 @@ class _BioScreenState extends State<BioScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    final api = widget.api;
     try {
-      final saved = await widget.api
-          .put(BioScreen._path, {'content': _content.text, 'open': _open});
+      // 글과 공개 여부가 함께 저장되므로, 고치지 않은 쪽은 서버의 지금 값으로 보냅니다.
+      final now =
+          MyBio.from(await api.get(BioScreen._path) as Map<String, dynamic>);
+      final saved = await api.put(BioScreen._path, {
+        'content': _content.latest(now.content),
+        'open': _open == _bio!.open ? now.open : _open,
+      });
       if (!mounted) return;
-      _show(saved);
+      _show(saved, saved: true);
       toast(context, '자기소개를 저장했습니다.');
     } catch (e) {
       if (mounted) toast(context, '$e');

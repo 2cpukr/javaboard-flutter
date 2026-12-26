@@ -353,6 +353,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           : await api.sendWithFiles(method, path, 'article', article, _files,
               onProgress: toast!.update, once: editing == null ? _once : null);
       final id = editing?.id ?? ((res as Map)['id'] as num).toInt();
+      if (editing != null) {
+        widget.session.edited
+            .article(id, article['title'] as String, secret: _secret);
+      }
       if (mounted) Navigator.of(context).pop(id);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');

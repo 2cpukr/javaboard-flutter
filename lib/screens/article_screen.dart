@@ -195,6 +195,38 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  bool _renewing = false;
+
+  /// 수정을 누르면: PC에서 그사이 고친 것을 이 화면에 남은 옛 글로 되돌리지 않게 글과 댓글을 다시 받습니다.
+  /// 받지 못하면 까닭을 알리고 false.
+  Future<bool> _renewed({int? find}) async {
+    if (_renewing) return false;
+    _renewing = true;
+    try {
+      await _renew(find: find);
+      return mounted;
+    } catch (e) {
+      if (mounted) _toast('$e');
+      return false;
+    } finally {
+      _renewing = false;
+    }
+  }
+
+  Future<void> _editArticle() async {
+    if (await _renewed()) await _write(editing: _article);
+  }
+
+  Future<void> _editComment(Comment old) async {
+    if (!await _renewed(find: old.id)) return;
+    final now = _comments.where((c) => c.id == old.id).firstOrNull;
+    if (now == null || now.deleted) {
+      _toast('삭제된 댓글입니다.');
+    } else {
+      await _writeComment(editing: now);
+    }
+  }
+
   Future<bool> _confirm(String question) async =>
       await showDialog<bool>(
         context: context,
@@ -283,6 +315,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (editing != null) {
       await api.put('$_path/comments/${editing.id}',
           {'content': content, 'secret': secret});
+      widget.session.edited.comment(editing.id, content);
     } else {
       final comment = {
         'content': content,
@@ -355,33 +388,39 @@ class _ArticleScreenState extends State<ArticleScreen> {
   /// 바꾸므로 보던 자리가 그대로입니다. [find]는 찾으면 그 자리를 보입니다.
   Future<void> _load({int? find}) async {
     try {
-      final json = await widget.session.api.get(_path) as Map<String, dynamic>;
-      final article = ArticleDetail.from(json);
-      var page = article.comments;
-      final comments = [...page.items];
-      bool missing() => find != null && comments.every((c) => c.id != find);
-      while (mounted &&
-          page.hasMore &&
-          (page.current < _commentPage || missing())) {
-        page = await _commentsOf(page.current + 1);
-        comments.addAll(page.items);
+      await _renew(find: find);
+      if (mounted && find != null && _comments.any((c) => c.id == find)) {
+        unawaited(_finder.show(find));
       }
-      if (!mounted) return;
-      setState(() {
-        _article = article;
-        _scrapped = article.scrapped;
-        _comments
-          ..clear()
-          ..addAll(comments);
-        _commentPage = page.current;
-        _commentPages = page.total;
-        _error = null;
-        _markRead(article.comments.count);
-      });
-      if (find != null && !missing()) unawaited(_finder.show(find));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  /// [_load]가 받는 일. 받지 못하면 까닭을 던지고 보던 글은 그대로 둡니다.
+  Future<void> _renew({int? find}) async {
+    final json = await widget.session.api.get(_path) as Map<String, dynamic>;
+    final article = ArticleDetail.from(json);
+    var page = article.comments;
+    final comments = [...page.items];
+    bool missing() => find != null && comments.every((c) => c.id != find);
+    while (
+        mounted && page.hasMore && (page.current < _commentPage || missing())) {
+      page = await _commentsOf(page.current + 1);
+      comments.addAll(page.items);
+    }
+    if (!mounted) return;
+    setState(() {
+      _article = article;
+      _scrapped = article.scrapped;
+      _comments
+        ..clear()
+        ..addAll(comments);
+      _commentPage = page.current;
+      _commentPages = page.total;
+      _error = null;
+      _markRead(article.comments.count);
+    });
   }
 
   Future<CommentPage> _commentsOf(int page) async => CommentPage.from(
@@ -478,7 +517,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               tooltip: '글 메뉴',
               onSelected: (value) => switch (value) {
                 'reply' => _write(replyTo: article.id),
-                'edit' => _write(editing: article),
+                'edit' => _editArticle(),
                 'poll' => _makePoll(),
                 'giveaway' => _makeGiveaway(),
                 'report' => showReportDialog(
@@ -509,7 +548,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               ? null
               : article.canComment
                   ? CommentBox(
-                      key: ValueKey(_editing?.id),
+                      key: ValueKey(_editing),
                       focusNode: _commentFocus,
                       replyTo: _replyTo,
                       editing: _editing,
@@ -715,7 +754,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       if (!c.mine && !c.hidden && !c.deleted && SkinPanel.canChoose(skin))
         ('choose', '채택', () => _choose(c)),
       if (c.mine && !c.hidden) ...[
-        ('edit', '수정', () => _writeComment(editing: c)),
+        ('edit', '수정', () => _editComment(c)),
         ('delete', '삭제', () => _deleteComment(c)),
       ],
       if (!c.mine && !c.hidden && _canReport)

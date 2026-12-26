@@ -59,6 +59,12 @@ class HomeData {
     return true;
   }
 
+  /// 이 앱에서 방금 고친 글의 제목을 받아 둔 글에서도 바꿉니다.
+  Future<void> renewEdited() async {
+    session.edited.renewJson((await home)?.articles ?? const []);
+    await favorites.renewEdited();
+  }
+
   Future<HomePosts?> _home() async {
     try {
       final home = await _ask('/api/v1/home') as Map<String, dynamic>;
@@ -105,6 +111,13 @@ class HomePosts {
 
   /// 게시판 코드 → 그 게시판의 가장 새 글. 글이 없거나 내 글만 보이는 게시판은 없습니다.
   final Map<String, Map<String, dynamic>> newest;
+
+  /// 받아 둔 모든 글.
+  Iterable<Map<String, dynamic>> get articles => [
+        for (final row in popular.followedBy(recent.rows))
+          row['article'] as Map<String, dynamic>,
+        ...newest.values,
+      ];
 
   /// [fresh]의 글로 바꿉니다. 같은 목록에 담아 보던 자리가 그대로입니다. 그사이 올라온 글이 많아 보던 글과 이어지지
   /// 않으면 최근 글은 맨 위부터입니다.
@@ -211,6 +224,12 @@ class FavoritePosts {
 
   /// 다음에 볼 때 다시 받게 합니다.
   void forget() => _boards = null;
+
+  /// 이 앱에서 방금 고친 글의 제목을 받아 둔 글에서도 바꿉니다.
+  Future<void> renewEdited() async {
+    if (_boards == null) return;
+    _session.edited.renew((await _rows).map((row) => row.$2));
+  }
 
   Future<List<(BoardItem, ArticleRow)>> _load() async {
     final pages = await Future.wait([
