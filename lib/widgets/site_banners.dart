@@ -8,7 +8,8 @@ import 'site_popups.dart' show firstTodayOnDevice;
 /// 웹 관리자가 올린 이미지 배너를 한 위치([slot]: HOME_TOP, BOARD_TOP, COMMENTS_BOTTOM)에 보입니다.
 /// 배너가 없거나 불러오지 못하면 아무것도 그리지 않습니다. 보인 배너는 서버에 알려
 /// 웹과 같은 통계에 세고, 누르면 서버를 거쳐(클릭 수) 배너의 링크를 바깥 브라우저로 엽니다.
-/// 노출도 클릭도 웹의 브라우저처럼 이 기기에서 하루에 한 번만 셉니다.
+/// 노출도 클릭도 하루에 한 번만 세는데, 그것은 서버가 확인합니다([ApiClient.report],
+/// 클릭은 링크를 여는 브라우저).
 class SiteBanners extends StatefulWidget {
   const SiteBanners(
       {super.key,
@@ -50,23 +51,15 @@ class _SiteBannersState extends State<SiteBanners> {
       if (seen == null) return;
       final first = <Object?>[];
       for (final banner in banners) {
-        if (await _first(banner, 'seen')) first.add(banner['id']);
+        if (await firstTodayOnDevice(
+            'banner.${banner['id']}.seen', widget.now ?? DateTime.now())) {
+          first.add(banner['id']);
+        }
       }
-      if (first.isNotEmpty) await api.post('$seen?i=${first.join(',')}');
+      if (first.isNotEmpty) await api.report('$seen?i=${first.join(',')}');
     } catch (_) {
       // 배너는 없어도 되는 것이라 실패해도 화면을 막지 않습니다.
     }
-  }
-
-  Future<bool> _first(Map<String, dynamic> banner, String what) =>
-      firstTodayOnDevice(
-          'banner.${banner['id']}.$what', widget.now ?? DateTime.now());
-
-  /// 배너의 링크를 엽니다. 오늘 두 번째부터는 세지 말라고 붙입니다.
-  Future<void> _follow(Map<String, dynamic> banner) async {
-    final first = await _first(banner, 'click');
-    await openLink(widget.session.api,
-        '${banner['clickUrl']}${first ? '' : '?again=true'}');
   }
 
   @override
@@ -84,8 +77,9 @@ class _SiteBannersState extends State<SiteBanners> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: InkWell(
-                  onTap:
-                      banner['clickUrl'] == null ? null : () => _follow(banner),
+                  onTap: banner['clickUrl'] == null
+                      ? null
+                      : () => openLink(api, '${banner['clickUrl']}'),
                   child: AuthImage('${banner['imageUrl']}',
                       api: api, label: '${banner['alt'] ?? ''}'),
                 ),

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 
-import '../api/api_client.dart';
 import '../auth/session.dart';
 import 'article_body.dart';
 import 'auth_image.dart';
@@ -28,7 +27,7 @@ class DeviceHiddenPopups implements HiddenPopups {
 }
 
 /// 이 기기에서 오늘 처음 하는 일([name])이면 true로 답하고 그날 자정까지 기억합니다.
-/// 하루에 한 번만 세는 배너·팝업 통계에 씁니다. 저장소를 못 쓰면 처음으로 봅니다.
+/// 배너·팝업을 보았다고 하루에 한 번만 알리는 데 씁니다. 저장소를 못 쓰면 처음으로 봅니다.
 Future<bool> firstTodayOnDevice(String name, DateTime today) async {
   final store = SitePopups.store;
   try {
@@ -47,7 +46,7 @@ Future<bool> firstTodayOnDevice(String name, DateTime today) async {
 /// 웹 관리자가 만든 팝업 공지를 차례로 띄웁니다([home]이면 첫 화면 팝업도).
 /// "오늘 하루 보지 않기"를 고르면 그 날짜까지 이 기기에서 다시 띄우지 않습니다
 /// (key는 팝업 번호라 내용을 고쳐도 같음). 통계에는 웹의 브라우저처럼 이 기기에서
-/// 하루에 한 번만 알립니다(노출·클릭·보지 않기마다). 불러오지 못하면 아무것도 하지 않습니다.
+/// 하루에 한 번만 알립니다(노출·보지 않기마다, 서버도 한 번만 셈). 불러오지 못하면 아무것도 하지 않습니다.
 class SitePopups {
   SitePopups._();
 
@@ -80,13 +79,12 @@ class SitePopups {
       final report = popup['reportPath'] as String?;
       if (report != null &&
           await firstTodayOnDevice(_counted(popup, 'seen'), today)) {
-        api.post('$report/seen').ignore();
+        api.report('$report/seen').ignore();
       }
       if (!context.mounted) return;
       final hide = await showDialog<bool>(
           context: context,
-          builder: (_) =>
-              _PopupDialog(session: session, popup: popup, today: today));
+          builder: (_) => _PopupDialog(session: session, popup: popup));
       if (hide == true) {
         final days = (popup['hideDays'] as num?)?.toInt() ?? 1;
         final end = DateTime(today.year, today.month, today.day + days);
@@ -97,7 +95,7 @@ class SitePopups {
         }
         if (report != null &&
             await firstTodayOnDevice(_counted(popup, 'hidden'), today)) {
-          api.post('$report/hidden').ignore();
+          api.report('$report/hidden').ignore();
         }
       }
     }
@@ -105,22 +103,13 @@ class SitePopups {
 
   static String _counted(Map<String, dynamic> popup, String what) =>
       'counted.${popup['id']}.$what';
-
-  /// 팝업의 링크를 엽니다. 오늘 두 번째부터는 세지 말라고 붙입니다.
-  static Future<void> _follow(
-      ApiClient api, Map<String, dynamic> popup, DateTime today) async {
-    final first = await firstTodayOnDevice(_counted(popup, 'click'), today);
-    await openLink(api, '${popup['clickUrl']}${first ? '' : '?again=true'}');
-  }
 }
 
 class _PopupDialog extends StatefulWidget {
-  const _PopupDialog(
-      {required this.session, required this.popup, required this.today});
+  const _PopupDialog({required this.session, required this.popup});
 
   final Session session;
   final Map<String, dynamic> popup;
-  final DateTime today;
 
   @override
   State<_PopupDialog> createState() => _PopupDialogState();
@@ -169,7 +158,7 @@ class _PopupDialogState extends State<_PopupDialog> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
-                  onPressed: () => SitePopups._follow(api, popup, widget.today),
+                  onPressed: () => openLink(api, '${popup['clickUrl']}'),
                   child: const Text('자세히 보기'),
                 ),
               ),
