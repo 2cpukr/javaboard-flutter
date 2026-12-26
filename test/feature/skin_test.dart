@@ -266,7 +266,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '제목'), '구합니다');
     await tester.enterText(find.widgetWithText(TextField, '내용'), '서버 관리자');
     await tester.enterText(find.widgetWithText(TextField, '근무지'), '서울');
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     expect(sent.single, startsWith('POST /api/v1/boards/jobs/articles '));
     expect(jsonDecode(sent.single.split(' ').skip(2).join(' '))['extras'],

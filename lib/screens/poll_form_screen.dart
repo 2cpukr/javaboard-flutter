@@ -122,7 +122,7 @@ class _PollFormScreenState extends State<PollFormScreen> {
   @override
   Widget build(BuildContext context) => FormPage(
         title: _editing ? '투표 수정' : '투표 만들기',
-        action: _editing ? '저장' : '만들기',
+        action: _editing ? '수정하기' : '만들기',
         changed: () => _touched,
         send: () async => _send(),
         children: [

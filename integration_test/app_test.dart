@@ -48,7 +48,7 @@ void main() {
     await tester.tapOn(find.byTooltip('글쓰기'));
     await tester.type('제목', title);
     await tester.type('내용', body);
-    await tester.tapOn(find.text('올리기'));
+    await tester.tapOn(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.see(find.text(body));
     // 너무 짧으면 서버의 이유가 보입니다.
     await tester.type('댓글을 입력하세요', '첫');
@@ -82,7 +82,7 @@ void main() {
     await tester.tapOn(find.byTooltip('글 메뉴'));
     await tester.tapOn(find.text('수정'));
     await tester.type('내용', '고쳐 쓴 본문입니다.');
-    await tester.tapOn(find.text('저장'));
+    await tester.tapOn(find.text('수정하기'));
     await tester.see(find.text('고쳐 쓴 본문입니다.'));
     await tester.tapOn(find.byTooltip('글 메뉴'));
     await tester.tapOn(find.text('삭제'));
@@ -105,7 +105,7 @@ void main() {
     await tester.tapOn(find.text('완료'));
     await tester.tapOn(find.text('간단히'));
     await tester.type('내용', body);
-    await tester.tapOn(find.text('올리기'));
+    await tester.tapOn(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.see(find.text(body, findRichText: true));
     await tester.see(find.textContaining('$title 편집기', findRichText: true));
   });

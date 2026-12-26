@@ -128,7 +128,7 @@ void main() {
     expect(find.text('풍경.png'), findsOneWidget);
 
     bool ready() => tester
-        .widget<FilledButton>(find.widgetWithText(FilledButton, '올리기'))
+        .widget<FilledButton>(find.widgetWithText(FilledButton, '글쓰기'))
         .enabled;
     await tester.runAsync(() async {
       await tester.tap(find.text('사진'));

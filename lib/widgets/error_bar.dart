@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 화면 위에 붙는 오류 안내 한 줄. 올리기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
+/// 화면 위에 붙는 오류 안내 한 줄. 보내는 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
 class ErrorBar extends StatelessWidget {
   const ErrorBar(this.text, {super.key});
 

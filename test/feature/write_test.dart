@@ -91,7 +91,7 @@ void main() {
     ));
     await tester.tap(find.text('열기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pump();
     expect(find.text('제목과 내용을 입력해 주세요.'), findsOneWidget);
     expect(sent, isNull);
@@ -99,7 +99,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '새 글');
     await tester.enterText(find.byType(TextField).last, '안녕하세요');
     await tester.tap(find.text('비밀글'));
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     expect(sent!.method, 'POST');
     expect(sent!.url.path, '/api/v1/boards/free/articles');
@@ -158,7 +158,7 @@ void main() {
             session: session,
             boardCode: 'free',
             board: BoardInfo.from(_board))));
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     expect(find.text('제목과 내용을 입력해 주세요.').hitTestable(), findsOneWidget);
   });
@@ -180,7 +180,7 @@ void main() {
     expect(find.textContaining('서식과 본문 속 사진은 사라집니다'), findsOneWidget);
     expect(find.text('굵게 쓴 글'), findsOneWidget);
     expect(find.text('비밀글'), findsNothing);
-    await tester.tap(find.text('저장'));
+    await tester.tap(find.text('수정하기'));
     await tester.pumpAndSettle();
     expect(sent!.method, 'PUT');
     expect(sent!.url.path, '/api/v1/boards/free/articles/12');
