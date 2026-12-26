@@ -1,17 +1,30 @@
-import 'package:file_picker/file_picker.dart';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../photo_fit.dart';
+import '../photo_pick.dart';
 
 /// 내 닉네임 아이콘(GET·POST·DELETE /api/v1/me/icon).
 /// 관리자가 아이콘 기능을 끄면 404라 칸 전체를 숨깁니다.
 class IconEditor extends StatefulWidget {
-  const IconEditor({super.key, required this.api, required this.nickname});
+  const IconEditor(
+      {super.key,
+      required this.api,
+      required this.nickname,
+      this.pickPhoto = _fromAlbum});
 
   static const path = '/api/v1/me/icon';
 
   final ApiClient api;
   final String nickname;
+
+  /// 앨범에서 사진 한 장 고르기(테스트에서 바꿔 넣음).
+  final Future<UploadFile?> Function() pickPhoto;
+
+  static Future<UploadFile?> _fromAlbum() async =>
+      (await pickPhotos(many: false)).firstOrNull;
 
   @override
   State<IconEditor> createState() => _IconEditorState();
@@ -21,6 +34,8 @@ class _IconEditorState extends State<IconEditor> {
   Map<String, dynamic>? _icon;
   bool _hidden = false;
   bool _busy = false;
+
+  static const _sentKb = 1024;
 
   @override
   void initState() {
@@ -58,17 +73,16 @@ class _IconEditorState extends State<IconEditor> {
     }
   }
 
-  Future<void> _pick() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'gif', 'webp'],
-    );
-    if (file == null) return;
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-    await _run(
-        () => widget.api.upload(IconEditor.path, 'file', bytes, file.name));
-  }
+  /// 서버가 작게 다시 그리므로 큰 사진은 줄여 보냅니다(데이터를 아낌). 서버의 한도가 더 작으면 그만큼 줄입니다.
+  Future<void> _pick() => _run(() async {
+        final picked = await widget.pickPhoto();
+        if (picked == null) return null;
+        final maxKb = (_icon?['maxKb'] as num?)?.toInt() ?? _sentKb;
+        final photo = await fitPhoto(picked,
+            maxBytes: min(maxKb, _sentKb) * 1024, maxWidth: 640);
+        return widget.api
+            .upload(IconEditor.path, 'file', photo.bytes, photo.name);
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +93,6 @@ class _IconEditorState extends State<IconEditor> {
     final url = icon['iconUrl'] as String?;
     final height = (icon['height'] as num?)?.toDouble() ?? 20;
     final maxWidth = (icon['maxWidth'] as num?)?.toDouble() ?? 80;
-    final maxKb = (icon['maxKb'] as num?)?.toInt();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -102,8 +115,7 @@ class _IconEditorState extends State<IconEditor> {
           Text('아이콘이 없습니다.', style: theme.textTheme.bodyMedium),
         const SizedBox(height: 4),
         Text(
-          '아이콘이 있으면 글과 댓글에 닉네임 대신 보입니다. '
-          'PNG·GIF·WebP${maxKb != null ? ', ${maxKb}KB 이하' : ''}.',
+          '아이콘이 있으면 글과 댓글에 닉네임 대신 보입니다. 큰 사진은 작게 줄여 씁니다.',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
