@@ -31,6 +31,7 @@ import 'article_write_screen.dart';
 import 'giveaway_form_screen.dart';
 import 'login_screen.dart';
 import 'poll_form_screen.dart';
+import 'relist.dart';
 
 /// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
 /// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
@@ -184,7 +185,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
       await _load();
     } else {
       // 답글을 올리면 그 글을 엽니다.
-      await Navigator.of(context).push(MaterialPageRoute(
+      await _openArticle(id);
+    }
+  }
+
+  Future<void> _openArticle(int id) =>
+      Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ArticleScreen(
             session: widget.session,
             boardCode: widget.boardCode,
@@ -192,8 +198,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
             articleId: id,
             board: _board),
       ));
-    }
-  }
+
+  /// 이 게시판에서 이름을 눌러 쓰는 쪽지에 넣을 글 제목(중고장터).
+  String? get _about =>
+      _board?.messagesNamePost ?? false ? _article?.title : null;
 
   bool _renewing = false;
 
@@ -612,7 +620,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             articlePath: _path,
                             skin: article.skin,
                             manage: article.manage,
-                            onChanged: _load),
+                            onChanged: _load,
+                            onRelist: () => openRelist(context, widget.session,
+                                boardCode: widget.boardCode,
+                                boardName: _boardItem.name,
+                                articleId: article.id),
+                            onOpen: (id) => _openArticle(id)),
                         if (article.poll != null) ...[
                           PollPanel(
                               api: widget.session.api,
@@ -721,6 +734,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             signedIn: signedIn,
             session: widget.session,
             board: _boardItem,
+            about: _about,
             roomy: true,
             style: small),
         Text(
@@ -795,6 +809,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         signedIn: widget.session.signedIn,
                         session: widget.session,
                         board: _boardItem,
+                        about: _about,
                         roomy: true,
                         style: small?.copyWith(
                             fontWeight: FontWeight.w600,

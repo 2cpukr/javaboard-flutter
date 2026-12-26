@@ -21,12 +21,16 @@ class MessageWriteScreen extends StatefulWidget {
       this.to,
       this.toKey,
       this.replyTo,
+      this.title,
       this.pickPhotos});
 
   final Session session;
   final String? to;
   final String? toKey;
   final int? replyTo;
+
+  /// 처음 넣어 둘 제목(중고장터 글에서 쓰는 쪽지는 그 글 제목). 고칠 수 있습니다.
+  final String? title;
 
   /// 붙일 사진을 고르거나([camera]면) 찍습니다(시험에서 바꿈).
   final Future<List<UploadFile>> Function({required bool camera})? pickPhotos;
@@ -37,7 +41,7 @@ class MessageWriteScreen extends StatefulWidget {
 
 class _MessageWriteScreenState extends State<MessageWriteScreen> {
   final _to = TextEditingController();
-  final _title = TextEditingController();
+  late final _title = TextEditingController(text: widget.title);
   final _content = TextEditingController();
   final _toFocus = FocusNode();
   final _titleFocus = FocusNode();
@@ -108,7 +112,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         }
         _recent = ((json['recent'] as List?) ?? const []).cast();
         _quote = (json['quote'] as String?) ?? '';
-        _start = (json['title'] as String?) ?? '';
+        _start = widget.title ?? (json['title'] as String?) ?? '';
         // 느린 서버의 답이 그새 쓴 제목을 지우지 않게 합니다.
         if (_title.text.isEmpty) _title.text = _start;
         _notice = (json['notice'] as String?) ?? '';
@@ -134,7 +138,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
   }
 
   /// 열 때의 제목. 이것과 다르거나 내용이 있으면 쓰던 쪽지가 있는 것입니다.
-  String _start = '';
+  late String _start = widget.title ?? '';
 
   bool get _typed =>
       _photos.isNotEmpty ||

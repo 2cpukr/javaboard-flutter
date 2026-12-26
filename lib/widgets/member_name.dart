@@ -18,6 +18,7 @@ class MemberName extends StatelessWidget {
       this.style,
       this.session,
       this.board,
+      this.about,
       this.roomy = false,
       this.writerMark = false});
 
@@ -41,6 +42,9 @@ class MemberName extends StatelessWidget {
 
   /// 지금 보는 게시판(회원 메뉴의 "작성글 보기"가 이 게시판에서 찾음).
   final BoardItem? board;
+
+  /// 이 글을 보고 쓰는 쪽지의 제목으로 넣을 글 제목(중고장터). 없으면 null.
+  final String? about;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +91,8 @@ class MemberName extends StatelessWidget {
     if (session != null) {
       return InkWell(
         borderRadius: BorderRadius.circular(4),
-        onTap: () => showMemberMenu(context, session, author, board: board),
+        onTap: () => showMemberMenu(context, session, author,
+            board: board, about: about),
         child: Semantics(button: true, hint: '회원 메뉴', child: label),
       );
     }

@@ -13,6 +13,8 @@ class SkinPanel extends StatelessWidget {
     required this.skin,
     required this.manage,
     required this.onChanged,
+    this.onRelist,
+    this.onOpen,
   });
 
   final ApiClient api;
@@ -24,6 +26,12 @@ class SkinPanel extends StatelessWidget {
   /// 게시판 관리 권한이 있는지.
   final bool manage;
   final VoidCallback onChanged;
+
+  /// 끝난 거래의 "다시 올리기"를 눌렀을 때(판매자).
+  final Future<Object?> Function()? onRelist;
+
+  /// 다시 올린 글을 열 때.
+  final void Function(int articleId)? onOpen;
 
   static const marketLabels = {
     'SELLING': '판매중',
@@ -42,6 +50,11 @@ class SkinPanel extends StatelessWidget {
 
   static int? chosenId(Map<String, dynamic> skin) =>
       ((skin['question'] as Map?)?['chosenId'] as num?)?.toInt();
+
+  /// 거래를 마감하기 전에 묻는 말(웹과 같음).
+  static String _closing(int? refund) =>
+      '거래를 마감할까요? 글이 비밀글이 되어 글쓴이와 댓글을 단 회원만 볼 수 있고, 되돌릴 수 없습니다.'
+      '${(refund ?? 0) > 0 ? ' 글쓰기 포인트 중 $refund점을 돌려받습니다.' : ''}';
 
   Future<void> _run(BuildContext context, Future<Object?> Function() call,
       String done) async {
@@ -97,7 +110,7 @@ class SkinPanel extends StatelessWidget {
                 final last = next == 'SOLD' || next == 'UNSOLD';
                 if (last &&
                     !await confirm(
-                        context, '"$label"(으)로 바꾸면 되돌릴 수 없습니다. 바꿀까요?',
+                        context, _closing((trade['refund'] as num?)?.toInt()),
                         action: label)) {
                   return;
                 }
@@ -111,6 +124,35 @@ class SkinPanel extends StatelessWidget {
               child: Text(marketLabels[next]!),
             ),
         ]));
+      }
+    }
+    if (trade != null) {
+      final relist = (trade['relist'] as Map?) ?? const {};
+      final again = (relist['postId'] as num?)?.toInt();
+      if (relist['now'] == true && onRelist != null) {
+        children.add(OutlinedButton(
+          onPressed: () async {
+            await onRelist!();
+            onChanged();
+          },
+          child: const Text('다시 올리기'),
+        ));
+      } else if (again != null && onOpen != null) {
+        children.add(TextButton(
+          onPressed: () => onOpen!(again),
+          child: const Text('다시 올린 글 보기'),
+        ));
+      } else if (relist['from'] != null) {
+        children.add(Text('${relist['from']}부터 다시 올릴 수 있습니다.',
+            style: theme.textTheme.bodySmall));
+      }
+      final completed = (trade['completed'] as num?)?.toInt();
+      if (completed != null) {
+        children.add(Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text('이 판매자가 완료한 거래 $completed건',
+              style: theme.textTheme.bodySmall),
+        ));
       }
     }
     if (job != null) {
