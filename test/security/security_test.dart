@@ -197,7 +197,12 @@ void main() {
     // 당겨서 다시 받을 때도.
     await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
-    expect(asked, ['/api/v1/boards/free/articles?page=1']);
+    expect(
+        asked,
+        unorderedEquals([
+          '/api/v1/banners?slot=BOARD_TOP',
+          '/api/v1/boards/free/articles?page=1'
+        ]));
     expect(sent, isEmpty);
   });
 

@@ -117,6 +117,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     widget.session.removeListener(_sessionChanged);
     _finder.dispose();
     _commentFocus.dispose();
+    _pulled.dispose();
     super.dispose();
   }
 
@@ -339,8 +340,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
     return last != null && c.id > last && !c.mine && !c.deleted;
   }
 
+  /// 당겨서 새로 고칠 때 울립니다(배너도 새로 받게).
+  final _pulled = ValueNotifier(0);
+
   /// 당겨서 새로 고침: 지금까지 보던 댓글은 모두 본 것입니다.
   Future<void> _refresh() {
+    _pulled.value++;
     _opened = false;
     _commentPage = 1;
     return _load();
@@ -643,6 +648,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         SiteBanners(
                             session: widget.session,
                             slot: 'COMMENTS_BOTTOM',
+                            reload: _pulled,
                             padding: const EdgeInsets.only(top: 16)),
                       ],
                     ),
