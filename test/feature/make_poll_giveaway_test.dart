@@ -112,7 +112,7 @@ void main() {
     expect(find.textContaining('마감 일시만 바꿀 수 있습니다.'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     setTime(tester, '마감 일시', '2030-01-03T18:30');
-    await tester.tap(find.text('저장'));
+    await tester.tap(find.text('수정하기'));
     await tester.pumpAndSettle();
     expect((sent.last.$2 as Map)['endsAt'], '2030-01-03T18:30');
   });

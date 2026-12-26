@@ -380,14 +380,14 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
               child: Text(_uploading
                   ? '올리는 중…'
                   : _editing != null
-                      ? '저장'
-                      : '올리기'),
+                      ? '수정하기'
+                      : '글쓰기'),
             ),
           ),
         ],
       ),
       body: Column(children: [
-        // 올리기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
+        // 보내는 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
         if (_error != null) ErrorBar(_error!),
         Expanded(child: _form(context)),
       ]),

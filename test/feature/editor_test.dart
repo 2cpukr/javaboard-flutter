@@ -322,7 +322,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('본문 고치기'), findsOneWidget);
 
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     final body = jsonDecode(bodies.last) as Map;
     expect(body['title'], '제목');
@@ -341,7 +341,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '제목');
     await tester.enterText(find.byType(TextField).at(1), '내용');
-    await tester.tap(find.text('올리기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     final body = jsonDecode(bodies.last) as Map;
     expect(body['content'], '내용');
@@ -370,7 +370,7 @@ void main() {
     expect(sent.single.url.query, 'article=9');
     expect(find.text('본문 고치기'), findsOneWidget);
     expect(find.textContaining('글자만 남고'), findsNothing);
-    await tester.tap(find.text('저장'));
+    await tester.tap(find.text('수정하기'));
     await tester.pumpAndSettle();
     expect((jsonDecode(bodies.last) as Map)['contentDoc'], _form['doc']);
   });

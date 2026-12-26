@@ -99,8 +99,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, '제목');
     await tester.enterText(find.byType(TextField).last, '내용');
-    await tester.ensureVisible(find.text('올리기'));
-    await tester.tap(find.text('올리기'));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '글쓰기'));
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
     expect(sent, isNotNull);
     final turned = (await turnPhoto(jpegPhoto, 1))!;
