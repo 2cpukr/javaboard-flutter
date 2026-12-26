@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../just_edited.dart';
 import 'open_failure.dart';
 
 /// 서버가 준 한 페이지: 줄 목록과 지금·전체 페이지.
@@ -15,6 +16,7 @@ class PagedList<T> extends StatefulWidget {
     required this.emptyText,
     this.header,
     this.footer,
+    this.edited,
   });
 
   /// [page](1부터)를 불러옵니다.
@@ -27,6 +29,9 @@ class PagedList<T> extends StatefulWidget {
 
   /// 끝까지 불러온 목록의 맨 아래에 두는 것(보관 기간 안내 등).
   final Widget? footer;
+
+  /// 글이나 댓글 목록이면: 이 앱에서 고친 글의 제목과 댓글을 그 줄에서 바꿉니다.
+  final JustEdited? edited;
 
   @override
   State<PagedList<T>> createState() => PagedListState<T>();
@@ -48,8 +53,18 @@ class PagedListState<T> extends State<PagedList<T>> {
   @override
   void initState() {
     super.initState();
+    widget.edited?.addListener(_edited);
     _more();
   }
+
+  @override
+  void dispose() {
+    widget.edited?.removeListener(_edited);
+    super.dispose();
+  }
+
+  void _edited() => setState(
+      () => widget.edited!.renewJson(_items.cast<Map<String, dynamic>>()));
 
   Future<void> _more() async {
     if (_loading || _page >= _totalPages) return;

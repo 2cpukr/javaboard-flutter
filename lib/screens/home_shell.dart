@@ -60,6 +60,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     widget.session.addListener(_sessionChanged);
+    widget.session.edited.addListener(_edited);
     _sessionChanged();
     _life = AppLifecycleListener(onShow: _visit);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -74,6 +75,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     widget.session.removeListener(_sessionChanged);
+    widget.session.edited.removeListener(_edited);
     widget.session.push?.onOpened = null;
     _pushes?.cancel();
     _life.dispose();
@@ -185,6 +187,12 @@ class _HomeShellState extends State<HomeShell> {
     _renew();
     if (widget.session.emailAwaited != null) widget.session.renewEmailAwaited();
     if (_tab < 2 && await _data.renew() && mounted) setState(() {});
+  }
+
+  /// 글을 고치고 돌아오면 첫 화면과 게시판 탭에도 새 제목이 보이게 합니다.
+  Future<void> _edited() async {
+    await _data.renewEdited();
+    if (mounted) setState(() {});
   }
 
   Future<void> _reload() {

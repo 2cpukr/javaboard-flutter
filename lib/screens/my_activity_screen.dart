@@ -96,6 +96,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
         for (final tab in _tabs)
           PagedList<Map<String, dynamic>>(
             key: tab.$1 == 'scraps' ? _scraps : null,
+            edited: widget.session.edited,
             emptyText:
                 tab.$1 == 'scraps' && _q.isNotEmpty ? '찾는 스크랩이 없습니다.' : tab.$3,
             load: (page) async => pageOf(await api

@@ -206,7 +206,7 @@ class BoardInfo {
 }
 
 class ArticleRow {
-  const ArticleRow({
+  ArticleRow({
     required this.id,
     required this.title,
     required this.author,
@@ -250,7 +250,9 @@ class ArticleRow {
       );
 
   final int id;
-  final String title;
+
+  /// 이 앱에서 글을 고치면 바뀝니다(`just_edited.dart`). [secret]도 같습니다.
+  String title;
   final Author author;
   final String date;
 
@@ -275,7 +277,7 @@ class ArticleRow {
   /// 조회수, 추천수(0이면 목록에 보이지 않음), 비밀글.
   final int views;
   final int recommends;
-  final bool secret;
+  bool secret;
 }
 
 class Comment {
@@ -700,6 +702,12 @@ class MyConsent {
           .toList(),
     );
   }
+
+  /// 서버 답의 consents(내 정보를 읽거나 선택 동의를 저장했을 때).
+  static List<MyConsent> listFrom(Map<String, dynamic> json) =>
+      ((json['consents'] as List?) ?? const [])
+          .map((c) => MyConsent.from(c as Map<String, dynamic>))
+          .toList();
 
   final String id;
   final String title;

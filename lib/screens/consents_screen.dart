@@ -5,7 +5,8 @@ import '../auth/session.dart';
 import '../widgets/consent_tiles.dart';
 
 /// 내 정보 > 선택 동의: 관리자가 켠 선택 동의(마케팅 수신 등)를 바꾸고,
-/// 마케팅은 받을 방법도 고릅니다(PUT /api/v1/me/consents).
+/// 마케팅은 받을 방법도 고릅니다(PUT /api/v1/me/consents). 웹에서 그사이 철회한 동의가 되살아나지 않게,
+/// 열 때와 앱으로 돌아올 때 지금 값을 다시 받고 이 화면에서 바꾼 항목만 저장합니다.
 class ConsentsScreen extends StatefulWidget {
   const ConsentsScreen(
       {super.key, required this.session, required this.consents});
@@ -23,6 +24,46 @@ class _ConsentsScreenState extends State<ConsentsScreen> {
   late Set<String> _chosen = _chosenOf(_consents);
   bool _saving = false;
   String? _error;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onShow: _renew);
+    _renew();
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  /// 서버의 지금 동의를 받아 보입니다. 이 화면에서 바꾸던 항목은 그대로 둡니다.
+  Future<void> _renew() async {
+    final before = _consents;
+    final List<MyConsent> now;
+    try {
+      now = MyConsent.listFrom(await widget.session.api
+          .get('/api/v1/me/profile') as Map<String, dynamic>);
+    } catch (_) {
+      // 보이던 값 그대로. 저장할 때 바꾼 항목만 보내므로 옛 값이 저장되지는 않습니다.
+      return;
+    }
+    if (!mounted || _saving || !identical(before, _consents)) return;
+    setState(() {
+      _agreed = _mine(_agreed, _agreedOf(before), _agreedOf(now));
+      _chosen = _agreed.contains('marketing')
+          ? _mine(_chosen, _chosenOf(before), _chosenOf(now))
+          : {};
+      _consents = now;
+    });
+  }
+
+  /// [before]로 연 화면에서 [here]로 바꾼 항목은 바꾼 대로, 나머지는 [now] 그대로.
+  static Set<String> _mine(
+          Set<String> here, Set<String> before, Set<String> now) =>
+      now.difference(before.difference(here)).union(here.difference(before));
 
   static Set<String> _agreedOf(List<MyConsent> consents) => {
         for (final c in consents)
@@ -67,10 +108,11 @@ class _ConsentsScreenState extends State<ConsentsScreen> {
       final res = await widget.session.api.put('/api/v1/me/consents', {
         'agreed': _agreed.toList(),
         'channels': _chosen.toList(),
+        // 화면을 열 때의 값. 서버는 여기에서 바뀐 항목만 저장합니다.
+        'agreedBefore': _agreedOf(_consents).toList(),
+        'channelsBefore': _chosenOf(_consents).toList(),
       }) as Map<String, dynamic>;
-      final saved = ((res['consents'] as List?) ?? const [])
-          .map((c) => MyConsent.from(c as Map<String, dynamic>))
-          .toList();
+      final saved = MyConsent.listFrom(res);
       if (!mounted) return;
       setState(() {
         _consents = saved;

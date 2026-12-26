@@ -228,26 +228,31 @@ void main() {
     expect(find.text('만 14세 이상만 가입할 수 있습니다.'), findsOneWidget);
   });
 
-  testWidgets('선택 동의: 마케팅을 끄면 받을 방법도 비우고 저장한다', (tester) async {
+  testWidgets('선택 동의: 마케팅을 끄면 받을 방법도 비우고, 화면을 열 때의 값과 함께 저장한다', (tester) async {
     final sent = <String>[];
-    final session = await sessionWith({
-      'PUT /api/v1/me/consents': {'consents': <Object>[]}
-    }, sent: sent);
-    const consent = MyConsent(
-      id: 'marketing',
-      title: '마케팅 정보 수신 동의',
-      agreed: true,
-      channels: [
-        MarketingChannel(id: 'notification', label: '알림', chosen: true),
-        MarketingChannel(id: 'message', label: '쪽지'),
+    final consent = {
+      'document': {'id': 'marketing', 'title': '마케팅 정보 수신 동의'},
+      'agreed': true,
+      'channels': [
+        {'id': 'notification', 'label': '알림', 'chosen': true},
+        {'id': 'message', 'label': '쪽지', 'chosen': false},
       ],
-    );
-    await show(
-        tester, ConsentsScreen(session: session, consents: const [consent]));
+    };
+    final session = await sessionWith({
+      'GET /api/v1/me/profile': {
+        'consents': [consent]
+      },
+      'PUT /api/v1/me/consents': {'consents': <Object>[]},
+    }, sent: sent);
+    await show(tester,
+        ConsentsScreen(session: session, consents: [MyConsent.from(consent)]));
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
-    expect(sent.single, endsWith('{"agreed":[],"channels":[]}'));
+    expect(
+        sent.single,
+        endsWith('{"agreed":[],"channels":[],'
+            '"agreedBefore":["marketing"],"channelsBefore":["notification"]}'));
   });
 }

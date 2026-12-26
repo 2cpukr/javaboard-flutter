@@ -24,7 +24,7 @@ class MyProfileScreen extends StatefulWidget {
 
   final Session session;
 
-  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 받지 못한 것이 있으면 다시 받습니다.
+  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 받지 못한 것이 있으면 다시 받고, 푸시 스위치는 늘 다시 봅니다.
   final Listenable? visits;
 
   @override
@@ -45,17 +45,19 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   @override
   void initState() {
     super.initState();
-    widget.visits?.addListener(_retry);
+    widget.visits?.addListener(_visited);
+    widget.session.push?.renew();
     _load();
   }
 
   @override
   void dispose() {
-    widget.visits?.removeListener(_retry);
+    widget.visits?.removeListener(_visited);
     super.dispose();
   }
 
-  void _retry() {
+  void _visited() {
+    widget.session.push?.renew();
     if (_error != null) _load();
   }
 
@@ -73,9 +75,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
         _shown = shown as bool?;
         _ai = ai as bool?;
         _profile = json['profile'] as Map<String, dynamic>?;
-        _consents = ((json['consents'] as List?) ?? const [])
-            .map((c) => MyConsent.from(c as Map<String, dynamic>))
-            .toList();
+        _consents = MyConsent.listFrom(json);
       });
     } catch (e) {
       if (mounted) setState(() => _error = e);

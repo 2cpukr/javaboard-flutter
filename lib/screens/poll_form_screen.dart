@@ -112,6 +112,8 @@ class _PollFormScreenState extends State<PollFormScreen> {
       'multiple': _multiple,
       if (_multiple) 'maxChoices': _maxChoices,
       'resultVisibility': _visibility,
+      // 고칠 값을 받은 뒤 다른 곳에서 투표가 바뀌었으면 서버가 저장하지 않고 알립니다.
+      if (_form['shown'] case final shown?) 'shown': shown,
     };
     final path = '${widget.articlePath}/poll';
     return _editing

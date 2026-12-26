@@ -154,6 +154,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _results(ThemeData theme, TextStyle? small) =>
       PagedList<Map<String, dynamic>>(
         key: ValueKey('$_query|$_board|$_sort'),
+        edited: widget.session.edited,
         emptyText: _refusal ?? '찾은 글이 없습니다.',
         load: _load,
         footer: _stoppedAt > 0 ? SearchStopped(_stoppedAt) : null,
