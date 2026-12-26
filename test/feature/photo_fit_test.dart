@@ -3,11 +3,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:image/image.dart' as image;
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo_fit.dart';
 import 'package:javaboard_app/screens/article_write_screen.dart';
 import 'package:javaboard_app/widgets/comment_box.dart';
+import 'package:javaboard_app/widgets/icon_editor.dart';
 
 import '../support/fake_server.dart';
 import '../support/photos.dart';
@@ -109,6 +112,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent!.photo!.name, '풍경.jpg');
     expect(sent!.photo!.bytes.length, lessThanOrEqualTo(1024 * 1024));
+  });
+
+  testWidgets('닉네임 아이콘은 앨범에서 고른 큰 사진을 줄여 보낸다', (tester) async {
+    phone(tester);
+    final big = _png(1600, 1200);
+    http.Request? sent;
+    final api = ApiClient(
+        baseUrl: 'http://test',
+        client: MockClient((req) async {
+          if (req.method == 'POST') sent = req;
+          return http.Response(
+              '{"iconUrl":null,"height":20,"maxWidth":80,"maxKb":20480}', 200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }));
+    await show(
+        tester,
+        Scaffold(
+            body: IconEditor(
+                api: api, nickname: '나', pickPhoto: () async => big)));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('아이콘 올리기'));
+      while (sent == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(sent!.url.path, '/api/v1/me/icon');
+    expect(sent!.bodyBytes.length, lessThan(1100 * 1024));
   });
 
   testWidgets('글에 붙이는 사진은 5MB가 넘으면 줄이고, 파일로 붙이면 그대로 붙인다', (tester) async {
