@@ -191,8 +191,9 @@ class FakeServer {
   Map<String, dynamic> _comment(int id) => {
         'id': id,
         'author': '회원$id',
+        'edited': true,
         'authorKey': 'key$id',
-        'writtenAt': '12-21 10:00',
+        'writtenAt': '2026-12-21 10:00',
         'content': '댓글 내용 $id',
         'canReply': true,
         'byWriter': id == 1,

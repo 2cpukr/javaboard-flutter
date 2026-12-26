@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/read_posts.dart';
+import 'package:javaboard_app/screens/article_screen.dart';
 import 'package:javaboard_app/screens/login_screen.dart';
 
 import '../support/fake_server.dart';
@@ -100,5 +101,47 @@ void main() {
     await show(tester, mainScreens['글 목록']!(session));
     expect(find.text('+11'), findsWidgets);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('댓글의 이름 줄: 연월일까지 든 시각은 이름 옆에, 자리가 모자라면 아랫줄에 다 보인다',
+      (tester) async {
+    phone(tester, size: const Size(320, 900), textScale: 1);
+    Map<String, Object?> comment(int id, String author) => {
+          'id': id,
+          'author': author,
+          'authorKey': 'key$id',
+          'writtenAt': '2026-12-26 10:0$id',
+          'content': '댓글 $id',
+          'canReply': true,
+          'edited': true,
+        };
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/articles/7': {
+        'article': {
+          'id': 7,
+          'title': '글',
+          'author': '글쓴이',
+          'writtenAt': '2026-12-26 09:00',
+          'content': '본문',
+        },
+        'permissions': {'comment': true},
+        'comments': {
+          'items': [comment(1, '영희'), comment(2, FakeServer.longNickname)],
+          'count': 2,
+          'pages': {'current': 1, 'total': 1},
+        },
+      },
+    });
+    await show(tester,
+        ArticleScreen(session: session, boardCode: 'free', articleId: 7));
+    final short = tester.getRect(find.textContaining('2026-12-26 10:01'));
+    final name = tester.getRect(find.text('영희'));
+    expect(short.left, greaterThan(name.right));
+    expect(short.center.dy, closeTo(name.center.dy, 4));
+    final long = tester.getRect(find.textContaining('2026-12-26 10:02'));
+    expect(
+        long.top,
+        greaterThanOrEqualTo(
+            tester.getRect(find.text(FakeServer.longNickname)).bottom));
   });
 }
