@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/search_row.dart';
 import 'article_screen.dart';
 
 /// 통합 검색: 읽을 수 있는 모든 게시판에서 제목·내용·댓글을 찾습니다.
@@ -26,6 +27,9 @@ class _SearchScreenState extends State<SearchScreen> {
   /// 첫 페이지에서 받은 것: 게시판별 수, 전체 수, 검색하지 않은 까닭.
   List<Map<String, dynamic>> _tabs = const [];
   String _total = '';
+
+  /// 검색이 사이트가 정한 최대 수에서 멈췄으면 그 수, 아니면 0.
+  int _stoppedAt = 0;
   String? _refusal;
   late final Future<List<String>> _popular = _loadPopular();
 
@@ -53,6 +57,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _board = null;
       _tabs = const [];
       _total = '';
+      _stoppedAt = 0;
       _refusal = null;
     });
   }
@@ -63,11 +68,13 @@ class _SearchScreenState extends State<SearchScreen> {
         '${Uri.encodeQueryComponent(_query)}&sort=$_sort&page=$page'
         '${_board == null ? '' : '&board=$_board'}') as Map<String, dynamic>;
     // 그사이 다른 말로 찾았으면 늦게 온 답으로 덮지 않습니다.
-    if (page == 1 && mounted && asked == (_query, _board, _sort)) {
+    if (mounted && asked == (_query, _board, _sort)) {
       setState(() {
+        _stoppedAt = stoppedAt(json);
+        _total = '${json['total'] ?? 0}${json['capped'] == true ? '+' : ''}';
+        if (page > 1) return;
         _tabs =
             ((json['tabs'] as List?) ?? const []).cast<Map<String, dynamic>>();
-        _total = '${json['total'] ?? 0}${json['capped'] == true ? '+' : ''}';
         _refusal = json['refusal'] as String?;
       });
     }
@@ -149,6 +156,7 @@ class _SearchScreenState extends State<SearchScreen> {
         key: ValueKey('$_query|$_board|$_sort'),
         emptyText: _refusal ?? '찾은 글이 없습니다.',
         load: _load,
+        footer: _stoppedAt > 0 ? SearchStopped(_stoppedAt) : null,
         header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

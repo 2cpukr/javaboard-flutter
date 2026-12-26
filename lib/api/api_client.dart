@@ -79,6 +79,27 @@ class ApiClient {
   Future<dynamic> post(String path, [Object? body]) =>
       _send('POST', path, body: body);
 
+  static const _markHeader = 'X-Daily-Mark';
+
+  /// 서버가 이 기기에 준 오늘의 표시. 누구인지는 들어 있지 않고, 앱을 끄면 잊습니다.
+  String? _dailyMark;
+
+  /// 배너·팝업을 보았다고 알립니다. 서버는 오늘의 표시마다 하루 한 번만 셉니다.
+  /// 표시가 없으면(하루가 바뀌었으면) 세지 않고 표시를 주므로(202) 그것으로 한 번 더 알립니다.
+  Future<void> report(String path) async {
+    if (await _reported(path) == 202) await _reported(path);
+  }
+
+  Future<int> _reported(String path) async {
+    final request = http.Request('POST', Uri.parse(resolve(path)));
+    request.headers.addAll(appHeaders);
+    final mark = _dailyMark;
+    if (mark != null) request.headers[_markHeader] = mark;
+    final res = await _answer(request);
+    _dailyMark = res.headers[_markHeader.toLowerCase()] ?? mark;
+    return res.statusCode;
+  }
+
   /// 두 번 되면 안 되는 POST. 답을 못 받아 같은 내용을 다시 보내면 서버가 한 번만 하고 처음 답을 줍니다.
   Future<dynamic> postOnce(RequestKey key, String path, Object body) async {
     final answer = await _send('POST', path,

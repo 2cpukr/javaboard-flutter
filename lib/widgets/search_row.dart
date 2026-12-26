@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'member_blocks.dart' show commas;
+
 /// 머리줄의 돋보기 버튼. 누르면 [SearchRow]를 펴고, 다시 누르면 접습니다.
 class SearchToggle extends StatelessWidget {
   const SearchToggle({super.key, required this.open, required this.onPressed});
@@ -69,4 +71,32 @@ class SearchRow extends StatelessWidget {
               tooltip: '찾기', icon: const Icon(Icons.search), onPressed: onFind),
         ]),
       );
+}
+
+/// 검색 결과의 맨 끝: 사이트가 정한 최대 수([results])까지만 보인다는 안내(웹과 같은 글과 색).
+class SearchStopped extends StatelessWidget {
+  const SearchStopped(this.results, {super.key});
+
+  final int results;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      width: double.infinity,
+      decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(8)),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Color(0xFF92400E), height: 1.5),
+        textAlign: TextAlign.center,
+        child: Column(children: [
+          Text('검색은 ${commas(results)}개까지만 볼 수 있습니다.',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          const Text('찾는 글이 없으면 낱말을 더 자세히 적어 보고, 그래도 없으면 관리자에게 문의해 주세요.'),
+        ]),
+      ),
+    );
+  }
 }

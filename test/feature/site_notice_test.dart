@@ -86,7 +86,7 @@ void main() {
     expect(find.byType(InkWell), findsNWidgets(2));
   });
 
-  testWidgets('배너: 노출·클릭을 이 기기에서 하루에 한 번만 센다', (tester) async {
+  testWidgets('배너: 노출을 이 기기에서 하루에 한 번만 알린다', (tester) async {
     SitePopups.store = _MemoryHidden();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final opened = _openedLinks(tester);
@@ -115,11 +115,44 @@ void main() {
     await visit(DateTime(2026, 12, 21, 10));
     await visit(DateTime(2026, 12, 21, 23));
     expect(log.where((line) => line.startsWith('POST')), ['POST /go/seen?i=3']);
-    expect(opened, ['http://server/go/3', 'http://server/go/3?again=true']);
+    expect(opened, ['http://server/go/3', 'http://server/go/3']);
 
     await visit(DateTime(2026, 12, 22, 0, 1));
     expect(log.where((line) => line.startsWith('POST')).length, 2);
-    expect(opened.last, 'http://server/go/3');
+  });
+
+  test('보았다고 알리기: 표시가 없으면 받은 표시로 한 번 더 알리고, 그 뒤에는 그 표시로 알린다', () async {
+    final marks = <String?>[];
+    var today = 'mark-1';
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          final mark = req.headers['X-Daily-Mark'];
+          marks.add(mark);
+          return mark == today
+              ? http.Response('', 204)
+              : http.Response('', 202, headers: {'x-daily-mark': today});
+        }));
+    await api.report('/go/seen?i=3');
+    await api.report('/popups/7/seen');
+    expect(marks, [null, 'mark-1', 'mark-1']);
+
+    // 하루가 바뀌어 표시가 낡으면 새 표시를 받아 한 번만 더 알린다.
+    today = 'mark-2';
+    await api.report('/go/seen?i=3');
+    expect(marks.skip(3), ['mark-1', 'mark-2']);
+  });
+
+  test('보았다고 알리기: 표시를 주지 않는 서버에는 두 번까지만 보낸다', () async {
+    var sent = 0;
+    final api = ApiClient(
+        baseUrl: 'http://server',
+        client: MockClient((req) async {
+          sent++;
+          return http.Response('', 202);
+        }));
+    await api.report('/go/seen?i=3');
+    expect(sent, 2);
   });
 
   testWidgets('배너가 없으면 아무것도 그리지 않고 알리지도 않는다', (tester) async {
@@ -191,7 +224,7 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
   });
 
-  testWidgets('팝업: 노출·클릭·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
+  testWidgets('팝업: 노출·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
     SitePopups.store = _MemoryHidden();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final opened = _openedLinks(tester);
@@ -232,13 +265,11 @@ void main() {
     await visit(DateTime(2026, 12, 21, 23));
     expect(log.where((line) => line.startsWith('POST')),
         ['POST /popups/7/seen', 'POST /popups/7/hidden']);
-    expect(opened, [
-      'http://server/popups/7/click',
-      'http://server/popups/7/click?again=true',
-    ]);
+    // 클릭은 링크를 여는 브라우저를 보고 서버가 하루 한 번만 셉니다.
+    expect(opened,
+        ['http://server/popups/7/click', 'http://server/popups/7/click']);
 
     await visit(DateTime(2026, 12, 22, 0, 1));
     expect(log.where((line) => line.startsWith('POST')).length, 4);
-    expect(opened.last, 'http://server/popups/7/click');
   });
 }

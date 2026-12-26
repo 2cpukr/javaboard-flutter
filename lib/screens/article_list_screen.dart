@@ -48,6 +48,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   List<int> _notices = const [];
   int _page = 0;
   int _totalPages = 1;
+
+  /// 검색이 사이트가 정한 최대 수에서 멈췄으면 그 수, 아니면 0.
+  int _stoppedAt = 0;
   bool _loading = false;
 
   /// 처음부터 다시 불러올 때마다 1씩 늘립니다. 그 전에 물은 답은 버립니다.
@@ -257,7 +260,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
       if (!current()) return;
+      final page = (json['page'] as num?)?.toInt() ?? _page + 1;
       setState(() {
+        // 더 있는 줄 알고 물었는데 앞의 쪽을 다시 주면 끝입니다.
+        if (page <= _page) {
+          _totalPages = _page;
+          return;
+        }
         if (_page == 0) {
           // 전체·그룹 공지(다른 게시판의 글)를 맨 위에.
           _rows.addAll(((json['globalNotices'] as List?) ?? const []).map((n) =>
@@ -270,8 +279,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         _rows.addAll(((json['rows'] as List?) ?? const []).map((r) =>
             ArticleRow.from(r as Map<String, dynamic>,
                 badges: json['badges'], pictures: json['pictures'])));
-        _page = (json['page'] as num?)?.toInt() ?? _page + 1;
-        _totalPages = (json['totalPages'] as num?)?.toInt() ?? _page;
+        _page = page;
+        _totalPages = totalPagesOf(json);
+        _stoppedAt = stoppedAt(json);
         _error = null;
       });
     } catch (e) {
@@ -289,6 +299,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
       _rows.clear();
       _page = 0;
       _totalPages = 1;
+      _stoppedAt = 0;
     });
     await _more();
   }
@@ -553,7 +564,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         padding: EdgeInsets.all(24),
                         child: Text('글이 없습니다.', textAlign: TextAlign.center),
                       )
-                    : const SizedBox(height: 24);
+                    : _stoppedAt > 0 && _page >= _totalPages
+                        ? SearchStopped(_stoppedAt)
+                        : const SizedBox(height: 24);
               }
               return i < tiles.length
                   ? _tile(context, tiles[i])

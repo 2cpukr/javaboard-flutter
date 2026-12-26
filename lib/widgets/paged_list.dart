@@ -60,6 +60,11 @@ class PagedListState<T> extends State<PagedList<T>> {
       final data = await widget.load(_page + 1);
       if (!current()) return;
       setState(() {
+        // 더 있는 줄 알고 물었는데 앞의 쪽을 다시 주면 끝입니다.
+        if (data.page <= _page) {
+          _totalPages = _page;
+          return;
+        }
         _items.addAll(data.items);
         _page = data.page;
         _totalPages = data.totalPages;
@@ -163,6 +168,18 @@ class PagedListState<T> extends State<PagedList<T>> {
   }
 }
 
+/// 불러올 수 있는 쪽 수. 검색은 결과를 어느 만큼까지만 세므로(capped), 그 끝에서 다음 쪽을 물으면
+/// 서버가 이어서 찾습니다. 사이트가 정한 최대 수에서 멈춘 검색([stoppedAt])은 거기가 끝입니다.
+int totalPagesOf(Map json) {
+  final page = (json['page'] as num?)?.toInt() ?? 1;
+  final total = (json['totalPages'] as num?)?.toInt() ?? page;
+  final goesOn = json['capped'] == true && stoppedAt(json) == 0;
+  return goesOn && page >= total ? page + 1 : total;
+}
+
+/// 검색이 사이트가 정한 최대 수에서 멈췄으면 그 수, 아니면 0.
+int stoppedAt(Map json) => (json['stoppedAt'] as num?)?.toInt() ?? 0;
+
 /// 서버 JSON(rows, page, totalPages)을 한 페이지로 읽습니다.
 PageData<Map<String, dynamic>> pageOf(Object? json, {String rows = 'rows'}) {
   final map = (json as Map?) ?? const {};
@@ -170,7 +187,7 @@ PageData<Map<String, dynamic>> pageOf(Object? json, {String rows = 'rows'}) {
   return (
     items: ((map[rows] as List?) ?? const []).cast<Map<String, dynamic>>(),
     page: page,
-    totalPages: (map['totalPages'] as num?)?.toInt() ?? page,
+    totalPages: totalPagesOf(map),
   );
 }
 
