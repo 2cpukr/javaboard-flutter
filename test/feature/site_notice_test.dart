@@ -82,7 +82,7 @@ void main() {
         home: Scaffold(body: SiteBanners(session: session, slot: 'HOME_TOP'))));
     await tester.pumpAndSettle();
     expect(log.first, 'GET /api/v1/banners?slot=HOME_TOP');
-    expect(log, contains('POST /go/seen?i=3,5'));
+    expect(log, contains('POST /go/seen?i=3-HOME_TOP,5-HOME_TOP'));
     expect(find.byType(InkWell), findsNWidgets(2));
   });
 
@@ -119,7 +119,7 @@ void main() {
     expect(find.byType(InkWell), findsNWidgets(2));
     // 이미 센 배너는 다시 알리지 않습니다.
     expect(log.where((line) => line.startsWith('POST')),
-        ['POST /go/seen?i=3', 'POST /go/seen?i=5']);
+        ['POST /go/seen?i=3-HOME_TOP', 'POST /go/seen?i=5-HOME_TOP']);
 
     ids = [];
     for (final state in [
@@ -148,14 +148,11 @@ void main() {
               ],
               'seenPath': '/go/seen',
             });
-    Future<void> visit(DateTime now) async {
+    Future<void> visit(DateTime now, {String slot = 'HOME_TOP'}) async {
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: SiteBanners(
-                  key: UniqueKey(),
-                  session: session,
-                  slot: 'HOME_TOP',
-                  now: now))));
+                  key: UniqueKey(), session: session, slot: slot, now: now))));
       await tester.pumpAndSettle();
       tester.widget<InkWell>(find.byType(InkWell)).onTap!();
       await tester.pumpAndSettle();
@@ -163,11 +160,17 @@ void main() {
 
     await visit(DateTime(2026, 12, 21, 10));
     await visit(DateTime(2026, 12, 21, 23));
-    expect(log.where((line) => line.startsWith('POST')), ['POST /go/seen?i=3']);
+    expect(log.where((line) => line.startsWith('POST')),
+        ['POST /go/seen?i=3-HOME_TOP']);
     expect(opened, ['http://server/go/3', 'http://server/go/3']);
 
     await visit(DateTime(2026, 12, 22, 0, 1));
     expect(log.where((line) => line.startsWith('POST')).length, 2);
+
+    // 같은 배너가 다른 위치에도 나오면 그 위치로 따로 알립니다.
+    await visit(DateTime(2026, 12, 22, 0, 2), slot: 'BOARD_TOP');
+    expect(log.where((line) => line.startsWith('POST')).last,
+        'POST /go/seen?i=3-BOARD_TOP');
   });
 
   test('보았다고 알리기: 표시가 없으면 받은 표시로 한 번 더 알리고, 그 뒤에는 그 표시로 알린다', () async {

@@ -132,9 +132,17 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          # 폰은 켜졌다고 알린 뒤에도 기본 앱을 켜느라 한참 바쁩니다. 그때 앱을 띄우면 폰이 adb 연결을 끊어 테스트가 하나도
+          # 돌지 못합니다("Failed to start Dart Development Service"). 폰에 CPU와 메모리를 넉넉히 주고, 한가해질 때까지
+          # (최근 1분 부하 2 미만, 길어도 4분) 기다린 뒤 시작합니다.
+          cores: 4
+          ram-size: 4096M
           # 앱이 켜지다 사라지면 테스트 출력만으로는 까닭을 몰라, 실패하면 폰의 기록(앱이 죽은 까닭, adb 연결)도 보입니다.
           # 한 줄에 써야 합니다(이 액션은 줄마다 따로 돌림). 폰이 꺼졌으면 adb가 끝없이 기다려 1분만 기다립니다.
-          script: flutter test integration_test || { timeout 60 adb logcat -d -b all -v time | grep -aE 'am_(proc_start|proc_died|kill|crash|anr)|ActivityManager|lowmemorykiller|AndroidRuntime|DEBUG|Fatal|adbd|flutter' | tail -n 300; exit 1; }
+          # 연결이 끊긴 채 멈추기도 해서, 테스트도 15분까지만 기다립니다(보통 3분).
+          script: |
+            for i in $(seq 24); do load=$(timeout 20 adb shell cat /proc/loadavg); echo "폰의 부하 $load"; [ "${load%%.*}" -lt 2 ] 2> /dev/null && break; sleep 10; done
+            timeout 15m flutter test integration_test || { timeout 60 adb logcat -d -b all -v time | grep -aE 'am_(proc_start|proc_died|kill|crash|anr)|ActivityManager|lowmemorykiller|AndroidRuntime|DEBUG|Fatal|adbd|flutter' | tail -n 300; exit 1; }
       - name: 서버 기록(실패했을 때)
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/server/server.log"
