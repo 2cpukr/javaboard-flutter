@@ -77,6 +77,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 사진이 있는 글만 보는지.
   bool _photos = false;
 
+  /// 당겨서 새로 고칠 때 울립니다(배너도 새로 받게).
+  final _pulled = ValueNotifier(0);
+
   void _pick(int? category) {
     if (_category == category) return;
     _category = category;
@@ -125,6 +128,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     widget.session.hiddenNotices.removeListener(_noticesChanged);
     _search.dispose();
     _line.dispose();
+    _pulled.dispose();
     super.dispose();
   }
 
@@ -515,7 +519,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 )
               : null,
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: () {
+          _pulled.value++;
+          return _refresh();
+        },
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) {
             if (n.metrics.extentAfter < 400) _more();
@@ -531,6 +538,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                   SiteBanners(
                       session: widget.session,
                       slot: 'BOARD_TOP',
+                      reload: _pulled,
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4)),
                   if (_info.categories.isNotEmpty && widget.author == null)
                     _Categories(

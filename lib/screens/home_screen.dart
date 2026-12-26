@@ -112,6 +112,7 @@ class HomeScreen extends StatelessWidget {
                         SiteBanners(
                             session: session,
                             slot: 'HOME_TOP',
+                            reload: data.reloaded,
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4)),
                       ]),
                 ),

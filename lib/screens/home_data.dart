@@ -17,6 +17,10 @@ class HomeData {
   late Future<List<BoardGroup>> boards;
   late final favorites = FavoritePosts(session);
 
+  /// 처음부터 다시 받을 때 울립니다(첫 화면의 배너도 함께 새로 받게).
+  Listenable get reloaded => _reloaded;
+  final _reloaded = ValueNotifier(0);
+
   /// 받은 지 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다(테스트에서 바꿈).
   static var keepFor = const Duration(minutes: 10);
 
@@ -31,6 +35,7 @@ class HomeData {
     home = _home();
     // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
     boards = _boards()..ignore();
+    _reloaded.value++;
     return home;
   }
 

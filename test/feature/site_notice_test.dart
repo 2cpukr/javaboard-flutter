@@ -86,6 +86,55 @@ void main() {
     expect(find.byType(InkWell), findsNWidgets(2));
   });
 
+  testWidgets('배너: 새로 고치거나 앱으로 돌아오면 새로 받고, 없어진 배너는 지운다', (tester) async {
+    SitePopups.store = _MemoryHidden();
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final log = <String>[];
+    var ids = [3];
+    final session = _session(
+        log,
+        (_) => {
+              'banners': [
+                for (final id in ids)
+                  {
+                    'id': id,
+                    'imageUrl': '/site-images/$id.png',
+                    'alt': '배너 $id'
+                  }
+              ],
+              'seenPath': '/go/seen',
+            });
+    final reload = ValueNotifier(0);
+    addTearDown(reload.dispose);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: SiteBanners(
+                session: session, slot: 'HOME_TOP', reload: reload))));
+    await tester.pumpAndSettle();
+    expect(find.byType(InkWell), findsOneWidget);
+
+    ids = [3, 5];
+    reload.value++;
+    await tester.pumpAndSettle();
+    expect(find.byType(InkWell), findsNWidgets(2));
+    // 이미 센 배너는 다시 알리지 않습니다.
+    expect(log.where((line) => line.startsWith('POST')),
+        ['POST /go/seen?i=3', 'POST /go/seen?i=5']);
+
+    ids = [];
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(InkWell), findsNothing);
+    expect(log.where((line) => line.startsWith('GET /api/')), hasLength(3));
+  });
+
   testWidgets('배너: 노출을 이 기기에서 하루에 한 번만 알린다', (tester) async {
     SitePopups.store = _MemoryHidden();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
