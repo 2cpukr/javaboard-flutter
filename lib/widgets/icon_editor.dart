@@ -90,7 +90,7 @@ class _IconEditorState extends State<IconEditor> {
     final icon = _icon;
     if (icon == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    // 관리자가 이 회원의 아이콘을 막았으면 서버가 안내 문구를 줍니다(javaboard 0.5.59부터).
+    // 관리자가 이 회원의 아이콘을 막았으면 서버가 안내 문구를 줍니다.
     final banned = icon['banned'] as String?;
     final url = icon['iconUrl'] as String?;
     final height = (icon['height'] as num?)?.toDouble() ?? 20;
