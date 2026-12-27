@@ -207,15 +207,6 @@ void main() {
     for (final (screen, path, answer)
         in <(Widget Function(Session), String, Map<String, Object?>)>[
       (
-        (s) => PointsScreen(session: s),
-        '/api/v1/me/points',
-        {
-          'rows': [
-            {'description': '출석체크', 'time': at, 'delta': 10}
-          ]
-        }
-      ),
-      (
         (s) => MyReportsScreen(session: s),
         '/api/v1/me/reports',
         {
@@ -247,5 +238,24 @@ void main() {
           reason: path);
       expect(find.textContaining(':27'), findsNothing, reason: path);
     }
+  });
+
+  testWidgets('포인트 내역에는 날짜만 보인다', (tester) async {
+    phone(tester);
+    await show(
+        tester,
+        PointsScreen(
+            session: await sessionWith({
+          'GET /api/v1/me/points': {
+            'rows': [
+              {
+                'description': '출석체크',
+                'time': '2026-12-21 10:00:27',
+                'delta': 10
+              }
+            ]
+          }
+        })));
+    expect(find.text('2026-12-21'), findsOneWidget);
   });
 }

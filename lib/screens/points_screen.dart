@@ -87,7 +87,7 @@ class _PointsScreenState extends State<PointsScreen> {
             dense: true,
             title: Text('${row['description'] ?? row['type'] ?? ''}'),
             subtitle: Text(
-                '${noSeconds(row['time'])}${row['board'] == null ? '' : ' · ${row['board']}'}'),
+                '${dayOnly(row['time'])}${row['board'] == null ? '' : ' · ${row['board']}'}'),
             trailing: Text(
               '${delta > 0 ? '+' : ''}$delta',
               style: theme.textTheme.titleSmall?.copyWith(
