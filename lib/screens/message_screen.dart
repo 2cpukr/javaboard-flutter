@@ -10,6 +10,7 @@ import '../widgets/paged_list.dart';
 import '../widgets/report_dialog.dart';
 import '../widgets/word_text.dart';
 import 'message_write_screen.dart';
+import '../widgets/toast.dart';
 
 /// 쪽지 한 통 읽기. 아래 버튼으로 삭제·보관·답장, ⋮에서 신고와 보낸 회원 차단(차단 조건을 채울 때만)을
 /// 합니다.

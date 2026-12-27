@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import 'article_body.dart';
-import 'paged_list.dart';
+import 'toast.dart';
 
 /// 글·댓글·쪽지 신고 창. [path]는 신고 주소(.../articles/12/report 등). 신고 항목은 서버가 주고, "기타"는 사유를 꼭 적습니다.
 Future<void> showReportDialog(

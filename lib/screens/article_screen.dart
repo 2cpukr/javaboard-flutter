@@ -26,12 +26,14 @@ import '../widgets/site_banners.dart';
 import '../widgets/skin_panel.dart';
 import '../widgets/vote_buttons.dart';
 import '../widgets/word_text.dart';
+import '../widgets/write_wait.dart';
 import 'article_list_screen.dart';
 import 'article_write_screen.dart';
 import 'giveaway_form_screen.dart';
 import 'login_screen.dart';
 import 'poll_form_screen.dart';
 import 'relist.dart';
+import '../widgets/toast.dart';
 
 /// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
 /// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
@@ -171,6 +173,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
   bool get _canReport => widget.session.signedIn && (_board?.reports ?? false);
 
   Future<void> _write({int? replyTo, ArticleDetail? editing}) async {
+    if (editing == null &&
+        !await mayWrite(context, widget.session.api, widget.boardCode)) {
+      return;
+    }
+    if (!mounted) return;
     final id = await Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (_) => ArticleWriteScreen(
         session: widget.session,
@@ -292,6 +299,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   final _commentFocus = FocusNode();
 
+  /// 지금 새 댓글을 쓸 수 없으면 까닭과 언제부터인지. 쓰던 것이 있으면 칸을 닫지 않습니다(보낼 때 서버가 알림).
+  WriteWait? get _commentWait {
+    final wait = _article?.commentWait;
+    return wait == null || wait.over || _typed ? null : wait;
+  }
+
   /// 댓글 칸에 쓰던 것이 있는지. 있으면 버리기 전에 묻습니다.
   bool _typed = false;
 
@@ -302,6 +315,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
   /// 댓글 칸에서 [replyTo]에 답글을 쓰거나 [editing]을 고칩니다. 새 댓글로 쓰던 글은 답글로 이어지고,
   /// 고치던 글은 이어지지 않습니다.
   Future<void> _writeComment({Comment? replyTo, Comment? editing}) async {
+    if (editing == null) {
+      if (_commentWait case final wait?) return tellWait(context, wait);
+    }
     final keeps = _editing == null && editing == null;
     if (!keeps && !await _dropTyped() || !mounted) return;
     setState(() {
@@ -554,25 +570,27 @@ class _ArticleScreenState extends State<ArticleScreen> {
           ? null
           : !widget.session.signedIn
               ? null
-              : article.canComment
-                  ? CommentBox(
-                      key: ValueKey(_editing),
-                      focusNode: _commentFocus,
-                      replyTo: _replyTo,
-                      editing: _editing,
-                      secretChoice: _board?.secretComments ?? false,
-                      photos: _board?.commentPhotos ?? false,
-                      videos: _board?.commentVideos ?? false,
-                      maxLength: widget.session.maxCommentLength,
-                      onCancel: () => setState(() {
-                        _typed = _editing == null && _typed;
-                        _replyTo = null;
-                        _editing = null;
-                      }),
-                      onTyped: (typed) => setState(() => _typed = typed),
-                      onSend: _sendComment,
-                    )
-                  : null,
+              : article.canComment && _editing == null && _commentWait != null
+                  ? WriteWaitBox(_commentWait!, onOver: () => setState(() {}))
+                  : article.canComment
+                      ? CommentBox(
+                          key: ValueKey(_editing),
+                          focusNode: _commentFocus,
+                          replyTo: _replyTo,
+                          editing: _editing,
+                          secretChoice: _board?.secretComments ?? false,
+                          photos: _board?.commentPhotos ?? false,
+                          videos: _board?.commentVideos ?? false,
+                          maxLength: widget.session.maxCommentLength,
+                          onCancel: () => setState(() {
+                            _typed = _editing == null && _typed;
+                            _replyTo = null;
+                            _editing = null;
+                          }),
+                          onTyped: (typed) => setState(() => _typed = typed),
+                          onSend: _sendComment,
+                        )
+                      : null,
       body: _error != null
           ? Center(
               child: OpenFailure(_error!,

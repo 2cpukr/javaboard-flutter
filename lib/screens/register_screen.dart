@@ -9,6 +9,7 @@ import '../widgets/password_field.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/signup_agreement.dart';
 import '../widgets/social_sign_in.dart';
+import '../widgets/toast.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
 /// 앱은 만 14세 이상 확인을 더 묻습니다. 맨 위에는 SNS로 가입하는 아이콘이 있습니다.
@@ -183,15 +184,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // 비밀번호 관리자가 새 비밀번호를 저장할지 묻게 합니다.
       TextInput.finishAutofillContext();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.session.emailAwaited != null
-                ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
-                : '가입했습니다.',
-          ),
-        ),
-      );
+      toast(
+          context,
+          widget.session.emailAwaited != null
+              ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
+              : '가입했습니다.');
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) _refused(e);

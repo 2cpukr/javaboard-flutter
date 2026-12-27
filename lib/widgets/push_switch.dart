@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../push/push_alerts.dart';
+import 'toast.dart';
 
 /// 내 정보의 "푸시 알림" 켜기·끄기. 서버가 푸시를 보내지 않으면 보이지 않습니다.
 class PushSwitch extends StatefulWidget {
@@ -21,8 +22,7 @@ class _PushSwitchState extends State<PushSwitch> {
       await widget.push.enable(on);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        toast(context, '$e');
       }
     } finally {
       if (mounted) setState(() => _busy = false);

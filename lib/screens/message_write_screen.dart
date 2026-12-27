@@ -11,6 +11,7 @@ import '../widgets/error_bar.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/upload_toast.dart';
+import '../widgets/toast.dart';
 
 /// 쪽지 쓰기. 받는 사람은 닉네임을 한 명씩 확인해 넣거나 최근 주고받은 회원에서 고릅니다.
 /// 닉네임 메뉴에서 오면 [toKey](회원 공개 ID), 답장이면 [to](보낸 회원)와 [replyTo](쪽지 번호)를 줍니다.
@@ -120,10 +121,19 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         _photoMax = (json['photoMax'] as num?)?.toInt() ?? 0;
         _photoMaxBytes = (json['photoMaxBytes'] as num?)?.toInt() ?? 0;
       });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      // 지금 보낼 수 없으면(가입 뒤 기다림, 하루 한도) 다 쓴 뒤가 아니라 여기서 알립니다.
+      setState(() => e.statusCode == 429 && !_typed
+          ? _refusal = e.message
+          : _error = e.message);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     }
   }
+
+  /// 지금은 쪽지를 보낼 수 없는 까닭. 있으면 쓰는 칸 대신 보입니다.
+  String? _refusal;
 
   final _once = RequestKey();
 
@@ -304,75 +314,85 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
         appBar: AppBar(
           title: Text(widget.replyTo != null ? '답장' : '쪽지 쓰기'),
           actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(
-                  onPressed: _busy || _adding ? null : _send,
-                  child: const Text('보내기')),
-            ),
+            if (_refusal == null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilledButton(
+                    onPressed: _busy || _adding ? null : _send,
+                    child: const Text('보내기')),
+              ),
           ],
         ),
-        body: Column(children: [
-          // 보내기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
-          if (_error != null) ErrorBar(_error!),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (answer)
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: '받는 사람  ', style: theme.textTheme.bodySmall),
-                    TextSpan(
-                        text: _names.join(', '),
-                        style: theme.textTheme.bodyLarge),
-                  ]))
-                else
-                  ..._recipients(theme),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _title,
-                  focusNode: _titleFocus,
-                  decoration: const InputDecoration(label: RequiredLabel('제목')),
-                  textInputAction: TextInputAction.next,
-                  // 사이에 있는 "이전 내용 가져오기"로 가지 않고 바로 내용으로.
-                  onEditingComplete: _contentFocus.requestFocus,
-                ),
-                if (_quote.isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _quoted ? null : _putQuote,
-                      child: const Text('이전 내용 가져오기'),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 12),
-                TextField(
-                  controller: _content,
-                  focusNode: _contentFocus,
-                  minLines: 8,
-                  maxLines: null,
-                  decoration: InputDecoration(
-                    label: const RequiredLabel('내용'),
-                    alignLabelWithHint: true,
-                    border: const OutlineInputBorder(),
-                    counterText: max > 0 ? '$length / $max' : null,
-                    counterStyle: max > 0 && length > max
-                        ? TextStyle(color: theme.colorScheme.error)
-                        : null,
+        body: _refusal != null
+            ? Center(
+                child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(_refusal!, textAlign: TextAlign.center)))
+            : Column(children: [
+                // 보내기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
+                if (_error != null) ErrorBar(_error!),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (answer)
+                        Text.rich(TextSpan(children: [
+                          TextSpan(
+                              text: '받는 사람  ',
+                              style: theme.textTheme.bodySmall),
+                          TextSpan(
+                              text: _names.join(', '),
+                              style: theme.textTheme.bodyLarge),
+                        ]))
+                      else
+                        ..._recipients(theme),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _title,
+                        focusNode: _titleFocus,
+                        decoration:
+                            const InputDecoration(label: RequiredLabel('제목')),
+                        textInputAction: TextInputAction.next,
+                        // 사이에 있는 "이전 내용 가져오기"로 가지 않고 바로 내용으로.
+                        onEditingComplete: _contentFocus.requestFocus,
+                      ),
+                      if (_quote.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _quoted ? null : _putQuote,
+                            child: const Text('이전 내용 가져오기'),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 12),
+                      TextField(
+                        controller: _content,
+                        focusNode: _contentFocus,
+                        minLines: 8,
+                        maxLines: null,
+                        decoration: InputDecoration(
+                          label: const RequiredLabel('내용'),
+                          alignLabelWithHint: true,
+                          border: const OutlineInputBorder(),
+                          counterText: max > 0 ? '$length / $max' : null,
+                          counterStyle: max > 0 && length > max
+                              ? TextStyle(color: theme.colorScheme.error)
+                              : null,
+                        ),
+                      ),
+                      if (_photoMax > 0) ..._photoRows(),
+                      if (_notice.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child:
+                              Text(_notice, style: theme.textTheme.bodySmall),
+                        ),
+                      const RequiredNote(),
+                    ],
                   ),
                 ),
-                if (_photoMax > 0) ..._photoRows(),
-                if (_notice.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(_notice, style: theme.textTheme.bodySmall),
-                  ),
-                const RequiredNote(),
-              ],
-            ),
-          ),
-        ]),
+              ]),
       ),
     );
   }

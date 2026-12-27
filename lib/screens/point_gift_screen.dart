@@ -4,8 +4,8 @@ import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../widgets/member_blocks.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/toast.dart';
 
 /// 포인트 선물하기(웹의 /my/points/gift와 같음): 받는 회원 닉네임, 선물할 포인트, 메시지(선택).
 /// 입력하는 동안 "받는 회원 +N점, 내 포인트 −M점(수수료·쪽지 포함)"을 보이고 모자라면 빨간 글씨.

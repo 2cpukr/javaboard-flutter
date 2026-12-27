@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'auth/session.dart';
 import 'push/push_config.dart';
+import 'widgets/toast.dart';
 
 /// 서버 주소는 빌드할 때 정합니다:
 /// flutter build apk --dart-define=API_BASE_URL=https://example.com
@@ -56,15 +57,27 @@ class JavaboardConfig {
   /// 푸시 알림(Firebase) 값. 기본은 빌드할 때 넣은 값이고, 없으면 푸시 없이 동작합니다.
   final PushConfig push;
 
-  /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로입니다(테마가 따로 정했으면 그 값을 씀).
+  /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로이고, 짧은 알림(SnackBar)은 웹의 알림과 같은 상자입니다
+  /// (테마가 따로 정했으면 그 값을 씀).
   ThemeData get themeOrDefault {
     final theme = this.theme ??
         ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true);
     final top = theme.appBarTheme;
+    final note = theme.snackBarTheme;
     return theme.copyWith(
         appBarTheme: top.copyWith(
             backgroundColor: top.backgroundColor ?? theme.colorScheme.surface,
             surfaceTintColor: top.surfaceTintColor ?? Colors.transparent,
-            scrolledUnderElevation: top.scrolledUnderElevation ?? 0));
+            scrolledUnderElevation: top.scrolledUnderElevation ?? 0),
+        snackBarTheme: note.copyWith(
+            behavior: note.behavior ?? SnackBarBehavior.floating,
+            backgroundColor: note.backgroundColor ?? noticeColor,
+            contentTextStyle: note.contentTextStyle ??
+                (theme.textTheme.bodyMedium ?? const TextStyle())
+                    .copyWith(color: Colors.white, fontSize: 14, height: 1.5),
+            actionTextColor: note.actionTextColor ?? Colors.white,
+            shape: note.shape ??
+                RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8))));
   }
 }

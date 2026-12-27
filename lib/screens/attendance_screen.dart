@@ -5,6 +5,7 @@ import '../widgets/article_body.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
 import 'login_screen.dart';
+import '../widgets/toast.dart';
 
 /// 출석체크: 달력, 오늘 출석하기(덕담·가위바위보), 방법, 이번 주 순위, 고른 날의 출석 목록.
 class AttendanceScreen extends StatefulWidget {

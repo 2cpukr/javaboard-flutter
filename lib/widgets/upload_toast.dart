@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'toast.dart';
+
 /// 파일을 올리는 동안 화면 아래 가운데에 떠 있는 진행 표시입니다(웹의 토스트와 같은 모양).
 /// [show]로 띄우고, [update]로 보낸 크기를 알리고, 끝나면 [close]로 지웁니다.
 class UploadToast {
@@ -80,7 +82,7 @@ class _UploadToastBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF0F172A),
+      color: noticeColor,
       elevation: 6,
       borderRadius: BorderRadius.circular(8),
       child: ConstrainedBox(

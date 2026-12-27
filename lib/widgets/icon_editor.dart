@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../photo_fit.dart';
 import '../photo_pick.dart';
+import 'toast.dart';
 
 /// 내 닉네임 아이콘(GET·POST·DELETE /api/v1/me/icon).
 /// 관리자가 아이콘 기능을 끄면 404라 칸 전체를 숨깁니다.
@@ -65,8 +66,7 @@ class _IconEditorState extends State<IconEditor> {
     } catch (e) {
       // 서버의 거절 문구(형식, 크기 등)를 그대로 보여 줍니다.
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        toast(context, '$e');
       }
     } finally {
       if (mounted) setState(() => _busy = false);

@@ -14,6 +14,7 @@ import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/post_notice.dart';
 import '../widgets/upload_toast.dart';
+import '../widgets/toast.dart';
 
 /// 편집기로 쓴 본문: 서버에 보낼 문서, 그 글자, 앱에서 미리 보일 HTML.
 class EditorText {

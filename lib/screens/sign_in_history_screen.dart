@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/toast.dart';
 
 /// 로그인 기록: 최근 90일의 로그인과 내 계정으로 실패한 시도(새것부터), 다른 기기 모두 로그아웃.
 class SignInHistoryScreen extends StatelessWidget {
