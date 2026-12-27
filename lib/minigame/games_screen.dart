@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../widgets/open_failure.dart';
+import 'game_models.dart';
 import 'snail_screen.dart';
 
 /// 앱이 화면을 가진 미니 게임(게임 열쇠 → 화면). 새 게임은 서버 API와 함께 여기에 한 줄 더합니다.

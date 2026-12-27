@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import 'confirm.dart';
 import 'error_bar.dart';
-import 'paged_list.dart';
 import 'required_mark.dart';
 
 /// 투표·나눔 만들기처럼 위에 보내기 버튼이 있는 긴 입력 화면. 쓰던 것이 있으면 나갈 때 묻고,

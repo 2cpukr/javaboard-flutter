@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../board/feed_row.dart';
+import '../widgets/confirm.dart';
 import '../widgets/count_tab.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/toast.dart';
+import 'app_notification.dart';
 import 'destination.dart';
 
 /// 알림 목록(새것부터, 스크롤하면 더 불러오기). 누르면 읽음으로 바꾸고 그 댓글이나 화면을 엽니다.

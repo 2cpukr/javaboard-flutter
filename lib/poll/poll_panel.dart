@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../widgets/paged_list.dart';
+import '../widgets/confirm.dart';
+import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 
 /// 글의 투표: 항목을 골라 투표하고, 공개되는 결과(표 수·비율)를 봅니다.
@@ -100,66 +101,49 @@ class _PollPanelState extends State<PollPanel> {
     final max = (_poll['maxChoices'] as num?)?.toInt() ?? 1;
     final options =
         ((_poll['options'] as List?) ?? const []).cast<Map<String, dynamic>>();
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            const Icon(Icons.how_to_vote_outlined, size: 20),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text('${_poll['title'] ?? '투표'}',
-                  style: theme.textTheme.titleSmall),
-            ),
-            Text('${_poll['stateLabel'] ?? ''}',
-                style: theme.textTheme.labelMedium),
-          ]),
-          Text(
-            '${_poll['endsAt'] == null ? '' : '마감 ${_poll['endsAt']} · '}'
-            '참여 ${_poll['voters'] ?? 0}명'
-            '${max > 1 ? ' · $max개까지 고를 수 있음' : ''}',
-            style: theme.textTheme.bodySmall,
+    return PanelBox(
+      icon: Icons.how_to_vote_outlined,
+      title: '${_poll['title'] ?? '투표'}',
+      state: '${_poll['stateLabel'] ?? ''}',
+      children: [
+        Text(
+          '${_poll['endsAt'] == null ? '' : '마감 ${_poll['endsAt']} · '}'
+          '참여 ${_poll['voters'] ?? 0}명'
+          '${max > 1 ? ' · $max개까지 고를 수 있음' : ''}',
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 4),
+        for (final option in options)
+          _option(theme, option, canVote, shown, max),
+        if ('${_poll['visibilityNote'] ?? ''}'.isNotEmpty)
+          Text('${_poll['visibilityNote']}', style: theme.textTheme.bodySmall),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_message!, style: theme.textTheme.bodySmall),
           ),
-          const SizedBox(height: 4),
-          for (final option in options)
-            _option(theme, option, canVote, shown, max),
-          if ('${_poll['visibilityNote'] ?? ''}'.isNotEmpty)
-            Text('${_poll['visibilityNote']}',
-                style: theme.textTheme.bodySmall),
-          if (_message != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(_message!, style: theme.textTheme.bodySmall),
+        if (canVote)
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: _busy || _picked.isEmpty ? null : _vote,
+              child: const Text('투표하기'),
             ),
-          if (canVote)
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _busy || _picked.isEmpty ? null : _vote,
-                child: const Text('투표하기'),
-              ),
-            ),
-          Wrap(spacing: 8, children: [
-            if (_poll['canEdit'] == true && widget.onEdit != null)
-              OutlinedButton(
-                  onPressed: _busy ? null : widget.onEdit,
-                  child:
-                      Text(_poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
-            if (_poll['canClose'] == true)
-              OutlinedButton(
-                  onPressed: _busy ? null : _close, child: const Text('지금 마감')),
-            if (_poll['canDelete'] == true)
-              OutlinedButton(
-                  onPressed: _busy ? null : _delete,
-                  child: const Text('투표 삭제')),
-          ]),
-        ],
-      ),
+          ),
+        Wrap(spacing: 8, children: [
+          if (_poll['canEdit'] == true && widget.onEdit != null)
+            OutlinedButton(
+                onPressed: _busy ? null : widget.onEdit,
+                child:
+                    Text(_poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
+          if (_poll['canClose'] == true)
+            OutlinedButton(
+                onPressed: _busy ? null : _close, child: const Text('지금 마감')),
+          if (_poll['canDelete'] == true)
+            OutlinedButton(
+                onPressed: _busy ? null : _delete, child: const Text('투표 삭제')),
+        ]),
+      ],
     );
   }
 

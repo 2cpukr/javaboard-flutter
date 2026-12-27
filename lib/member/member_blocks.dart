@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
-import '../widgets/paged_list.dart';
+import '../widgets/confirm.dart';
+import '../widgets/shown_values.dart';
 
 /// 지금 차단할 수 있는지(GET /api/v1/messages/blocks/allowed, 웹의 차단 규칙과 같음).
 class BlockCheck {
@@ -47,12 +48,6 @@ class BlockCheck {
     }
   }
 }
-
-/// 1,000처럼 세 자리마다 쉼표.
-String commas(num value) => value
-    .toInt()
-    .toString()
-    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 /// 차단해도 되는지 묻습니다(포인트가 빠지면 그 점수도 알림).
 Future<bool> confirmBlock(BuildContext context, String name, int cost) =>

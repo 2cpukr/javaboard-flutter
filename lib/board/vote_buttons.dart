@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/toast.dart';
+import 'article_models.dart';
 
 /// 글 아래 추천·비추천 버튼(웹과 같은 규칙: 같은 것을 다시 누르면 취소, 다른 것이면 바꿈).
 ///

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../auth/email_awaited.dart';
 import '../auth/session.dart';
 import '../notification/push_switch.dart';
@@ -15,6 +14,7 @@ import 'bio_screen.dart';
 import 'blocks_screen.dart';
 import 'consent_tiles.dart';
 import 'consents_screen.dart';
+import 'member_models.dart';
 import 'my_activity_screen.dart';
 import 'sign_in_history_screen.dart';
 

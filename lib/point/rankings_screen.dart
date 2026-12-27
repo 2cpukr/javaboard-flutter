@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../board/feed_row.dart';
+import '../member/member_models.dart';
 import '../member/member_name.dart';
 import '../widgets/open_failure.dart';
 

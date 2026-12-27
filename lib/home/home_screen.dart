@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../attendance/attendance_screen.dart';
 import '../auth/session.dart';
 import '../board/article_list_screen.dart';
+import '../board/article_models.dart';
+import '../board/board_models.dart';
 import '../board/feed_row.dart';
 import '../board/search_screen.dart';
 import '../config.dart';

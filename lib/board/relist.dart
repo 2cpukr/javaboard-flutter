@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../editor/article_write_screen.dart';
 import '../widgets/toast.dart';
+import 'article_models.dart';
 import 'article_screen.dart';
+import 'board_models.dart';
 
 /// 중고장터의 끝난 글을 다시 올립니다: 지난 글로 채운 글쓰기를 열고, 올리면 새 글을 엽니다.
 /// 지금 올릴 수 없으면(이미 올림, 간격이 안 지남) 까닭을 알립니다. 새 글을 올렸으면 true.

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/toast.dart';
+import 'board_models.dart';
 
 /// 글쓰기를 열기 전에: 아직 쓸 수 없으면 까닭과 언제부터인지 알리고 false.
 /// 묻지 못하면(연결 끊김 등) 막지 않습니다. 쓸 수 있는지는 올릴 때 서버가 다시 봅니다.

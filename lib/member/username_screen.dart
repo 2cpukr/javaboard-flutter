@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../auth/owner_check.dart';
 import '../auth/session.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/submitting.dart';
 
 /// 아이디 바꾸기: SNS로 가입할 때 자동으로 만들어진 아이디를 한 번 바꿉니다. 웹처럼 본인 확인이
 /// 필요합니다(비밀번호가 있으면 비밀번호로, 없으면 [OwnerCheck]). 바꾸면 true로 닫힙니다.
@@ -31,14 +32,12 @@ class UsernameScreen extends StatefulWidget {
   State<UsernameScreen> createState() => _UsernameScreenState();
 }
 
-class _UsernameScreenState extends State<UsernameScreen> {
+class _UsernameScreenState extends State<UsernameScreen> with Submitting {
   final _username = TextEditingController();
   final _password = TextEditingController();
 
   /// 본인 확인을 마치고 받은 티켓(10분, 한 번). 아이디가 거절되면 그대로 다시 씁니다.
   String? _ticket;
-  String? _error;
-  bool _busy = false;
 
   ApiClient get _api => widget.session.api;
 
@@ -51,22 +50,7 @@ class _UsernameScreenState extends State<UsernameScreen> {
     super.dispose();
   }
 
-  /// 요청 하나를 보내고, 실패하면 이유를 버튼 위에 보여 줍니다.
-  Future<void> _run(Future<void> Function() request) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await request();
-    } catch (e) {
-      _error = '$e';
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _save() => _run(() async {
+  Future<void> _save() => submit(() async {
         try {
           final view = await _api.put('/api/v1/me/username', {
             'username': _username.text.trim(),
@@ -124,7 +108,7 @@ class _UsernameScreenState extends State<UsernameScreen> {
                 session: widget.session,
                 onTicket: (ticket) => setState(() {
                   _ticket = ticket;
-                  _error = null;
+                  error = null;
                 }),
                 links: widget.links,
                 openBrowser: widget.openBrowser,
@@ -132,15 +116,10 @@ class _UsernameScreenState extends State<UsernameScreen> {
             else
               const OwnerChecked(),
           ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: theme.colorScheme.error)),
-            ),
+          if (error != null) ErrorText(error!),
           const RequiredNote(padding: EdgeInsets.only(top: 16, bottom: 8)),
           FilledButton(
-            onPressed: _busy || !_confirmed ? null : _save,
+            onPressed: busy || !_confirmed ? null : _save,
             child: const Text('아이디 바꾸기'),
           ),
         ],

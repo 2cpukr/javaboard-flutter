@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../widgets/paged_list.dart';
+import '../widgets/confirm.dart';
+import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 import 'ladder_board.dart';
 
@@ -91,75 +92,56 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         .map((w) => '${(w as Map)['name']}')
         .toList();
     final ladder = _ladder;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(ladder == null ? Icons.card_giftcard : Icons.stairs_outlined,
-                size: 20),
-            const SizedBox(width: 6),
-            Expanded(
-                child: Text(
-                    ladder == null
-                        ? '나눔 · ${_giveaway['methodLabel'] ?? ''}'
-                        : '사다리 타기',
-                    style: theme.textTheme.titleSmall)),
-            Text('${_giveaway['stateLabel'] ?? ''}',
-                style: theme.textTheme.labelMedium),
-          ]),
+    return PanelBox(
+      icon: ladder == null ? Icons.card_giftcard : Icons.stairs_outlined,
+      title:
+          ladder == null ? '나눔 · ${_giveaway['methodLabel'] ?? ''}' : '사다리 타기',
+      state: '${_giveaway['stateLabel'] ?? ''}',
+      children: [
+        const SizedBox(height: 4),
+        Text(
+            '${_giveaway['winners'] ?? 0}명 · 신청 ${_giveaway['applicants'] ?? 0}명'
+            '${_giveaway['endsAt'] == null ? '' : ' · 마감 ${_giveaway['endsAt']}'}',
+            style: small),
+        if (_cost > 0) Text('당첨 시 $_cost점 차감, 미당첨 시 $_loserFee점', style: small),
+        for (final condition in (_giveaway['conditions'] as List?) ?? const [])
+          Text('· $condition', style: small),
+        if (ladder != null) ...[
           const SizedBox(height: 4),
-          Text(
-              '${_giveaway['winners'] ?? 0}명 · 신청 ${_giveaway['applicants'] ?? 0}명'
-              '${_giveaway['endsAt'] == null ? '' : ' · 마감 ${_giveaway['endsAt']}'}',
-              style: small),
-          if (_cost > 0)
-            Text('당첨 시 $_cost점 차감, 미당첨 시 $_loserFee점', style: small),
-          for (final condition
-              in (_giveaway['conditions'] as List?) ?? const [])
-            Text('· $condition', style: small),
-          if (ladder != null) ...[
-            const SizedBox(height: 4),
-            Text('결과: ${ladder.results.join(' · ')}'),
-            if (ladder.drawn) LadderBoard(ladder, key: ObjectKey(ladder)),
-          ] else if (winners.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('당첨: ${winners.join(', ')}'),
-            ),
-          if (ladder != null && ladder.drawn)
-            const SizedBox.shrink()
-          else if (_giveaway['won'] == true)
-            Text('축하합니다! 당첨되었습니다.',
-                style: TextStyle(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600))
-          else if (_giveaway['applied'] == true)
-            Text(ladder == null ? '신청했습니다.' : '사다리 타기에 참가했습니다.', style: small),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Wrap(spacing: 8, children: [
-              if (_giveaway['canCancel'] == true)
-                OutlinedButton(
-                    onPressed: _busy ? null : () => _send('cancel'),
-                    child: Text(ladder == null ? '나눔 취소' : '사다리 취소')),
-              if (_giveaway['canApply'] == true)
-                FilledButton(
-                    onPressed: _busy ? null : () => _send('apply'),
-                    child: Text(ladder == null ? '신청' : '사다리 참가'))
-              else if (_giveaway['canWithdraw'] == true)
-                OutlinedButton(
-                    onPressed: _busy ? null : () => _send('withdraw'),
-                    child: const Text('신청 취소')),
-            ]),
+          Text('결과: ${ladder.results.join(' · ')}'),
+          if (ladder.drawn) LadderBoard(ladder, key: ObjectKey(ladder)),
+        ] else if (winners.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('당첨: ${winners.join(', ')}'),
           ),
-        ],
-      ),
+        if (ladder != null && ladder.drawn)
+          const SizedBox.shrink()
+        else if (_giveaway['won'] == true)
+          Text('축하합니다! 당첨되었습니다.',
+              style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600))
+        else if (_giveaway['applied'] == true)
+          Text(ladder == null ? '신청했습니다.' : '사다리 타기에 참가했습니다.', style: small),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(spacing: 8, children: [
+            if (_giveaway['canCancel'] == true)
+              OutlinedButton(
+                  onPressed: _busy ? null : () => _send('cancel'),
+                  child: Text(ladder == null ? '나눔 취소' : '사다리 취소')),
+            if (_giveaway['canApply'] == true)
+              FilledButton(
+                  onPressed: _busy ? null : () => _send('apply'),
+                  child: Text(ladder == null ? '신청' : '사다리 참가'))
+            else if (_giveaway['canWithdraw'] == true)
+              OutlinedButton(
+                  onPressed: _busy ? null : () => _send('withdraw'),
+                  child: const Text('신청 취소')),
+          ]),
+        ),
+      ],
     );
   }
 }

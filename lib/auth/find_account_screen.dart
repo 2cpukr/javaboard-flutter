@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/submitting.dart';
 import 'session.dart';
 
 /// 아이디 찾기·비밀번호 찾기. 가입한 이메일로 아이디나 비밀번호를 다시 정하는 주소를
@@ -17,12 +18,10 @@ class FindAccountScreen extends StatefulWidget {
   State<FindAccountScreen> createState() => _FindAccountScreenState();
 }
 
-class _FindAccountScreenState extends State<FindAccountScreen> {
+class _FindAccountScreenState extends State<FindAccountScreen> with Submitting {
   final _username = TextEditingController();
   final _email = TextEditingController();
-  bool _busy = false;
   bool _sent = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -32,11 +31,7 @@ class _FindAccountScreenState extends State<FindAccountScreen> {
   }
 
   Future<void> _submit() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
+    await submit(() async {
       await widget.session.api.post(
         widget.password
             ? '/api/v1/auth/find-password'
@@ -47,11 +42,7 @@ class _FindAccountScreenState extends State<FindAccountScreen> {
         },
       );
       if (mounted) setState(() => _sent = true);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
@@ -106,15 +97,10 @@ class _FindAccountScreenState extends State<FindAccountScreen> {
                   autofillHints: const [AutofillHints.email],
                   onSubmitted: (_) => _submit(),
                 ),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!,
-                        style: TextStyle(color: theme.colorScheme.error)),
-                  ),
+                if (error != null) ErrorText(error!),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: _busy ? null : _submit,
+                  onPressed: busy ? null : _submit,
                   child: Text(what),
                 ),
               ],

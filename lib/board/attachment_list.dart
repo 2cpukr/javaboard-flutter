@@ -4,8 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/toast.dart';
+import 'article_models.dart';
 
 /// 받은 파일을 기기에 저장합니다(저장할 곳을 고르는 창이 뜸). 취소하면 false.
 typedef SaveFile = Future<bool> Function(String name, Uint8List bytes);

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../photo/auth_image.dart';
 import '../widgets/linked_text.dart';
+import 'article_models.dart';
 import 'post_notice.dart';
 import 'rich_body.dart';
 
