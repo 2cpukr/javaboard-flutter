@@ -8,11 +8,11 @@ import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/auth/session.dart';
-import 'package:javaboard_app/screens/article_write_screen.dart';
-import 'package:javaboard_app/screens/editor_screen.dart';
-import 'package:javaboard_app/widgets/editor_web.dart';
+import 'package:javaboard_app/board/post_notice.dart';
+import 'package:javaboard_app/editor/article_write_screen.dart';
+import 'package:javaboard_app/editor/editor_screen.dart';
+import 'package:javaboard_app/editor/editor_web.dart';
 import 'package:javaboard_app/widgets/form_parts.dart';
-import 'package:javaboard_app/widgets/post_notice.dart';
 
 import '../support/photos.dart';
 

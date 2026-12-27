@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/home/site_banners.dart';
+import 'package:javaboard_app/home/site_popups.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/widgets/site_banners.dart';
-import 'package:javaboard_app/widgets/site_popups.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
       body == null ? const [] : utf8.encode(jsonEncode(body)),

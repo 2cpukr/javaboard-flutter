@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/comment_box.dart';
+import 'package:javaboard_app/board/comment_media.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/widgets/auth_image.dart';
-import 'package:javaboard_app/widgets/comment_box.dart';
-import 'package:javaboard_app/widgets/comment_media.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
 
 import '../support/photos.dart';
 

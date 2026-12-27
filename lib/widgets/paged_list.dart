@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../just_edited.dart';
+import '../board/just_edited.dart';
 import 'open_failure.dart';
 
 /// 서버가 준 한 페이지: 줄 목록과 지금·전체 페이지.

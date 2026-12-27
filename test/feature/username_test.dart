@@ -7,8 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/account_screen.dart';
-import 'package:javaboard_app/screens/username_screen.dart';
+import 'package:javaboard_app/member/account_screen.dart';
+import 'package:javaboard_app/member/username_screen.dart';
 
 import '../support/fake_server.dart';
 

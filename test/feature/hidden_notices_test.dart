@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/hidden_notices.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/hidden_notices.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/widgets/slashed_icon.dart';
 
 import '../support/fake_server.dart';

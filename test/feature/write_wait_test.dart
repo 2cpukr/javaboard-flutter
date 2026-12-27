@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/article_write_screen.dart';
-import 'package:javaboard_app/screens/message_write_screen.dart';
+import 'package:javaboard_app/message/message_write_screen.dart';
 
 import '../support/fake_server.dart';
 

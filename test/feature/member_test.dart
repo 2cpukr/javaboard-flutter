@@ -4,19 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/account_screen.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/blocks_screen.dart';
-import 'package:javaboard_app/screens/message_screen.dart';
-import 'package:javaboard_app/screens/message_write_screen.dart';
-import 'package:javaboard_app/screens/messages_screen.dart';
-import 'package:javaboard_app/screens/my_activity_screen.dart';
-import 'package:javaboard_app/screens/point_gift_screen.dart';
-import 'package:javaboard_app/screens/points_screen.dart';
-import 'package:javaboard_app/widgets/member_menu.dart';
-import 'package:javaboard_app/screens/rankings_screen.dart';
+import 'package:javaboard_app/member/account_screen.dart';
+import 'package:javaboard_app/member/blocks_screen.dart';
+import 'package:javaboard_app/member/member_menu.dart';
+import 'package:javaboard_app/member/my_activity_screen.dart';
+import 'package:javaboard_app/message/message_screen.dart';
+import 'package:javaboard_app/message/message_write_screen.dart';
+import 'package:javaboard_app/message/messages_screen.dart';
+import 'package:javaboard_app/point/point_gift_screen.dart';
+import 'package:javaboard_app/point/points_screen.dart';
+import 'package:javaboard_app/point/rankings_screen.dart';
 
 http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
       body == null ? const [] : utf8.encode(jsonEncode(body)),

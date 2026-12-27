@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/ai_apps_screen.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/bio_screen.dart';
-import 'package:javaboard_app/screens/my_profile_screen.dart';
-import 'package:javaboard_app/widgets/auth_image.dart';
+import 'package:javaboard_app/member/ai_apps_screen.dart';
+import 'package:javaboard_app/member/bio_screen.dart';
+import 'package:javaboard_app/member/my_profile_screen.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
 
 import '../support/fake_server.dart';
 

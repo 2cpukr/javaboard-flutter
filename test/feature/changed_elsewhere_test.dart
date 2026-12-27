@@ -4,34 +4,34 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/search_screen.dart';
+import 'package:javaboard_app/editor/article_write_screen.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/account_screen.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/article_write_screen.dart';
-import 'package:javaboard_app/screens/bio_screen.dart';
-import 'package:javaboard_app/screens/consents_screen.dart';
-import 'package:javaboard_app/screens/home_shell.dart';
-import 'package:javaboard_app/screens/my_activity_screen.dart';
-import 'package:javaboard_app/screens/poll_form_screen.dart';
-import 'package:javaboard_app/screens/search_screen.dart';
+import 'package:javaboard_app/member/account_screen.dart';
+import 'package:javaboard_app/member/bio_screen.dart';
+import 'package:javaboard_app/member/consents_screen.dart';
+import 'package:javaboard_app/member/my_activity_screen.dart';
+import 'package:javaboard_app/poll/poll_form_screen.dart';
 
 import '../support/fake_server.dart';
 
 /// 서버에 저장된 값을 고치는(PUT) 곳과, 앱에 남은 옛 값이 PC에서 그사이 저장한 것을 되돌리지 않는 까닭.
 const _savers = {
-  'push/push_alerts.dart': '누른 스위치 하나만 보냄',
-  'screens/account_screen.dart': '저장하기 전에 다시 받아, 고치지 않은 칸은 지금 값으로 보냄',
-  'screens/ai_apps_screen.dart': '누른 스위치 하나만 보냄',
-  'screens/article_list_screen.dart': '한 줄을 다시 받아 엶',
-  'screens/article_screen.dart': '댓글을 다시 받아 엶. 스크랩은 누른 것만 보냄',
-  'screens/article_write_screen.dart': '글 화면이 글을 다시 받아 엶',
-  'screens/bio_screen.dart': '저장하기 전에 다시 받아, 고치지 않은 칸은 지금 값으로 보냄',
-  'screens/consents_screen.dart': '열 때의 값도 보내, 서버가 바꾼 항목만 저장함',
-  'screens/poll_form_screen.dart': '받은 표시(shown)도 보내, 그사이 바뀌었으면 서버가 거절함',
-  'screens/username_screen.dart': '한 번만 바꿀 수 있음',
-  'widgets/skin_panel.dart': '고른 거래 상태 하나만 보냄',
-  'widgets/vote_buttons.dart': '누른 추천 하나만 보냄',
+  'board/article_list_screen.dart': '한 줄을 다시 받아 엶',
+  'board/article_screen.dart': '댓글을 다시 받아 엶. 스크랩은 누른 것만 보냄',
+  'board/skin_panel.dart': '고른 거래 상태 하나만 보냄',
+  'board/vote_buttons.dart': '누른 추천 하나만 보냄',
+  'editor/article_write_screen.dart': '글 화면이 글을 다시 받아 엶',
+  'member/account_screen.dart': '저장하기 전에 다시 받아, 고치지 않은 칸은 지금 값으로 보냄',
+  'member/ai_apps_screen.dart': '누른 스위치 하나만 보냄',
+  'member/bio_screen.dart': '저장하기 전에 다시 받아, 고치지 않은 칸은 지금 값으로 보냄',
+  'member/consents_screen.dart': '열 때의 값도 보내, 서버가 바꾼 항목만 저장함',
+  'member/username_screen.dart': '한 번만 바꿀 수 있음',
+  'poll/poll_form_screen.dart': '받은 표시(shown)도 보내, 그사이 바뀌었으면 서버가 거절함',
+  'notification/push_alerts.dart': '누른 스위치 하나만 보냄',
 };
 
 /// PC에서 바꾼 뒤 앱에서 고치기: 앱에 남은 옛 값이 PC에서 그사이 저장한 것을 되돌리지 않습니다. 앱에서 고친 글은

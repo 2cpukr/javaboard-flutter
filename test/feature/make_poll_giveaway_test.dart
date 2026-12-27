@@ -6,11 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/api/token_store.dart';
-import 'package:javaboard_app/screens/giveaway_form_screen.dart';
-import 'package:javaboard_app/screens/poll_form_screen.dart';
+import 'package:javaboard_app/giveaway/giveaway_form_screen.dart';
+import 'package:javaboard_app/giveaway/giveaway_panel.dart';
+import 'package:javaboard_app/poll/poll_form_screen.dart';
+import 'package:javaboard_app/poll/poll_panel.dart';
 import 'package:javaboard_app/widgets/form_parts.dart';
-import 'package:javaboard_app/widgets/giveaway_panel.dart';
-import 'package:javaboard_app/widgets/poll_panel.dart';
 
 /// 기능: 내 글에 투표·나눔·사다리를 만들고, 고치고, 마감하고, 지우고, 취소합니다.
 void main() {

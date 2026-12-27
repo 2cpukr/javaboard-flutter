@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:javaboard_app/auth/login_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/read_posts.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/read_posts.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/login_screen.dart';
 
 import '../support/fake_server.dart';
 import '../support/main_screens.dart';
