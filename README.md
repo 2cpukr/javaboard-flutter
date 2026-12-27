@@ -124,7 +124,7 @@ SNS 로그인을 쓰려면 브라우저가 앱으로 돌아올 주소(`javaboard
 - 내 정보 > AI(사이트가 열었을 때만): 내 AI를 연결하는 세 단계(주소 복사, Claude·ChatGPT의 추가 화면 열기, 허락), 연결한 AI 끊기, 내 글을 AI에게 보이지 않기
 - 관리자가 아이콘·프로필 기능을 끄면(서버 404) 해당 칸을 숨기고, 둘 다 끄면 메뉴도 숨김
 - 입력 폼: 필수 칸은 이름 옆 빨간 `*`, 폼 아래(회원가입은 칸 위)에 "* 표시는 필수 입력" 안내 한 줄(웹과 같은 규칙)
-- 회원가입: 칸 밑에 규칙이 있고, 칸을 떠나거나 "가입하기"를 누르면 앱이 서버가 준 규칙(`GET /api/v1/auth/register`)으로 먼저 보아 틀린 자리에 이유를 보이고 보내지 않음. 비밀번호는 글자가 보이는 한 칸(눈 단추로 가림, 사이트가 눈 단추를 껐으면 확인 칸까지 두 칸), 아이디는 영문 자판, 키보드의 "다음"은 다음 칸으로. 웹 가입과 같은 약관(전체 동의, 만 14세 이상, 약관 "보기"는 웹 약관 화면), 마케팅에 동의하면 받을 방법 고르기
+- 회원가입: 칸 밑에 규칙이 있고, 칸을 떠나거나 "가입하기"를 누르면 앱이 서버가 준 규칙(`GET /api/v1/auth/register`)으로 먼저 보아 틀린 자리에 이유를 보이고 보내지 않음. 비밀번호는 글자가 보이는 한 칸(눈 단추로 가림, 사이트가 눈 단추를 껐으면 확인 칸까지 두 칸), 아이디는 영문 자판, 키보드의 "다음"은 다음 칸으로. 웹 가입과 같은 약관(전체 동의, 만 14세 이상, 약관 "보기"는 웹 약관 화면), 마케팅에 동의하면 받을 방법 고르기. 사이트가 가입에 사람 확인(Turnstile)을 켰으면 "가입하기" 뒤에 확인 창이 아래에서 올라오고, 확인되면 바로 가입됨(`lib/auth/human_check.dart`, 서버 javaboard 0.6.37부터)
 - 이메일 인증을 켠 사이트: 인증할 때까지 내 정보 맨 위(취소되는 날짜)와 댓글 칸 자리에 안내와 "인증 메일 다시 보내기". 메일의 링크로 인증하고 앱으로 돌아오면 바로 댓글을 쓸 수 있음
 - 내 정보 > 선택 동의: 마케팅 수신 등 선택 동의와 받을 방법 바꾸기
 - 미니 게임: 첫 화면 게임 버튼, 게임 목록, 달팽이 경주(등수마다 받는 배수는 소수도 됨, 서버 javaboard 0.5.82부터)
@@ -190,6 +190,52 @@ Future<void> main() => runJavaboard(JavaboardConfig(
 
 `JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면), 푸시 알림 값(`push`, 기본은 빌드 때 넣은 값). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
 
+## 출시 준비하기 (안드로이드 서명)
+
+폰은 같은 키로 서명한 앱만 새 버전으로 받아들입니다. 새로 만든 안드로이드 폴더는 출시 빌드까지 **그 PC의 시험용 키**(비밀번호가 누구나 아는 값)로 서명하고 Play 스토어는 그런 앱을 받지 않으므로, 처음 내기 전에 내 키를 한 번 만들어 둡니다(자세히: [Flutter 안드로이드 출시](https://docs.flutter.dev/deployment/android)).
+
+1. 키 만들기(PowerShell, 저장소 밖에). `keytool`이 없다고 나오면 `flutter doctor -v`의 "Java binary at" 폴더에 있는 것을 씁니다. 비밀번호를 정하고, 이름 같은 물음은 Enter로 넘기다 끝에 `y`를 씁니다.
+   ```powershell
+   keytool -genkey -v -keystore $env:USERPROFILE\upload-keystore.jks -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. `android/key.properties` 만들기(경로의 `\`는 `\\`로 두 번):
+   ```properties
+   storePassword=<정한 비밀번호>
+   keyPassword=<정한 비밀번호>
+   keyAlias=upload
+   storeFile=C:\\Users\\<내 이름>\\upload-keystore.jks
+   ```
+3. `android/app/build.gradle.kts` 고치기. 맨 위에 `import java.util.Properties`를 넣고, `android {` 바로 위와 그 안을 이렇게 합니다. `buildTypes`의 `release`에 있던 `signingConfigs.getByName("debug")` 줄은 지웁니다.
+   ```kotlin
+   val signing = Properties()
+   rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { signing.load(it) }
+
+   android {
+       signingConfigs {
+           create("release") {
+               storeFile = signing.getProperty("storeFile")?.let { file(it) }
+               storePassword = signing.getProperty("storePassword")
+               keyAlias = signing.getProperty("keyAlias")
+               keyPassword = signing.getProperty("keyPassword")
+           }
+       }
+       buildTypes {
+           release {
+               signingConfig = signingConfigs.getByName("release")
+           }
+       }
+   }
+   ```
+4. 스토어에 올릴 파일을 만들고, 내 키로 서명됐는지 봅니다. `Owner`에 `Android Debug`가 나오면 아직 시험용 키입니다.
+   ```powershell
+   flutter build appbundle --release --dart-define=API_BASE_URL=https://내사이트
+   keytool -printcert -jarfile build\app\outputs\bundle\release\app-release.aab
+   ```
+
+- 키 파일과 `key.properties`는 **git에 올리지 않고**(`.gitignore`에 있음) 비밀번호와 함께 다른 곳에도 보관합니다. 다른 사람이 가지면 내 앱인 척 새 버전을 만들 수 있습니다.
+- Play 스토어에는 **Play 앱 서명**(새 앱은 기본)을 그대로 씁니다. 사용자가 받는 앱의 키는 구글이 보관하고 위의 키는 올릴 때만 쓰므로, 잃어버려도 Play Console에서 새 키로 바꿔 달라고 할 수 있습니다. APK를 직접 나눠 주면 이 키가 곧 앱의 키라, 잃어버리면 새 버전을 낼 수 없습니다.
+- 앱을 낸 뒤 웹 관리자 환경설정 "앱"의 **안드로이드 앱 패키지 이름**(`app.android_package`, 최고 관리자)에 `applicationId`를 적습니다. SNS 로그인을 마친 브라우저가 같은 주소를 등록한 다른 앱이 아니라 우리 앱만 엽니다(서버 javaboard 0.6.37부터).
+
 ## 새 버전 내기
 
 앱을 낼 때마다 버전을 올립니다. 버전은 그 앱 저장소의 `pubspec.yaml`에만 적고, 앱은 설치된 버전을 읽어 서버에 보냅니다(사이트 앱은 코어가 아니라 자기 버전을 보냄).
@@ -199,7 +245,7 @@ dart run javaboard_app:bump_version          # 0.1.1+2 → 0.1.2+3 (1.0.0처럼 
 git commit -am "앱 0.1.2"
 ```
 
-그다음 출시 빌드를 만들어 스토어에 올립니다. `+` 뒤 빌드 번호도 함께 올라갑니다(스토어는 같은 번호를 받지 않음).
+그다음 출시 빌드를 만들어(서명은 위 "출시 준비하기") 스토어에 올립니다. `+` 뒤 빌드 번호도 함께 올라갑니다(스토어는 같은 번호를 받지 않음).
 
 안드로이드와 iOS는 따로 내도 됩니다. 버전 번호는 함께 쓰고, 한쪽만 낸 버전은 다른 쪽에서 건너뜁니다. 옛 앱을 막으려면 새 앱이 **그 스토어에 나온 뒤** 웹 관리자 환경설정 "앱"에서 그 플랫폼의 최소 버전을 올립니다. 먼저 올리면 업데이트할 앱이 없는데 막힙니다.
 

@@ -76,8 +76,9 @@ class ApiClient {
 
   Future<dynamic> get(String path) => _send('GET', path);
 
-  Future<dynamic> post(String path, [Object? body]) =>
-      _send('POST', path, body: body);
+  Future<dynamic> post(String path,
+          [Object? body, Map<String, String> headers = const {}]) =>
+      _send('POST', path, body: body, headers: headers);
 
   static const _markHeader = 'X-Daily-Mark';
 
@@ -225,10 +226,14 @@ class ApiClient {
   }
 
   Future<dynamic> _send(String method, String path,
-      {Object? body, bool retried = false, String? key}) async {
+      {Object? body,
+      bool retried = false,
+      String? key,
+      Map<String, String> headers = const {}}) async {
     final request = http.Request(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
+    request.headers.addAll(headers);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (key != null) request.headers[_keyHeader] = key;
@@ -239,7 +244,8 @@ class ApiClient {
     final res = await _answer(request);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
-        return _send(method, path, body: body, retried: true, key: key);
+        return _send(method, path,
+            body: body, retried: true, key: key, headers: headers);
       }
     }
     final text = utf8.decode(res.bodyBytes);
@@ -298,15 +304,18 @@ class UploadFile {
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message, {this.fields = const {}});
+  ApiException(this.statusCode, this.message,
+      {this.fields = const {}, this.code});
 
   /// 서버 오류(ProblemDetail의 detail)에서 사람이 읽을 문장을 꺼냅니다.
   factory ApiException.from(int status, String body) {
     String? message;
+    String? code;
     var fields = const <String, String>{};
     try {
       final json = jsonDecode(body);
       if (json is Map) {
+        code = json['code']?.toString();
         // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
         final errors = json['errors'];
         if (errors is Map) {
@@ -325,7 +334,7 @@ class ApiException implements Exception {
       }
     } catch (_) {}
     return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)',
-        fields: fields);
+        fields: fields, code: code);
   }
 
   /// 서버에 닿지 못함.
@@ -338,6 +347,12 @@ class ApiException implements Exception {
 
   /// 틀린 칸 이름과 그 이유. 칸 때문이 아니면 비어 있습니다.
   final Map<String, String> fields;
+
+  /// 앱이 이어서 할 일이 있는 거절의 이름(예: [humanCheck]). 없으면 null.
+  final String? code;
+
+  /// 가입하려면 먼저 사람인지 확인해야 합니다.
+  static const humanCheck = 'HUMAN_CHECK_REQUIRED';
 
   bool get notFound => statusCode == 404;
 
