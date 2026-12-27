@@ -735,6 +735,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             session: widget.session,
             board: _boardItem,
             about: _about,
+            besideIcon: _board?.namesBesideIcons ?? false,
             roomy: true,
             style: small),
         Text(
@@ -812,6 +813,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           session: widget.session,
                           board: _boardItem,
                           about: _about,
+                          besideIcon: _board?.namesBesideIcons ?? false,
                           roomy: true,
                           style: small?.copyWith(
                               fontWeight: FontWeight.w600,

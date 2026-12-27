@@ -372,6 +372,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         signedIn: oneLine && widget.session.signedIn,
                         session: widget.session,
                         board: widget.board,
+                        besideIcon: _info.namesBesideIcons,
                         style: small)),
                 Text(
                     '  ${row.date}'

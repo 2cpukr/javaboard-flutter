@@ -7,6 +7,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/screens/ai_apps_screen.dart';
 import 'package:javaboard_app/screens/article_list_screen.dart';
 import 'package:javaboard_app/screens/article_screen.dart';
+import 'package:javaboard_app/screens/bio_screen.dart';
 import 'package:javaboard_app/screens/my_profile_screen.dart';
 import 'package:javaboard_app/widgets/auth_image.dart';
 
@@ -326,5 +327,25 @@ void main() {
     await tester.tap(find.text('끊기'));
     await tester.pumpAndSettle();
     expect(sent.last, startsWith('DELETE /api/v1/me/ai/apps/9'));
+  });
+
+  testWidgets('관리자가 아이콘을 막은 회원에게는 올리기 버튼 대신 안내가 보인다', (tester) async {
+    const words = '관리자가 아이콘 사용을 막았습니다.';
+    for (final banned in [words, null]) {
+      final session = await sessionWith({
+        'GET /api/v1/me/icon': {
+          'iconUrl': null,
+          'height': 20,
+          'maxWidth': 80,
+          'maxKb': 20480,
+          'banned': banned,
+        },
+      });
+      await show(
+          tester, BioScreen(key: UniqueKey(), api: session.api, nickname: '나'));
+      expect(find.text(words), banned == null ? findsNothing : findsOneWidget);
+      expect(
+          find.text('아이콘 올리기'), banned == null ? findsOneWidget : findsNothing);
+    }
   });
 }
