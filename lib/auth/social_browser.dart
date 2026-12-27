@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../api/models.dart';
 import 'session.dart';
+import 'signup_models.dart';
 import 'social_login.dart';
 
 /// 바깥 브라우저에서 하는 SNS 로그인 한 번: 브라우저를 열고, 돌아오면 받은 것을 [onCode]나

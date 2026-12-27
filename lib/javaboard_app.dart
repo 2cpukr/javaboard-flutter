@@ -8,9 +8,15 @@ library;
 
 export 'api/api_client.dart';
 export 'api/app_version.dart';
-export 'api/models.dart';
 export 'app.dart';
 export 'auth/session.dart';
+export 'auth/signup_models.dart';
+export 'board/article_models.dart';
+export 'board/board_models.dart';
 export 'config.dart';
+export 'member/member_models.dart';
 export 'member/member_name.dart';
+export 'minigame/game_models.dart';
+export 'notification/app_notification.dart';
 export 'notification/push_config.dart';
+export 'widgets/linked_text.dart' show TextPart;

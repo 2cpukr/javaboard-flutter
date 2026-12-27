@@ -3,11 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../widgets/open_failure.dart';
+import '../widgets/submitting.dart';
+import 'game_models.dart';
 
 /// 달팽이 경주(웹 /games/snail과 같은 규칙): 달팽이 한 마리를 골라 포인트를 걸면
 /// 서버가 순위를 정해 돌려주고(POST /api/v1/games/snail), 앱은 그 순위대로 달리는 모습만 보여 줍니다.
@@ -343,12 +344,7 @@ class _SnailScreenState extends State<SnailScreen>
       const SizedBox(height: 8),
       Text('오늘 남은 판 ${rules.left}판 (하루 ${rules.dailyPlays}판)',
           style: Theme.of(context).textTheme.bodySmall),
-      if (_error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(_error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error)),
-        ),
+      if (_error != null) ErrorText(_error!, top: 8),
       const SizedBox(height: 12),
       SizedBox(
         width: double.infinity,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/board/attachment_list.dart';
 import 'package:javaboard_app/javaboard_app.dart';

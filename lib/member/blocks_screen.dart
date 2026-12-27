@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../widgets/confirm.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/toast.dart';
 import 'member_blocks.dart';

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
+import '../widgets/submitting.dart';
 import '../widgets/toast.dart';
 import 'consent_tiles.dart';
+import 'member_models.dart';
 
 /// 내 정보 > 선택 동의: 관리자가 켠 선택 동의(마케팅 수신 등)를 바꾸고,
 /// 마케팅은 받을 방법도 고릅니다(PUT /api/v1/me/consents). 웹에서 그사이 철회한 동의가 되살아나지 않게,
@@ -162,12 +163,7 @@ class _ConsentsScreenState extends State<ConsentsScreen> {
                 onChanged: (v) => setState(() => _chosen = v),
               ),
           ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: theme.colorScheme.error)),
-            ),
+          if (_error != null) ErrorText(_error!),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _saving ? null : _save,

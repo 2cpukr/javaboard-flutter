@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../home/home_data.dart';
 import '../widgets/open_failure.dart';
 import 'article_list_screen.dart';
+import 'board_models.dart';
 import 'feed_row.dart';
 import 'search_screen.dart';
 

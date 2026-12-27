@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 

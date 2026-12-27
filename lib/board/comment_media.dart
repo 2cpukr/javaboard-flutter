@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../photo/auth_image.dart';
 import 'article_body.dart' show openLink;
+import 'article_models.dart';
 
 /// 댓글의 사진: 작은 사진을 보이고, 누르면 큰 사진을 화면 가득 보여 줍니다.
 class CommentPhoto extends StatelessWidget {

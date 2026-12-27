@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../member/consent_tiles.dart';
+import 'signup_models.dart';
 
 /// 가입할 때 고른 동의: 약관, 만 14세 이상, 마케팅 정보를 받을 방법.
 class SignupAgreement {

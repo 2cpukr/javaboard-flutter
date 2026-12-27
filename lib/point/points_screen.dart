@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
-import '../member/member_blocks.dart';
-import '../widgets/no_seconds.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/shown_values.dart';
 import 'point_gift_screen.dart';
 
 /// 내 포인트: 잔액, 곧 사라질 포인트, 내역(새것부터). 위 버튼으로 포인트 정책을 보고,

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../api/models.dart';
 import '../api/request_key.dart';
 import '../auth/email_awaited.dart';
 import '../auth/login_screen.dart';
@@ -16,18 +15,19 @@ import '../member/member_name.dart';
 import '../poll/poll_form_screen.dart';
 import '../poll/poll_panel.dart';
 import '../report/report_dialog.dart';
+import '../widgets/confirm.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/toast.dart';
 import '../widgets/word_text.dart';
 import 'article_body.dart';
 import 'article_list_screen.dart';
+import 'article_models.dart';
 import 'attachment_list.dart';
+import 'board_models.dart';
 import 'comment_box.dart';
-import 'comment_media.dart';
+import 'comment_row.dart';
 import 'feed_row.dart';
-import 'read_mark.dart';
 import 'read_posts.dart';
 import 'relist.dart';
 import 'row_finder.dart';
@@ -242,23 +242,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  Future<bool> _confirm(String question) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          content: Text(question),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('취소')),
-            FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('삭제')),
-          ],
-        ),
-      ) ==
-      true;
-
   /// 투표·나눔 만들기 화면을 열고, 만들었으면 알리고 글을 다시 불러옵니다.
   Future<void> _make(Future<Map<String, dynamic>?> Function() open) async {
     try {
@@ -278,7 +261,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _make(() => GiveawayFormScreen.open(context, widget.session.api, _path));
 
   Future<void> _deleteArticle() async {
-    if (!await _confirm('이 글을 삭제할까요?')) return;
+    if (!await confirm(context, '이 글을 삭제할까요?')) return;
     try {
       await widget.session.api.delete(_path);
       if (mounted) Navigator.of(context).pop(true);
@@ -288,7 +271,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   Future<void> _deleteComment(Comment c) async {
-    if (!await _confirm('이 댓글을 삭제할까요?')) return;
+    if (!await confirm(context, '이 댓글을 삭제할까요?')) return;
     try {
       await widget.session.api.delete('$_path/comments/${c.id}');
       await _load();
@@ -771,11 +754,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   Widget _comment(BuildContext context, Comment c) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final small = ArticleTile.metaStyle(context);
-    // 로그인하면 이름 줄이 누르기 좋게 48로 높아져, 위아래 여백을 그만큼 줄입니다.
-    final roomy = widget.session.signedIn && !c.deleted;
     final canReply = c.canReply &&
         !c.deleted &&
         !c.hidden &&
@@ -798,112 +776,18 @@ class _ArticleScreenState extends State<ArticleScreen> {
               context, widget.session.api, '$_path/comments/${c.id}/report')
         ),
     ];
-    final row = Container(
-      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 3 : 10, 0, 10),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.surfaceContainerHigh),
-          left: c.reply
-              ? BorderSide(color: colors.outlineVariant, width: 2)
-              : BorderSide.none,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!c.deleted)
-            Row(children: [
-              if (c.secret)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(Icons.lock_outline,
-                      size: 14, semanticLabel: '비밀 댓글', color: small?.color),
-                ),
-              // 긴 이름이나 큰 글자로 한 줄에 다 안 들어가면 시각을 다음 줄로 내립니다.
-              Expanded(
-                child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      MemberName(c.author,
-                          writerMark: c.byWriter,
-                          api: widget.session.api,
-                          signedIn: widget.session.signedIn,
-                          session: widget.session,
-                          board: _boardItem,
-                          about: _about,
-                          besideIcon: _board?.namesBesideIcons ?? false,
-                          roomy: true,
-                          style: small?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.onSurface)),
-                      Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text:
-                                    '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}'),
-                            if (_isNew(c))
-                              const WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(left: 4),
-                                    child: NewMark('N', label: '새 댓글'),
-                                  )),
-                          ]),
-                          style: small),
-                    ]),
-              ),
-              if (SkinPanel.chosenId(skin) == c.id)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: const Icon(Icons.check_circle, size: 16),
-                    label: const Text('채택'),
-                    backgroundColor: colors.primaryContainer,
-                  ),
-                ),
-              if (canReply)
-                _CommentIcon(
-                  icon: Icons.reply,
-                  tooltip: '답글',
-                  onTap: () => _writeComment(replyTo: c),
-                ),
-              if (menu.isNotEmpty)
-                PopupMenuButton<String>(
-                  tooltip: '댓글 메뉴',
-                  padding: EdgeInsets.zero,
-                  iconSize: 18,
-                  style: IconButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  icon: Icon(Icons.more_vert, color: small?.color),
-                  onSelected: (key) => menu.firstWhere((m) => m.$1 == key).$3(),
-                  itemBuilder: (_) => [
-                    for (final (key, label, _) in menu)
-                      PopupMenuItem(value: key, child: Text(label)),
-                  ],
-                ),
-            ]),
-          if (!roomy) const SizedBox(height: 4),
-          if (c.deleted || c.hidden)
-            Text(c.deleted ? '삭제된 댓글입니다.' : '비밀 댓글입니다.',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.disabledColor))
-          else
-            SelectionArea(
-              child: LinkedText(linkParts(c.content),
-                  style: theme.textTheme.bodyLarge
-                      ?.copyWith(fontSize: 15, height: 1.5)),
-            ),
-          if (c.imageId != null && !c.deleted && !c.hidden)
-            CommentPhoto(
-                api: widget.session.api,
-                address: '/api/v1/boards/${widget.boardCode}/'
-                    '${widget.articleId}/comment-images/${c.imageId}'),
-          if (c.video != null && !c.deleted && !c.hidden)
-            CommentVideoView(api: widget.session.api, video: c.video!),
-        ],
-      ),
+    final row = CommentRow(
+      c,
+      session: widget.session,
+      board: _boardItem,
+      photoPath: '/api/v1/boards/${widget.boardCode}/${widget.articleId}'
+          '/comment-images/${c.imageId}',
+      about: _about,
+      besideIcon: _board?.namesBesideIcons ?? false,
+      isNew: _isNew(c),
+      chosen: SkinPanel.chosenId(skin) == c.id,
+      onReply: canReply ? () => _writeComment(replyTo: c) : null,
+      menu: menu,
     );
     return Padding(
       padding: EdgeInsets.only(left: c.reply ? 20 : 0),
@@ -939,30 +823,6 @@ class _SignInLine extends StatelessWidget {
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ),
-    );
-  }
-}
-
-/// 댓글 줄 오른쪽의 작은 아이콘 버튼(답글). 이름은 길게 누르면 보입니다.
-class _CommentIcon extends StatelessWidget {
-  const _CommentIcon(
-      {required this.icon, required this.tooltip, required this.onTap});
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      iconSize: 18,
-      style: IconButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      color: ArticleTile.metaStyle(context)?.color,
-      icon: Icon(icon),
-      onPressed: onTap,
     );
   }
 }

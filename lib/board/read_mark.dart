@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/faint_color.dart';
 import 'read_posts.dart';
 
 /// 글 목록 한 줄을 읽은 글 기록과 함께 그립니다. 글을 읽고 돌아오면 그 줄이 바로 바뀝니다.
@@ -20,10 +21,6 @@ class ReadBuilder extends StatelessWidget {
       listenable: reads,
       builder: (context, _) => builder(context, reads[post]));
 }
-
-/// 앱의 흐린 색 하나: 읽은 글의 제목(사용자가 고른 모양, 웹보다 연함), 꺼진 아이콘.
-Color faintColor(BuildContext context) =>
-    Theme.of(context).colorScheme.outline.withValues(alpha: 0.72);
 
 /// 목록의 제목 글자: 읽은 글은 흐리게.
 TextStyle? postTitleStyle(BuildContext context, TextStyle? style,

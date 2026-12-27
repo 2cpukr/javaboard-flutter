@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/submitting.dart';
 import '../widgets/toast.dart';
 import 'password_field.dart';
 import 'session.dart';
 import 'signup_agreement.dart';
+import 'signup_models.dart';
 import 'social_sign_in.dart';
 
 /// 회원가입: 웹 가입 화면과 같은 칸·규칙(아이디, 비밀번호, 닉네임, 이메일)과 약관 동의,
@@ -341,13 +342,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onChanged: () => setState(() {}),
                   ),
                   if (_error case final error? when error.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        error,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ),
+                    ErrorText(error),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _busy ? null : _submit,

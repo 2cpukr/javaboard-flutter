@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../board/feed_row.dart';
-import '../widgets/no_seconds.dart';
+import '../widgets/confirm.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/shown_values.dart';
 import '../widgets/toast.dart';
 
 /// 로그인 기록: 지금 로그인한 기기(하나씩 또는 이 기기만 남기고 모두 로그아웃), 그 아래에 최근 90일의 로그인과

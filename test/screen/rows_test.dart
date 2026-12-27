@@ -7,7 +7,6 @@ import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/member/member_name.dart';
 
 import '../support/fake_server.dart';
 

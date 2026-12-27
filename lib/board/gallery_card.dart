@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../photo/auth_image.dart';
+import 'article_models.dart';
 import 'feed_row.dart';
 import 'read_posts.dart';
 

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
+import '../widgets/submitting.dart';
 import 'register_screen.dart';
 import 'session.dart';
+import 'signup_models.dart';
 import 'social_browser.dart';
 import 'social_link_screen.dart';
 import 'social_mark.dart';
@@ -121,15 +122,7 @@ class _SocialSignInState extends State<SocialSignIn> {
               ),
           ],
         ),
-        if (_error case final error?)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              error,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
+        if (_error case final error?) ErrorText(error, align: TextAlign.center),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
           child: Row(

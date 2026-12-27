@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/submitting.dart';
 import 'session.dart';
+import 'signup_models.dart';
 import 'social_browser.dart';
 
 /// 비밀번호가 없는 계정(SNS 가입)의 본인 확인: 연동한 SNS로 다시 로그인하거나 인증된 이메일로 받은
@@ -29,7 +30,7 @@ class OwnerCheck extends StatefulWidget {
   State<OwnerCheck> createState() => _OwnerCheckState();
 }
 
-class _OwnerCheckState extends State<OwnerCheck> {
+class _OwnerCheckState extends State<OwnerCheck> with Submitting {
   final _code = TextEditingController();
   late final _browser = SocialBrowser(
     widget.session,
@@ -47,15 +48,13 @@ class _OwnerCheckState extends State<OwnerCheck> {
   bool _email = false;
   bool _loading = true;
   bool _codeSent = false;
-  String? _error;
-  bool _busy = false;
 
   ApiClient get _api => widget.session.api;
 
   @override
   void initState() {
     super.initState();
-    _run(() async {
+    submit(() async {
       final options =
           await _api.get('/api/v1/me/reauth') as Map<String, dynamic>;
       final ids = (options['providers'] as List?) ?? const [];
@@ -75,24 +74,10 @@ class _OwnerCheckState extends State<OwnerCheck> {
   }
 
   void _tell(String message) {
-    if (mounted) setState(() => _error = message);
+    if (mounted) setState(() => error = message);
   }
 
-  Future<void> _run(Future<void> Function() request) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await request();
-    } catch (e) {
-      _error = '$e';
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _sendCode() => _run(() async {
+  Future<void> _sendCode() => submit(() async {
         await _api.post('/api/v1/me/reauth/email');
         _codeSent = true;
       });
@@ -101,7 +86,7 @@ class _OwnerCheckState extends State<OwnerCheck> {
   Future<void> _confirm(String path, Map<String, dynamic> proof) async {
     if (!mounted) return;
     String? ticket;
-    await _run(() async {
+    await submit(() async {
       final json = await _api.post(path, proof) as Map<String, dynamic>;
       ticket = json['reauthTicket'] as String?;
     });
@@ -115,12 +100,7 @@ class _OwnerCheckState extends State<OwnerCheck> {
       Text('본인 확인', style: theme.textTheme.titleMedium),
       const SizedBox(height: 8),
       ..._ways(theme),
-      if (_error != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child:
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
-        ),
+      if (error != null) ErrorText(error!),
     ]);
   }
 
@@ -139,13 +119,13 @@ class _OwnerCheckState extends State<OwnerCheck> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: OutlinedButton(
-            onPressed: _busy ? null : () => _browser.open(provider),
+            onPressed: busy ? null : () => _browser.open(provider),
             child: Text('${provider.label}로 확인'),
           ),
         ),
       if (_email)
         OutlinedButton(
-          onPressed: _busy ? null : _sendCode,
+          onPressed: busy ? null : _sendCode,
           child: Text(_codeSent ? '확인 코드 다시 보내기' : '이메일로 확인 코드 보내기'),
         ),
       if (_codeSent)
@@ -163,7 +143,7 @@ class _OwnerCheckState extends State<OwnerCheck> {
             ),
             const SizedBox(width: 12),
             FilledButton.tonal(
-              onPressed: _busy
+              onPressed: busy
                   ? null
                   : () => _confirm('/api/v1/me/reauth/email/confirm',
                       {'code': _code.text.trim()}),
