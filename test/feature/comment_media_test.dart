@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/comment_box.dart';
@@ -10,27 +9,8 @@ import 'package:javaboard_app/board/comment_media.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
 
+import '../support/fake_server.dart' show json, signedIn;
 import '../support/photos.dart';
-
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
-
-Future<Session> _signedIn(
-    Future<http.Response> Function(http.Request) handler) async {
-  final session = Session(ApiClient(
-      baseUrl: 'http://server',
-      client: MockClient((req) async => req.url.path == '/api/v1/auth/login'
-          ? _json({
-              'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
-              'member': {'nickname': '나'}
-            })
-          : handler(req))));
-  await session.login('me', 'pw');
-  return session;
-}
 
 Map<String, dynamic> _article(List<Map<String, dynamic>> comments) => {
       'article': {
@@ -67,12 +47,12 @@ const _youtube = {
 void main() {
   testWidgets('댓글 칸: 게시판이 켠 것만 아이콘으로, 동영상 링크를 넣어 보낸다', (tester) async {
     final sent = <String>[];
-    final session = await _signedIn((req) async {
+    final session = await signedIn((req) async {
       if (req.method == 'POST') {
         sent.add(req.body);
-        return _json({'id': 9}, 201);
+        return json({'id': 9}, 201);
       }
-      return _json(_article(const []));
+      return json(_article(const []));
     });
     await tester.pumpWidget(MaterialApp(
       home: ArticleScreen(
@@ -166,7 +146,7 @@ void main() {
   });
 
   testWidgets('댓글: 사진은 작은 사진으로, 동영상은 누르면 댓글 안에서 재생하고 원래 주소 링크', (tester) async {
-    final session = await _signedIn((req) async => _json(_article([
+    final session = await signedIn((req) async => json(_article([
           {
             'id': 1,
             'author': '남',
@@ -200,7 +180,7 @@ void main() {
         body: CommentVideoView(
           api: ApiClient(
               baseUrl: 'http://server',
-              client: MockClient((_) async => _json(null))),
+              client: MockClient((_) async => json(null))),
           video: CommentVideo.from(Map<String, dynamic>.from(_youtube)),
           player: (video) {
             played = video.embedUrl;

@@ -8,11 +8,7 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/board/vote_buttons.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
-http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json;
 
 Map<String, dynamic> _votes(
         {int up = 0, int down = 0, String? mine, bool canVote = true}) =>
@@ -60,7 +56,7 @@ void main() {
     expect(sent, 1, reason: '답을 받기 전의 연타는 보내지 않음');
 
     answer.complete(
-        _json({'message': '추천했습니다.', 'state': _votes(up: 4, mine: 'UP')}));
+        json({'message': '추천했습니다.', 'state': _votes(up: 4, mine: 'UP')}));
     await tester.pumpAndSettle();
     expect(find.text('4'), findsOneWidget);
     expect(find.text('추천했습니다.'), findsOneWidget);
@@ -73,7 +69,7 @@ void main() {
         baseUrl: 'http://server',
         client: MockClient((req) async {
           sent.add(req.method);
-          return _json({'message': '추천을 취소했습니다.', 'state': _votes(up: 3)});
+          return json({'message': '추천을 취소했습니다.', 'state': _votes(up: 3)});
         }));
     await _show(tester, api, _votes(up: 4, mine: 'UP'));
     await tester.tap(find.byTooltip('추천'));
@@ -87,8 +83,8 @@ void main() {
     final api = ApiClient(
         baseUrl: 'http://server',
         client: MockClient((req) async => req.method == 'PUT'
-            ? _json({'detail': '이미 처리된 비추천입니다. 화면을 새로 고쳐 확인하세요.'}, 409)
-            : _json({'article': {}, 'votes': _votes(down: 1, mine: 'DOWN')})));
+            ? json({'detail': '이미 처리된 비추천입니다. 화면을 새로 고쳐 확인하세요.'}, 409)
+            : json({'article': {}, 'votes': _votes(down: 1, mine: 'DOWN')})));
     await _show(tester, api, _votes(up: 1, mine: 'UP'));
     await tester.tap(find.byTooltip('비추천'));
     await tester.pumpAndSettle();
@@ -103,7 +99,7 @@ void main() {
         baseUrl: 'http://server',
         client: MockClient((req) async {
           sent++;
-          return _json({});
+          return json({});
         }));
     await _show(tester, api, _votes(up: 2, canVote: false));
     await tester.tap(find.byTooltip('추천'));

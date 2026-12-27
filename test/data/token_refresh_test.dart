@@ -6,11 +6,7 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
-http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json;
 
 /// 서버처럼: 로그인 유지 토큰은 한 번만 받아 주고(쓰면 바뀜), 새 접근 토큰만 통과.
 class _Server {
@@ -25,17 +21,17 @@ class _Server {
     if (req.url.path == '/api/v1/auth/refresh') {
       refreshes++;
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (refreshStatus != null) return _json({}, refreshStatus!);
+      if (refreshStatus != null) return json({}, refreshStatus!);
       final token = (jsonDecode(req.body) as Map)['refreshToken'];
-      if (!valid.remove(token)) return _json({'detail': '로그인이 필요합니다.'}, 401);
+      if (!valid.remove(token)) return json({'detail': '로그인이 필요합니다.'}, 401);
       valid.add('r2');
-      return _json({'accessToken': access, 'refreshToken': 'r2'});
+      return json({'accessToken': access, 'refreshToken': 'r2'});
     }
     await Future<void>.delayed(const Duration(milliseconds: 5));
     if (req.headers['Authorization'] != 'Bearer $access') {
-      return _json({'detail': '로그인이 필요합니다.'}, 401);
+      return json({'detail': '로그인이 필요합니다.'}, 401);
     }
-    return _json({'nickname': '앨리스'});
+    return json({'nickname': '앨리스'});
   }
 }
 
@@ -113,7 +109,7 @@ void main() {
           client: MockClient((req) async {
             sent.add('${req.url.path} ${req.headers['Authorization']}');
             return req.url.path == '/first'
-                ? _json({})
+                ? json({})
                 : await server.handle(req);
           }));
       await api.get('/first');

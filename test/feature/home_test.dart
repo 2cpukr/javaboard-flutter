@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:javaboard_app/attendance/attendance_screen.dart';
 import 'package:javaboard_app/board/favorite_boards.dart';
 import 'package:javaboard_app/board/search_screen.dart';
@@ -11,43 +8,6 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/report/my_reports_screen.dart';
 
 import '../support/fake_server.dart';
-
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
-
-/// 요청을 "METHOD 경로?쿼리 본문"으로 [log]에 남기는 세션. [login]이면 로그인한 상태.
-Future<Session> _session(
-    List<String> log, Future<http.Response> Function(http.Request) handler,
-    {Map<String, dynamic> info = const {}, bool login = true}) async {
-  final session = Session(ApiClient(
-      baseUrl: 'http://server',
-      client: MockClient((req) async {
-        if (req.url.path == '/api/v1/auth/login') {
-          return _json({
-            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
-            'member': {'nickname': '나'}
-          });
-        }
-        if (req.url.path == '/api/v1/app') return _json(info);
-        log.add('${req.method} ${req.url.path}'
-            '${req.url.hasQuery ? '?${req.url.query}' : ''}'
-            '${req.body.isEmpty ? '' : ' ${req.body}'}');
-        return handler(req);
-      })));
-  await session.loadAppInfo();
-  if (login) await session.login('me', 'pw');
-  return session;
-}
-
-void _tall(WidgetTester tester) {
-  tester.view.physicalSize = const Size(800, 4000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
 
 Map<String, dynamic> _attendance(
         {String key = 'greeting', bool attended = false}) =>
@@ -139,13 +99,13 @@ Map<String, dynamic> _homeRow(int id, String title) => {
 Future<http.Response> _homeServer(http.Request req) async {
   switch (req.url.path) {
     case '/api/v1/home':
-      return _json({
+      return json({
         'recent': [for (var i = 1; i <= 6; i++) _homeRow(i, '최근 글 $i')],
         'popular': [_homeRow(9, '인기 있는 글')],
         'newest': [_homeRow(6, '게시판의 새 글')],
       });
     case '/api/v1/boards':
-      return _json([
+      return json([
         {
           'groupName': '커뮤니티',
           'boards': [
@@ -155,7 +115,7 @@ Future<http.Response> _homeServer(http.Request req) async {
         }
       ]);
     case '/api/v1/boards/hw/articles':
-      return _json({
+      return json({
         'rows': [
           {'id': 7, 'title': '즐겨찾기 글 7', 'author': '가', 'date': '어제'},
           {'id': 8, 'title': '즐겨찾기 글 8', 'author': '나', 'date': '07:00'}
@@ -164,16 +124,16 @@ Future<http.Response> _homeServer(http.Request req) async {
         'totalPages': 1
       });
     case '/api/v1/me/unread':
-      return _json({'notifications': 0, 'messages': 0});
+      return json({'notifications': 0, 'messages': 0});
   }
-  return _json({'detail': '없음'}, 404);
+  return json({'detail': '없음'}, 404);
 }
 
 void main() {
   testWidgets('첫 화면: 바로가기 아이콘, 인기·최근 탭, 글을 누르면 그 게시판 글이 열린다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final log = <String>[];
-    final session = await _session(log, _homeServer,
+    final session = await loggedSession(log, _homeServer,
         info: {'attendance': true, 'miniGames': false});
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
@@ -194,11 +154,11 @@ void main() {
   });
 
   testWidgets('게시판 탭: 게시판마다 새 글 하나, 목록에서 별을 누르면 내 게시판 탭에 모인다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final store = MemoryValue();
     FavoriteBoards.store = store;
     final log = <String>[];
-    final session = await _session(log, _homeServer);
+    final session = await loggedSession(log, _homeServer);
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
 
@@ -233,7 +193,7 @@ void main() {
 
   testWidgets('로그인하지 않으면 알림·쪽지·내 정보 탭은 로그인 안내', (tester) async {
     final log = <String>[];
-    final session = await _session(log, _homeServer, login: false);
+    final session = await loggedSession(log, _homeServer, login: false);
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
     expect(find.byTooltip('글쓰기'), findsNothing);
@@ -245,14 +205,14 @@ void main() {
 
   testWidgets('통합 검색: 인기 검색어로 찾고, 찾은 낱말을 칠하고, 게시판·순서를 바꾼다', (tester) async {
     final log = <String>[];
-    final session = await _session(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.url.path == '/api/v1/search/popular') {
-        return _json({
+        return json({
           'keywords': ['메인보드']
         });
       }
       final short = req.url.queryParameters['q'] == '짧';
-      return _json({
+      return json({
         'q': req.url.queryParameters['q'],
         'refusal': short ? '3글자 이상인 낱말을 하나는 넣어 주세요.' : null,
         'total': short ? 0 : 2,
@@ -312,13 +272,13 @@ void main() {
   });
 
   testWidgets('출석체크: 덕담을 쓰고 출석하면 결과를 보이고, 내 덕담을 지운다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final log = <String>[];
     var attended = false;
-    final session = await _session(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.method == 'POST') attended = true;
-      if (req.method == 'DELETE') return _json(null, 204);
-      return _json(_attendance(attended: attended));
+      if (req.method == 'DELETE') return json(null, 204);
+      return json(_attendance(attended: attended));
     });
     await tester
         .pumpWidget(MaterialApp(home: AttendanceScreen(session: session)));
@@ -352,14 +312,14 @@ void main() {
   });
 
   testWidgets('출석체크: 가위바위보는 손을 골라야 출석하고, 모르는 방식과 비회원은 안내만', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final log = <String>[];
     var key = 'rps';
-    final session = await _session(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.method == 'POST') {
-        return _json({'detail': '문구를 2자 이상 입력하세요.'}, 400);
+        return json({'detail': '문구를 2자 이상 입력하세요.'}, 400);
       }
-      return _json(_attendance(key: key));
+      return json(_attendance(key: key));
     });
     await tester
         .pumpWidget(MaterialApp(home: AttendanceScreen(session: session)));
@@ -385,8 +345,8 @@ void main() {
     expect(find.text('웹에서 출석하기'), findsOneWidget);
     expect(find.text('출석하기'), findsNothing);
 
-    final guest = await _session(
-        [], (req) async => _json({..._attendance(), 'attend': null}),
+    final guest = await loggedSession(
+        [], (req) async => json({..._attendance(), 'attend': null}),
         login: false);
     await tester.pumpWidget(
         MaterialApp(home: AttendanceScreen(key: UniqueKey(), session: guest)));
@@ -396,9 +356,9 @@ void main() {
 
   testWidgets('내 신고: 처리 상태를 보이고, 누르면 신고한 글이 열린다', (tester) async {
     final log = <String>[];
-    final session = await _session(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.url.path == '/api/v1/me/reports') {
-        return _json({
+        return json({
           'rows': [
             {
               'kind': '댓글',
@@ -419,7 +379,7 @@ void main() {
           'totalPages': 1
         });
       }
-      return _json({'detail': '없음'}, 404);
+      return json({'detail': '없음'}, 404);
     });
     await tester
         .pumpWidget(MaterialApp(home: MyReportsScreen(session: session)));
