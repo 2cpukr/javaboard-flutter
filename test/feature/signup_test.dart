@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/auth/human_check.dart';
 import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/member/consents_screen.dart';
@@ -18,13 +19,21 @@ void main() {
 
   /// 가입 화면을 폰 크기로 열고, "가입하기"로 보낸 것을 돌려줍니다. 서버는 [answer]라고 답합니다.
   Future<List<Map>> open(WidgetTester tester,
-      {Object? answer, bool reveal = true}) async {
+      {Object? answer,
+      bool reveal = true,
+      HumanCheckWeb? humanCheck,
+      List<String?>? tickets}) async {
     phone(tester);
     final sent = <Map>[];
     final session = await sessionWith({
       'GET /api/v1/app': {'passwordReveal': reveal},
       'POST /api/v1/auth/register': (http.Request req) {
         sent.add(jsonDecode(req.body) as Map);
+        final ticket = req.headers['X-Human-Ticket'];
+        tickets?.add(ticket);
+        if (humanCheck != null && ticket == null) {
+          return json({'code': 'HUMAN_CHECK_REQUIRED', 'detail': '확인'}, 403);
+        }
         if (answer is Exception) throw answer;
         return answer ??
             json({
@@ -33,7 +42,12 @@ void main() {
             }, 201);
       },
     }, login: false);
-    await show(tester, RegisterScreen(key: UniqueKey(), session: session));
+    await show(
+        tester,
+        humanCheck == null
+            ? RegisterScreen(key: UniqueKey(), session: session)
+            : RegisterScreen(
+                key: UniqueKey(), session: session, humanCheck: humanCheck));
     return sent;
   }
 
@@ -85,6 +99,95 @@ void main() {
       'channels': ['notification', 'message'],
       'deviceName': 'Android',
     });
+  });
+
+  /// 확인 창 속의 가짜 화면: 누르면 확인된 것으로 칩니다.
+  Widget fakeCheck(Uri page, ValueChanged<String> onTicket, VoidCallback _) =>
+      TextButton(
+        onPressed: () => onTicket('표'),
+        child: Text('확인 ${page.path}'),
+      );
+
+  testWidgets('가입: 사이트가 사람 확인을 켰으면 창이 뜨고, 확인되면 바로 가입된다', (tester) async {
+    final tickets = <String?>[];
+    final sent = await open(tester, humanCheck: fakeCheck, tickets: tickets);
+    await fill(tester);
+    await agreeAll(tester);
+    await submit(tester);
+    expect(find.text('사람인지 확인해 주세요'), findsOneWidget);
+    expect(sent, hasLength(1));
+
+    await tester.tap(find.text('확인 /challenge/app'));
+    await tester.pumpAndSettle();
+    expect(find.text('사람인지 확인해 주세요'), findsNothing);
+    expect(tickets, [null, '표']);
+    expect(sent.last, sent.first);
+    expect(find.byType(RegisterScreen), findsNothing);
+  });
+
+  testWidgets('가입: 확인 창을 닫으면 쓴 것이 그대로 있고 가입하지 않는다', (tester) async {
+    final sent = await open(tester, humanCheck: fakeCheck);
+    await fill(tester);
+    await agreeAll(tester);
+    await submit(tester);
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(1));
+    expect(find.text('확인'), findsNothing); // 서버가 준 거절 문장
+    expect(inBox('아이디', 'newbie'), findsOneWidget);
+    await submit(tester);
+    expect(find.text('사람인지 확인해 주세요'), findsOneWidget);
+  });
+
+  testWidgets('가입: 확인한 뒤 다른 까닭으로 거절되면 고쳐 보낼 때 또 확인하지 않는다', (tester) async {
+    final tickets = <String?>[];
+    await open(
+      tester,
+      humanCheck: fakeCheck,
+      tickets: tickets,
+      answer: json({
+        'errors': {
+          'nickname': ['이미 쓰는 닉네임입니다.'],
+        },
+      }, 400),
+    );
+    await fill(tester);
+    await agreeAll(tester);
+    await submit(tester);
+    await tester.tap(find.text('확인 /challenge/app'));
+    await tester.pumpAndSettle();
+    expect(find.text('이미 쓰는 닉네임입니다.'), findsOneWidget);
+    await submit(tester);
+    expect(find.text('사람인지 확인해 주세요'), findsNothing);
+    expect(tickets, [null, '표', '표']);
+  });
+
+  testWidgets('가입: 확인 화면을 열지 못하면 까닭을 보인다', (tester) async {
+    await open(
+      tester,
+      humanCheck: (_, __, onFailed) =>
+          TextButton(onPressed: onFailed, child: const Text('끊김')),
+    );
+    await fill(tester);
+    await agreeAll(tester);
+    await submit(tester);
+    await tester.tap(find.text('끊김'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('확인 화면을 열지 못했습니다.'), findsOneWidget);
+  });
+
+  test('사람 확인: 확인 화면이 준 티켓만 읽는다', () {
+    expect(readHumanTicket('{"type":"human","ticket":"1.a"}'), '1.a');
+    for (final other in [
+      '',
+      'x',
+      '[]',
+      '{"type":"human"}',
+      '{"type":"human","ticket":""}',
+      '{"type":"saved","ticket":"1.a"}',
+    ]) {
+      expect(readHumanTicket(other), isNull, reason: other);
+    }
   });
 
   testWidgets('가입: 빠진 필수 동의는 보내지 않고 알린다', (tester) async {

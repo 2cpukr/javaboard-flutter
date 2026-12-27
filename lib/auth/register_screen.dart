@@ -6,6 +6,7 @@ import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/submitting.dart';
 import '../widgets/toast.dart';
+import 'human_check.dart';
 import 'password_field.dart';
 import 'session.dart';
 import 'signup_agreement.dart';
@@ -24,6 +25,7 @@ class RegisterScreen extends StatefulWidget {
     this.social,
     this.links,
     this.openBrowser,
+    this.humanCheck = WebViewHumanCheck.new,
   });
 
   final Session session;
@@ -32,6 +34,7 @@ class RegisterScreen extends StatefulWidget {
   /// 테스트에서 바꿉니다([SocialSignIn]).
   final Stream<Uri>? links;
   final Future<bool> Function(Uri)? openBrowser;
+  final HumanCheckWeb humanCheck;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -104,6 +107,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Object? _loadError;
   bool _busy = false;
 
+  /// 사람 확인을 마치고 받은 티켓. 닉네임이 겹치는 등으로 다시 보낼 때 또 확인하지 않게 둡니다.
+  String? _humanTicket;
+
   /// 칸이 아닌 것(약관, 연결) 때문에 가입하지 못한 이유.
   String? _error;
 
@@ -119,8 +125,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _load() async {
     if (_loadError != null) setState(() => _loadError = null);
     try {
-      final json = await widget.session.api.get('/api/v1/auth/register')
-          as Map<String, dynamic>;
+      final json = await widget.session.api.get(
+        '/api/v1/auth/register',
+      ) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() => _agreement = SignupAgreement(SignupForm.from(json)));
     } catch (e) {
@@ -175,27 +182,50 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_showWrong() || _error != null) return;
     setState(() => _busy = true);
     try {
-      await widget.session.register({
+      final joined = await _register({
         for (final box in _boxes) ...{
           if (box.name == 'password') 'passwordConfirm': box.text,
           box.name: box.text,
         },
         ...agreement.values,
-      }, social: widget.social);
+      });
+      if (!joined) return;
       // 비밀번호 관리자가 새 비밀번호를 저장할지 묻게 합니다.
       TextInput.finishAutofillContext();
       if (!mounted) return;
       toast(
-          context,
-          widget.session.emailAwaited != null
-              ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
-              : '가입했습니다.');
+        context,
+        widget.session.emailAwaited != null
+            ? '가입했습니다. 이메일로 보낸 인증 링크를 눌러 주세요.'
+            : '가입했습니다.',
+      );
       Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) _refused(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 가입을 보냅니다. 서버가 사람 확인을 먼저 하라고 하면 확인 창을 띄우고, 확인되면 바로 다시
+  /// 보냅니다. 창을 그냥 닫았으면 false.
+  Future<bool> _register(Map<String, dynamic> form) async {
+    Future<void> send() => widget.session.register(
+          form,
+          social: widget.social,
+          humanTicket: _humanTicket,
+        );
+    try {
+      await send();
+    } on ApiException catch (e) {
+      if (e.code != ApiException.humanCheck) rethrow;
+      if (!mounted) return false;
+      final page = Uri.parse(widget.session.api.resolve('/challenge/app'));
+      _humanTicket = await askHuman(context, page, widget.humanCheck);
+      if (_humanTicket == null) return false;
+      await send();
+    }
+    return true;
   }
 
   /// 서버가 거절한 이유를 그 칸 밑에 보입니다. 칸이 아닌 이유는 단추 위에.

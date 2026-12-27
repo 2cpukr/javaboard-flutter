@@ -147,7 +147,7 @@ void main() {
     expect(tester.getTopLeft(find.text('좋은 답변').first).dy,
         lessThan(tester.getTopLeft(find.text('다른 답변')).dy));
 
-    // 가려진 댓글(차단한 회원, 비밀 댓글)은 위로 옮겨 보이지 않습니다.
+    // 볼 수 없는 비밀 댓글은 위로 옮겨 보이지 않습니다.
     await open({'hidden': true, 'content': ''});
     expect(find.text('댓글에서 보기'), findsNothing);
   });
