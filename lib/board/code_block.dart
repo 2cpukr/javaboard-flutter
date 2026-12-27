@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/toast.dart';
 import 'code_colors.dart';
-import 'toast.dart';
 
 /// 글 속 코드: 구석의 아이콘으로 한 번에 복사하고, 웹(`code-view.js`)처럼 어떤 언어인지 짐작해
 /// 낱말에 색을 입힙니다([CodeColors], 찾는 동안과 모르는 언어는 색 없이). 긴 줄은 옆으로 밀어 봅니다.

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/widgets/code_colors.dart';
+import 'package:javaboard_app/board/code_colors.dart';
 
 /// 글 속 코드에서 어떤 낱말에 어떤 색이 붙는지(웹처럼 언어를 짐작해서).
 void main() {

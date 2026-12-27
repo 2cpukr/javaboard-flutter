@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:javaboard_app/board/code_block.dart';
 import 'package:javaboard_app/board/comment_media.dart';
 import 'package:javaboard_app/board/rich_body.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
-import 'package:javaboard_app/widgets/code_block.dart';
 
 /// 웹 편집기로 쓴 글이 웹과 같은 모양으로 보이는지.
 void main() {

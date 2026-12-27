@@ -4,9 +4,9 @@ import 'package:html/dom.dart' as dom;
 
 import '../api/api_client.dart';
 import '../photo/auth_image.dart';
-import '../widgets/code_block.dart';
 import 'article_body.dart' show openLink;
 import 'article_models.dart';
+import 'code_block.dart';
 import 'comment_media.dart';
 
 /// 글쓴이가 정한 크기와 자리의 사진: 글 폭의 몇 %인지(`rich-size-40`)와 가운데·오른쪽

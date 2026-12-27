@@ -8,14 +8,14 @@ import 'package:javaboard_app/api/photo_cache.dart';
 import 'package:javaboard_app/board/article_body.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/code_block.dart';
+import 'package:javaboard_app/board/code_colors.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/message/message_write_screen.dart';
 import 'package:javaboard_app/message/messages_screen.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
-import 'package:javaboard_app/widgets/code_block.dart';
-import 'package:javaboard_app/widgets/code_colors.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/fake_server.dart';
