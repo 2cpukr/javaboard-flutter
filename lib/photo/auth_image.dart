@@ -14,7 +14,11 @@ import '../api/api_client.dart';
 /// 열 때 안 볼 사진까지 받지 않게).
 class AuthImage extends StatefulWidget {
   const AuthImage(this.url,
-      {super.key, required this.api, this.label, this.cover = false});
+      {super.key,
+      required this.api,
+      this.label,
+      this.cover = false,
+      this.size});
 
   final String url;
   final ApiClient api;
@@ -24,6 +28,10 @@ class AuthImage extends StatefulWidget {
 
   /// 정해진 자리를 사진으로 꽉 채웁니다(목록의 작은 사진). 아니면 사진 전체를 보입니다.
   final bool cover;
+
+  /// 서버가 알려 준 사진의 크기. 받기 전부터 그 모양대로 자리를 잡아, 사진이 와도 아래 글이
+  /// 밀리지 않고 아직 먼 사진을 가까운 줄 알고 받지 않습니다.
+  final Size? size;
 
   @override
   State<AuthImage> createState() => _AuthImageState();
@@ -128,24 +136,32 @@ class _AuthImageState extends State<AuthImage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (_waiting) return _box(theme);
+    if (_waiting) return _placed(_box(theme));
     return FutureBuilder<Uint8List>(
       future: _loading,
       initialData: _ready,
       builder: (context, snap) {
         if (snap.hasError) return _failed(theme);
         if (!snap.hasData) {
-          return _box(theme, child: const CircularProgressIndicator());
+          return _placed(_box(theme, child: const CircularProgressIndicator()));
         }
-        return Image.memory(
+        return _placed(Image.memory(
           snap.data!,
           fit: widget.cover ? BoxFit.cover : BoxFit.contain,
           semanticLabel: widget.label,
           errorBuilder: (_, __, ___) => _failed(theme),
-        );
+        ));
       },
     );
   }
+
+  /// 크기를 아는 사진의 자리: 원래 크기보다 키우지 않고, 폭이 모자라면 모양 그대로 줄입니다.
+  Widget _placed(Widget child) => switch (widget.size) {
+        final size? when !size.isEmpty => ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: size.width),
+            child: AspectRatio(aspectRatio: size.aspectRatio, child: child)),
+        _ => child,
+      };
 
   /// 사진이 오기 전의 자리.
   Widget _box(ThemeData theme, {Widget? child}) => Container(
@@ -177,7 +193,11 @@ class _AuthImageState extends State<AuthImage> {
 /// 글 속 사진: 누르면 같은 사진을 화면 가득 엽니다(이미 받은 것이라 다시 받지 않음).
 class TapPhoto extends StatelessWidget {
   const TapPhoto(this.url,
-      {super.key, required this.api, required this.label, this.cover = false});
+      {super.key,
+      required this.api,
+      required this.label,
+      this.cover = false,
+      this.size});
 
   final String url;
   final ApiClient api;
@@ -186,13 +206,17 @@ class TapPhoto extends StatelessWidget {
   /// 놓인 자리를 가득 채움(나란히 놓은 사진).
   final bool cover;
 
+  /// [AuthImage.size].
+  final Size? size;
+
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
         onTapHint: '크게 보기',
         child: InkWell(
           onTap: () => showPhoto(context, api, url, label),
-          child: AuthImage(url, api: api, label: label, cover: cover),
+          child:
+              AuthImage(url, api: api, label: label, cover: cover, size: size),
         ),
       );
 }
@@ -211,6 +235,11 @@ Future<void> showPhoto(
         ),
       ),
     ));
+
+/// 서버가 준 사진의 폭과 높이. 하나라도 없으면 null.
+Size? photoSize(Object? width, Object? height) => width is num && height is num
+    ? Size(width.toDouble(), height.toDouble())
+    : null;
 
 /// 서버의 그림을 [ApiClient.loadPhoto]로 받아 [Image]에 넣는 것. 닉네임 아이콘처럼 작은 그림에 씁니다(기기에 둔 것은
 /// 다시 받지 않음).

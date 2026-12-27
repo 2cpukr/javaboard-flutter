@@ -5,7 +5,9 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/api/kept_files.dart';
 import 'package:javaboard_app/api/recent_answers.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
 
 import '../support/fake_server.dart';
 import '../support/photos.dart';
@@ -122,5 +124,46 @@ void main() {
     expect(await recent.of('/a', ask), 2);
     expect(await recent.of('/a', ask), 2);
     expect(await recent.of('/a', ask, fresh: true), 3);
+  });
+
+  testWidgets('크기를 아는 사진은 받기 전에도 그 모양이라, 아직 먼 사진은 받지 않는다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    String photo(int n, String size) =>
+        '<p><img src="/api/v1/files/images/$n" alt="" $size></p>';
+    Future<int> open(String size) async {
+      asked.clear();
+      await show(tester, const SizedBox());
+      await show(
+          tester,
+          ArticleScreen(
+              session: await sessionWith({
+                'GET /api/v1/boards/free/articles/1': {
+                  'article': {
+                    'id': 1,
+                    'title': '사진 글',
+                    'author': '철수',
+                    'date': '12-27',
+                    'contentHtml':
+                        [for (var n = 1; n <= 9; n++) photo(n, size)].join(),
+                  },
+                  'comments': {'items': <Object>[], 'count': 0},
+                },
+                for (var n = 1; n <= 9; n++)
+                  'GET /api/v1/files/images/$n':
+                      http.Response.bytes(pngPhoto, 200),
+              }, asked: asked),
+              boardCode: 'free',
+              boardName: '자유게시판',
+              articleId: 1));
+      return asked.where((a) => a.contains('/files/images/')).length;
+    }
+
+    final unknown = await open('');
+    final known = await open('width="600" height="800"');
+    expect(known, lessThan(unknown));
+    // 폭에 맞춰 줄여도 모양은 그대로입니다.
+    final place = tester.getSize(find.byType(AuthImage).first);
+    expect(place.width / place.height, closeTo(0.75, 0.01));
   });
 }

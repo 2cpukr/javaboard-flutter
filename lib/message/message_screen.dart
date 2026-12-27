@@ -147,7 +147,9 @@ class _MessageScreenState extends State<MessageScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: TapPhoto('${photo['url']}',
-                            api: widget.session.api, label: '${photo['name']}'),
+                            api: widget.session.api,
+                            label: '${photo['name']}',
+                            size: photoSize(photo['width'], photo['height'])),
                       ),
                     if (message['mailingUrl'] != null) ...[
                       const SizedBox(height: 16),
