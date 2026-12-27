@@ -20,9 +20,9 @@ Map<String, dynamic> _rules({int? left}) => {
       'snails': 5,
       'minBet': 200,
       'maxBet': 1000,
-      'firstTimes': 3,
+      'firstTimes': 2.5,
       'secondTimes': 1,
-      'thirdPoints': 50,
+      'thirdTimes': 0.5,
       'dailyPlays': 20,
       'pointsOn': true,
       'left': left,
@@ -76,7 +76,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('로그인하면 게임을 할 수 있습니다.'), findsOneWidget);
     expect(find.text('걸고 출발'), findsNothing);
-    expect(find.text('• 1등이면 건 포인트의 3배를 받아요.'), findsOneWidget);
+    expect(find.text('• 1등이면 건 포인트의 2.5배를 받아요.'), findsOneWidget);
+    expect(find.text('• 2등이면 건 포인트를 그대로 돌려받아요.'), findsOneWidget);
+    expect(find.text('• 3등이면 건 포인트의 0.5배를 돌려받아요.'), findsOneWidget);
   });
 
   testWidgets('걸면 서버 순위대로 달리고 결과를 보여 준다', (tester) async {
