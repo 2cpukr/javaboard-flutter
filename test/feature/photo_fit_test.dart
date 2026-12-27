@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as image;
+import 'package:javaboard_app/board/comment_box.dart';
+import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/photo_fit.dart';
-import 'package:javaboard_app/screens/article_write_screen.dart';
-import 'package:javaboard_app/widgets/comment_box.dart';
-import 'package:javaboard_app/widgets/icon_editor.dart';
+import 'package:javaboard_app/member/icon_editor.dart';
+import 'package:javaboard_app/photo/photo_fit.dart';
 
 import '../support/fake_server.dart';
 import '../support/photos.dart';

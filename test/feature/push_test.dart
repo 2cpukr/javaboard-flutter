@@ -8,11 +8,11 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/auth/session.dart';
-import 'package:javaboard_app/push/push_alerts.dart';
-import 'package:javaboard_app/push/push_config.dart';
-import 'package:javaboard_app/push/push_device.dart';
-import 'package:javaboard_app/screens/home_shell.dart';
-import 'package:javaboard_app/widgets/push_switch.dart';
+import 'package:javaboard_app/home/home_shell.dart';
+import 'package:javaboard_app/notification/push_alerts.dart';
+import 'package:javaboard_app/notification/push_config.dart';
+import 'package:javaboard_app/notification/push_device.dart';
+import 'package:javaboard_app/notification/push_switch.dart';
 
 import '../support/fake_server.dart' show comeBack, leaveApp;
 

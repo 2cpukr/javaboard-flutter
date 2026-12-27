@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/auth/register_screen.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/feed_row.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/home_shell.dart';
-import 'package:javaboard_app/screens/register_screen.dart';
-import 'package:javaboard_app/widgets/feed_row.dart';
-import 'package:javaboard_app/widgets/member_name.dart';
+import 'package:javaboard_app/member/member_name.dart';
 
 import '../support/fake_server.dart';
 

@@ -3,8 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/read_posts.dart';
-import 'package:javaboard_app/screens/messages_screen.dart';
+import 'package:javaboard_app/board/read_posts.dart';
+import 'package:javaboard_app/message/messages_screen.dart';
 
 import '../support/fake_server.dart';
 import '../support/main_screens.dart';

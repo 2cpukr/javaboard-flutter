@@ -1,8 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/api/token_store.dart';
-import 'package:javaboard_app/favorite_boards.dart';
-import 'package:javaboard_app/hidden_notices.dart';
+import 'package:javaboard_app/board/favorite_boards.dart';
+import 'package:javaboard_app/board/hidden_notices.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 /// 기기에 저장하는 것: 로그인 토큰, 내 게시판, 숨긴 공지.

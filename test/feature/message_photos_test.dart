@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/message_screen.dart';
-import 'package:javaboard_app/screens/message_write_screen.dart';
-import 'package:javaboard_app/widgets/auth_image.dart';
-import 'package:javaboard_app/widgets/chosen_file.dart';
-import 'package:javaboard_app/widgets/message_tile.dart';
+import 'package:javaboard_app/message/message_screen.dart';
+import 'package:javaboard_app/message/message_tile.dart';
+import 'package:javaboard_app/message/message_write_screen.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
+import 'package:javaboard_app/photo/chosen_file.dart';
 
 import '../support/fake_server.dart';
 import '../support/photos.dart';

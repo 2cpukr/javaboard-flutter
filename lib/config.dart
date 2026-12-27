@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'auth/session.dart';
-import 'push/push_config.dart';
+import 'notification/push_config.dart';
 import 'widgets/toast.dart';
 
 /// 서버 주소는 빌드할 때 정합니다:

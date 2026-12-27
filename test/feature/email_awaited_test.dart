@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/comment_box.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/account_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/home_shell.dart';
-import 'package:javaboard_app/widgets/comment_box.dart';
+import 'package:javaboard_app/member/account_screen.dart';
 
 import '../support/fake_server.dart';
 

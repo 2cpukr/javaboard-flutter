@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:javaboard_app/screens/home_shell.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/widgets/search_row.dart';
 
 import '../support/fake_server.dart';

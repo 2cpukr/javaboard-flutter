@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:javaboard_app/read_posts.dart';
+import 'package:javaboard_app/board/read_posts.dart';
 
 /// 기기에 남기는 읽은 글 기록.
 void main() {

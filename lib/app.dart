@@ -7,10 +7,10 @@ import 'api/app_version.dart';
 import 'api/token_store.dart';
 import 'auth/session.dart';
 import 'config.dart';
-import 'push/push_alerts.dart';
-import 'push/push_device.dart';
-import 'screens/blocked_screen.dart';
-import 'screens/home_shell.dart';
+import 'home/blocked_screen.dart';
+import 'home/home_shell.dart';
+import 'notification/push_alerts.dart';
+import 'notification/push_device.dart';
 
 /// 서버 주소에 문제가 있으면 그 이유, 괜찮으면 null.
 String? serverAddressProblem(String url, {required bool release}) {

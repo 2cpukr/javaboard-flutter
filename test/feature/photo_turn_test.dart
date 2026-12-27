@@ -10,10 +10,10 @@ import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/api/models.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/auth/session.dart';
-import 'package:javaboard_app/photo_turn.dart';
-import 'package:javaboard_app/screens/article_write_screen.dart';
-import 'package:javaboard_app/widgets/auth_image.dart';
-import 'package:javaboard_app/widgets/rich_body.dart';
+import 'package:javaboard_app/board/rich_body.dart';
+import 'package:javaboard_app/editor/article_write_screen.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
+import 'package:javaboard_app/photo/photo_turn.dart';
 
 import '../support/photos.dart';
 

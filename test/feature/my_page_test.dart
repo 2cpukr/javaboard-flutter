@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/feed_row.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/account_screen.dart';
-import 'package:javaboard_app/screens/ai_apps_screen.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/blocks_screen.dart';
-import 'package:javaboard_app/screens/home_shell.dart';
-import 'package:javaboard_app/screens/my_activity_screen.dart';
-import 'package:javaboard_app/screens/my_profile_screen.dart';
-import 'package:javaboard_app/screens/my_reports_screen.dart';
-import 'package:javaboard_app/screens/points_screen.dart';
-import 'package:javaboard_app/screens/rankings_screen.dart';
-import 'package:javaboard_app/widgets/feed_row.dart';
+import 'package:javaboard_app/member/account_screen.dart';
+import 'package:javaboard_app/member/ai_apps_screen.dart';
+import 'package:javaboard_app/member/blocks_screen.dart';
+import 'package:javaboard_app/member/my_activity_screen.dart';
+import 'package:javaboard_app/member/my_profile_screen.dart';
+import 'package:javaboard_app/point/points_screen.dart';
+import 'package:javaboard_app/point/rankings_screen.dart';
+import 'package:javaboard_app/report/my_reports_screen.dart';
 
 import '../support/fake_server.dart';
 

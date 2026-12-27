@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/api/request_key.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/message_write_screen.dart';
+import 'package:javaboard_app/message/message_write_screen.dart';
 
 import '../support/fake_server.dart';
 
