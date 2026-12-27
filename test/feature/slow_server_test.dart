@@ -28,7 +28,7 @@ void main() {
     '출석체크': (s) => AttendanceScreen(session: s),
     '미니 게임': (s) => GamesScreen(session: s),
     '달팽이 경주': (s) => SnailScreen(session: s),
-    'AI 앱 연결': (s) => AiAppsScreen(api: s.api),
+    'AI': (s) => AiAppsScreen(api: s.api),
   };
   // 받아야만 보이는 것이 없어 그대로 쓸 수 있는 화면.
   const ready = {

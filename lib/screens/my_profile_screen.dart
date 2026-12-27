@@ -147,7 +147,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   if (_ai == true)
                     (
                       Icons.smart_toy_outlined,
-                      'AI 앱 연결',
+                      'AI',
                       (_) => AiAppsScreen(api: _api)
                     ),
                   (Icons.block, '차단', (_) => BlocksScreen(session: session)),

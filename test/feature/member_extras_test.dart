@@ -13,7 +13,7 @@ import 'package:javaboard_app/widgets/auth_image.dart';
 
 import '../support/fake_server.dart';
 
-/// 글 분류, 사진 글만, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI 앱 연결.
+/// 글 분류, 사진 글만, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI.
 void main() {
   const free = BoardItem('free', '자유게시판');
   const boardPath = '/api/v1/boards/free';
@@ -255,7 +255,7 @@ void main() {
             'GET /api/v1/me/ai': json({'detail': '없음'}, 404),
             'POST /api/v1/me/sign-ins/end-others': null,
           }, sent: sent)));
-      expect(find.text('AI 앱 연결'), findsNothing, reason: '사이트가 닫아 둠');
+      expect(find.text('AI'), findsNothing, reason: '사이트가 닫아 둠');
       await tester.tap(find.text('로그인 기록'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('다른 기기 모두 로그아웃'));
@@ -276,14 +276,14 @@ void main() {
             ...profile,
             'GET /api/v1/me/ai': {'hidden': false, 'apps': false},
           })));
-      await tester.tap(find.text('AI 앱 연결'));
+      await tester.tap(find.text('AI'));
       await tester.pumpAndSettle();
       expect(find.byType(AiAppsScreen), findsOneWidget);
-      expect(find.text('AI 앱 연결하기'), findsNothing, reason: '회원은 연결할 수 없음');
+      expect(find.text('복사'), findsNothing, reason: '회원은 연결할 수 없음');
     });
   });
 
-  testWidgets('AI 앱: 주소를 복사하고, 내 글을 숨기고, 연결을 끊는다', (tester) async {
+  testWidgets('AI: 주소를 복사하고, 추가 화면을 열고, 내 글을 숨기고, 연결을 끊는다', (tester) async {
     phone(tester);
     final sent = <String>[];
     Object? copied;
@@ -317,6 +317,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, 'https://site.example/mcp/member');
 
+    final opened = openedLinks(tester);
+    await tester.tap(find.text('Claude 커넥터'));
+    await tester.tap(find.text('ChatGPT 플러그인'));
+    await tester.pumpAndSettle();
+    expect(opened, [
+      'https://claude.ai/customize/connectors',
+      'https://chatgpt.com/plugins',
+    ]);
+    expect(find.text('AI는 내가 볼 수 있는 글을 읽기만 합니다.'), findsOneWidget);
+    expect(find.textContaining('읽기와 쓰기'), findsNothing, reason: '쓰기를 닫아 둠');
+
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(sent.single, 'PUT /api/v1/me/ai {"hide":true}');
@@ -347,5 +358,29 @@ void main() {
       expect(
           find.text('아이콘 올리기'), banned == null ? findsOneWidget : findsNothing);
     }
+  });
+
+  testWidgets('AI: 사이트가 쓰기를 열면 연결마다 읽기만인지 쓰기도인지 보인다', (tester) async {
+    phone(tester);
+    Map<String, Object> app(int id, String name, bool write) => {
+          'id': id,
+          'name': name,
+          'connectedAt': '2026-12-20 09:00',
+          'lastUsedAt': '2026-12-22 21:00',
+          'write': write,
+        };
+    final session = await sessionWith({
+      'GET /api/v1/me/ai': {
+        'hidden': false,
+        'apps': true,
+        'writing': true,
+        'memberUrl': 'https://site.example/mcp/member',
+        'connected': [app(9, 'Claude', true), app(8, 'ChatGPT', false)],
+      },
+    });
+    await show(tester, AiAppsScreen(api: session.api));
+    expect(find.text('2026-12-22 21:00 사용 · 읽기와 쓰기'), findsOneWidget);
+    expect(find.text('2026-12-22 21:00 사용 · 읽기만'), findsOneWidget);
+    expect(find.textContaining('허락할 때 고릅니다.'), findsOneWidget);
   });
 }
