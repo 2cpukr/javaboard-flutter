@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('비밀 댓글로 쓰기'));
+    await tester.tap(find.byTooltip('비밀글로 쓰기'));
     await tester.pump();
     await tester.tap(find.byTooltip('수정'));
     await tester.pumpAndSettle();
@@ -150,7 +150,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(box).width, greaterThan(before * 2));
     expect(tester.getSize(box).width, greaterThan(360));
-    for (final icon in ['사진 넣기', '동영상 링크 넣기', '비밀 댓글로 쓰기', '댓글']) {
+    for (final icon in ['사진 넣기', '동영상 링크 넣기', '비밀글로 쓰기', '댓글']) {
       expect(tester.getTopLeft(find.byTooltip(icon)).dy,
           greaterThanOrEqualTo(tester.getBottomLeft(box).dy));
     }
