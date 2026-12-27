@@ -147,10 +147,11 @@ class Session extends ChangeNotifier {
     return null;
   }
 
-  /// 새 버전이 있어 업데이트를 권할 때의 스토어 주소(안드로이드, iOS). 없으면 null.
-  ({String? android, String? ios})? get updateAvailable =>
+  /// 새 버전이 있어 업데이트를 권할 때 그 버전과 스토어 주소(안드로이드, iOS). 없으면 null.
+  ({String version, String? android, String? ios})? get updateAvailable =>
       _appInfo?['updateAvailable'] == true
           ? (
+              version: '${_appInfo?['latestVersion']}',
               android: _appInfo?['androidStoreUrl'] as String?,
               ios: _appInfo?['iosStoreUrl'] as String?
             )

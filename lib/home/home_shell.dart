@@ -14,6 +14,7 @@ import '../notification/push_device.dart';
 import '../widgets/toast.dart';
 import 'home_data.dart';
 import 'home_screen.dart';
+import 'new_version_bar.dart';
 import 'site_popups.dart';
 
 /// 앱의 뼈대: 아래 메뉴(홈·게시판·알림·쪽지·내 정보)와 그 화면들. 아이콘만 보이고 길게 누르면 이름이 나옵니다.
@@ -276,43 +277,46 @@ class _HomeShellState extends State<HomeShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_backInUse()) _select(0);
       },
-      child: Scaffold(
-        body: IndexedStack(
-          index: _tab,
-          children: [
-            for (var i = 0; i < pages.length; i++)
-              _opened.contains(i)
-                  ? KeyedSubtree(key: _pages[i], child: pages[i])
-                  : const SizedBox.shrink(),
-          ],
-        ),
-        bottomNavigationBar: NavigationBar(
-          height: 64,
-          selectedIndex: _tab,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-          onDestinationSelected: _select,
-          destinations: [
-            const NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: '홈',
-                tooltip: '홈'),
-            const NavigationDestination(
-                icon: Icon(Icons.forum_outlined),
-                selectedIcon: Icon(Icons.forum),
-                label: '게시판',
-                tooltip: '게시판'),
-            _badged(Icons.notifications_outlined, Icons.notifications, '알림',
-                _unread.notifications),
-            _badged(Icons.mail_outline, Icons.mail, '쪽지', _unread.messages),
-            const NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: '내 정보',
-                tooltip: '내 정보'),
-          ],
-        ),
-      ),
+      child: NewVersionBar(
+          session: session,
+          show: _tab == 0,
+          child: Scaffold(
+            body: IndexedStack(
+              index: _tab,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  _opened.contains(i)
+                      ? KeyedSubtree(key: _pages[i], child: pages[i])
+                      : const SizedBox.shrink(),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              height: 64,
+              selectedIndex: _tab,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+              onDestinationSelected: _select,
+              destinations: [
+                const NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: '홈',
+                    tooltip: '홈'),
+                const NavigationDestination(
+                    icon: Icon(Icons.forum_outlined),
+                    selectedIcon: Icon(Icons.forum),
+                    label: '게시판',
+                    tooltip: '게시판'),
+                _badged(Icons.notifications_outlined, Icons.notifications, '알림',
+                    _unread.notifications),
+                _badged(Icons.mail_outline, Icons.mail, '쪽지', _unread.messages),
+                const NavigationDestination(
+                    icon: Icon(Icons.person_outline),
+                    selectedIcon: Icon(Icons.person),
+                    label: '내 정보',
+                    tooltip: '내 정보'),
+              ],
+            ),
+          )),
     );
   }
 }
