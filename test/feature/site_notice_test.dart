@@ -7,7 +7,7 @@ import 'package:javaboard_app/home/site_banners.dart';
 import 'package:javaboard_app/home/site_popups.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
-import '../support/fake_server.dart' show json;
+import '../support/fake_server.dart' show json, MemoryHiddenPopups;
 
 /// 요청을 "METHOD 경로?쿼리"로 [log]에 남기는 세션(로그인하지 않음).
 Session _session(List<String> log, Object? Function(http.Request) get) =>
@@ -22,16 +22,6 @@ Session _session(List<String> log, Object? Function(http.Request) get) =>
           }
           return json(get(req));
         })));
-
-class _MemoryHidden implements HiddenPopups {
-  final values = <String, int>{};
-
-  @override
-  Future<int?> until(String key) async => values[key];
-
-  @override
-  Future<void> hide(String key, int until) async => values[key] = until;
-}
 
 /// 바깥 브라우저로 연 주소가 차례로 담깁니다.
 List<String> _openedLinks(WidgetTester tester) {
@@ -50,7 +40,7 @@ List<String> _openedLinks(WidgetTester tester) {
 
 void main() {
   testWidgets('배너: 그 위치의 배너를 받아 보이고, 보였다고 한 번 알린다', (tester) async {
-    SitePopups.store = _MemoryHidden();
+    SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
     final session = _session(
@@ -81,7 +71,7 @@ void main() {
   });
 
   testWidgets('배너: 새로 고치거나 앱으로 돌아오면 새로 받고, 없어진 배너는 지운다', (tester) async {
-    SitePopups.store = _MemoryHidden();
+    SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
     var ids = [3];
@@ -130,7 +120,7 @@ void main() {
   });
 
   testWidgets('배너: 노출을 이 기기에서 하루에 한 번만 알린다', (tester) async {
-    SitePopups.store = _MemoryHidden();
+    SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final opened = _openedLinks(tester);
     final log = <String>[];
@@ -214,7 +204,7 @@ void main() {
   });
 
   testWidgets('팝업: 띄우고 알리며, 보지 않기를 고르면 그날은 다시 띄우지 않는다', (tester) async {
-    final hidden = _MemoryHidden();
+    final hidden = MemoryHiddenPopups();
     SitePopups.store = hidden;
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
@@ -271,7 +261,7 @@ void main() {
   });
 
   testWidgets('팝업: 노출·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
-    SitePopups.store = _MemoryHidden();
+    SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final opened = _openedLinks(tester);
     final log = <String>[];

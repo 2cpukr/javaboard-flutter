@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
 import 'app_version.dart';
+import 'kept_answers.dart';
+import 'kept_files.dart';
 import 'photo_cache.dart';
 import 'request_key.dart';
 import 'token_store.dart';
@@ -76,8 +78,9 @@ class ApiClient {
 
   Future<dynamic> get(String path) => _send('GET', path);
 
-  Future<dynamic> post(String path, [Object? body]) =>
-      _send('POST', path, body: body);
+  Future<dynamic> post(String path,
+          [Object? body, Map<String, String> headers = const {}]) =>
+      _send('POST', path, body: body, headers: headers);
 
   static const _markHeader = 'X-Daily-Mark';
 
@@ -189,7 +192,25 @@ class ApiClient {
     return text.isEmpty ? null : jsonDecode(text);
   }
 
-  /// 받아 둔 사진. 회원만 보는 사진이 있으므로 로그인이 바뀌면 [forgetPhotos]로 버립니다.
+  /// 누구에게나 같은 답(앱 설정, 배너)을 기기에 둔 것.
+  late final keptSite = KeptAnswers(KeptFiles('site'), baseUrl);
+
+  /// 로그인에 따라 다른 답(첫 화면 글)을 기기에 둔 것. 로그인이 바뀌면 [forgetLogin]이 지웁니다. 둘 때는 묻는 사이에
+  /// [login]이 바뀌지 않았는지 봅니다.
+  late final keptMine = KeptAnswers(KeptFiles('login'), baseUrl);
+
+  /// 지금 로그인의 표시. 로그인하거나 로그아웃하거나 로그인이 끊기면 새것이 됩니다.
+  Object get login => _login;
+  Object _login = Object();
+
+  /// 이 로그인으로 받아 둔 것(사진, 첫 화면 글)을 메모리와 기기에서 모두 버립니다.
+  Future<void> forgetLogin() {
+    _login = Object();
+    _photos = PhotoCache();
+    return keptMine.forget();
+  }
+
+  /// 받아 둔 사진. 회원만 보는 사진이 있으므로 로그인이 바뀌면 [forgetLogin]으로 버립니다.
   PhotoCache _photos = PhotoCache();
 
   /// 이미 받아 둔 사진. 없으면 null.
@@ -200,8 +221,6 @@ class ApiClient {
     final photos = _photos;
     return photos[url] = await getBytes(url);
   }
-
-  void forgetPhotos() => _photos = PhotoCache();
 
   /// 사진·파일을 토큰과 함께 받습니다(회원만 보는 게시판의 사진도 보이게).
   Future<Uint8List> getBytes(String path, {bool retried = false}) async {
@@ -225,10 +244,14 @@ class ApiClient {
   }
 
   Future<dynamic> _send(String method, String path,
-      {Object? body, bool retried = false, String? key}) async {
+      {Object? body,
+      bool retried = false,
+      String? key,
+      Map<String, String> headers = const {}}) async {
     final request = http.Request(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
+    request.headers.addAll(headers);
     final access = await tokens.accessToken();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (key != null) request.headers[_keyHeader] = key;
@@ -239,7 +262,8 @@ class ApiClient {
     final res = await _answer(request);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
-        return _send(method, path, body: body, retried: true, key: key);
+        return _send(method, path,
+            body: body, retried: true, key: key, headers: headers);
       }
     }
     final text = utf8.decode(res.bodyBytes);
@@ -278,7 +302,7 @@ class ApiClient {
       // 두고 다음에 다시, 그사이 다시 로그인해 토큰이 바뀌었어도 둡니다.
       if (res.statusCode == 401 && await tokens.refreshToken() == refresh) {
         await tokens.clear();
-        forgetPhotos();
+        await forgetLogin();
         onSignedOut?.call();
       }
       return false;
@@ -298,15 +322,18 @@ class UploadFile {
 }
 
 class ApiException implements Exception {
-  ApiException(this.statusCode, this.message, {this.fields = const {}});
+  ApiException(this.statusCode, this.message,
+      {this.fields = const {}, this.code});
 
   /// 서버 오류(ProblemDetail의 detail)에서 사람이 읽을 문장을 꺼냅니다.
   factory ApiException.from(int status, String body) {
     String? message;
+    String? code;
     var fields = const <String, String>{};
     try {
       final json = jsonDecode(body);
       if (json is Map) {
+        code = json['code']?.toString();
         // 칸별 이유: {"content": ["댓글은 5자 이상 입력하세요."]}
         final errors = json['errors'];
         if (errors is Map) {
@@ -325,7 +352,7 @@ class ApiException implements Exception {
       }
     } catch (_) {}
     return ApiException(status, message ?? '요청을 처리하지 못했습니다. ($status)',
-        fields: fields);
+        fields: fields, code: code);
   }
 
   /// 서버에 닿지 못함.
@@ -338,6 +365,12 @@ class ApiException implements Exception {
 
   /// 틀린 칸 이름과 그 이유. 칸 때문이 아니면 비어 있습니다.
   final Map<String, String> fields;
+
+  /// 앱이 이어서 할 일이 있는 거절의 이름(예: [humanCheck]). 없으면 null.
+  final String? code;
+
+  /// 가입하려면 먼저 사람인지 확인해야 합니다.
+  static const humanCheck = 'HUMAN_CHECK_REQUIRED';
 
   bool get notFound => statusCode == 404;
 

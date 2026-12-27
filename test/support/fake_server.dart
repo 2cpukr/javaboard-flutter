@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/api/device_value.dart';
 import 'package:javaboard_app/api/token_store.dart';
+import 'package:javaboard_app/home/site_popups.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
@@ -101,6 +102,16 @@ class MemoryValue implements DeviceValue {
 
   @override
   Future<void> write(String value) async => this.value = value;
+}
+
+class MemoryHiddenPopups implements HiddenPopups {
+  final values = <String, int>{};
+
+  @override
+  Future<int?> until(String key) async => values[key];
+
+  @override
+  Future<void> hide(String key, int until) async => values[key] = until;
 }
 
 /// 주요 화면이 묻는 것에 답하는 가짜 서버. 받은 요청을 [asked]에 "METHOD 경로?쿼리"로 남깁니다.
