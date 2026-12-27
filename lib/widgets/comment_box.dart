@@ -189,7 +189,7 @@ class _CommentBoxState extends State<CommentBox> {
         ),
       if (widget.secretChoice)
         IconButton(
-          tooltip: _secret ? '비밀 댓글 끄기' : '비밀 댓글로 쓰기',
+          tooltip: _secret ? '비밀글 끄기' : '비밀글로 쓰기',
           isSelected: _secret,
           icon: const Icon(Icons.lock_open_outlined),
           selectedIcon: const Icon(Icons.lock),

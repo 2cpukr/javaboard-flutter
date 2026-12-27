@@ -355,7 +355,7 @@ void main() {
     expect(find.byTooltip('댓글 메뉴'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '새 댓글');
-    await tester.tap(find.byTooltip('비밀 댓글로 쓰기'));
+    await tester.tap(find.byTooltip('비밀글로 쓰기'));
     await tester.pump();
     await tester.tap(find.byTooltip('댓글'));
     await tester.pumpAndSettle();
