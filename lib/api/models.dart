@@ -862,7 +862,7 @@ class SnailRules {
     required this.maxBet,
     required this.firstTimes,
     required this.secondTimes,
-    required this.thirdPoints,
+    required this.thirdTimes,
     required this.dailyPlays,
     required this.pointsOn,
     required this.left,
@@ -872,9 +872,9 @@ class SnailRules {
         snails: json['snails'] as int,
         minBet: json['minBet'] as int,
         maxBet: json['maxBet'] as int,
-        firstTimes: json['firstTimes'] as int,
-        secondTimes: json['secondTimes'] as int,
-        thirdPoints: json['thirdPoints'] as int,
+        firstTimes: json['firstTimes'] as num,
+        secondTimes: json['secondTimes'] as num,
+        thirdTimes: json['thirdTimes'] as num,
         dailyPlays: json['dailyPlays'] as int,
         pointsOn: json['pointsOn'] as bool,
         left: json['left'] as int?,
@@ -883,9 +883,12 @@ class SnailRules {
   final int snails;
   final int minBet;
   final int maxBet;
-  final int firstTimes;
-  final int secondTimes;
-  final int thirdPoints;
+
+  /// 등수마다 건 포인트의 몇 배를 받는지(2.5처럼 소수일 수 있음, 0이면 없음).
+  final num firstTimes;
+  final num secondTimes;
+  final num thirdTimes;
+
   final int dailyPlays;
   final bool pointsOn;
   final int? left;
@@ -898,7 +901,7 @@ class SnailRules {
         maxBet: maxBet,
         firstTimes: firstTimes,
         secondTimes: secondTimes,
-        thirdPoints: thirdPoints,
+        thirdTimes: thirdTimes,
         dailyPlays: dailyPlays,
         pointsOn: pointsOn,
         left: left,

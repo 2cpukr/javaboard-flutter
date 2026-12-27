@@ -362,11 +362,15 @@ class _SnailScreenState extends State<SnailScreen>
 
   static List<String> _ruleLines(SnailRules r) => [
         '달팽이 ${r.snails}마리 중 한 마리를 골라 ${r.minBet}~${r.maxBet}점을 걸어요.',
-        '1등이면 건 포인트의 ${r.firstTimes}배를 받아요.',
-        if (r.secondTimes == 1) '2등이면 건 포인트를 그대로 돌려받아요.',
-        if (r.secondTimes > 1) '2등이면 건 포인트의 ${r.secondTimes}배를 받아요.',
-        if (r.thirdPoints > 0) '3등이면 위로 포인트 ${r.thirdPoints}점을 받아요.',
+        for (final (i, times)
+            in [r.firstTimes, r.secondTimes, r.thirdTimes].indexed)
+          if (times > 0) _payLine(i + 1, times),
         '그 밖의 등수면 건 포인트를 잃어요.',
         '순위는 거는 순간 서버가 정하고, 하루 ${r.dailyPlays}판까지 할 수 있어요.',
       ];
+
+  static String _payLine(int place, num times) {
+    if (times == 1) return '$place등이면 건 포인트를 그대로 돌려받아요.';
+    return '$place등이면 건 포인트의 $times배를 ${times < 1 ? '돌려받아요' : '받아요'}.';
+  }
 }
