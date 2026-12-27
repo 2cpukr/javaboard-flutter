@@ -42,6 +42,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+# 켜는 동안의 화면 색(앱 바탕색): dart run javaboard_app:start_screen
+start_screen_color: "#FBF8FF"
+
 # 앱 아이콘: dart run icons_launcher:create
 icons_launcher:
   image_path: "assets/icon/app_icon.png"

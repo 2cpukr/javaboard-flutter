@@ -1,25 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session.dart';
+import 'slot_banners.dart';
 
 /// 첫 화면과 게시판 탭이 함께 쓰는 서버 값: 첫 화면 글과 게시판 목록.
 class HomeData {
-  HomeData(this.session) {
-    reload();
+  HomeData(this.session, {this.onRenewed}) {
+    _start();
   }
 
   final Session session;
+
+  /// 앱을 켤 때 지난번 글을 먼저 보였으면, 새 글이 와서 바뀌었거나([reached]) 받지 못했을 때 부릅니다.
+  final void Function({required bool reached})? onRenewed;
 
   /// 첫 화면 글. 불러오지 못했으면 null(다른 칸은 그대로 보이게).
   late Future<HomePosts?> home;
   late Future<List<BoardGroup>> boards;
   late final favorites = FavoritePosts(session);
 
-  /// 처음부터 다시 받을 때 울립니다(첫 화면의 배너도 함께 새로 받게).
-  Listenable get reloaded => _reloaded;
-  final _reloaded = ValueNotifier(0);
+  /// 첫 화면 위의 배너. 글과 함께 묻습니다.
+  late final banners = SlotBanners(session, 'HOME_TOP', keep: true);
 
   /// 받은 지 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다(테스트에서 바꿈).
   static var keepFor = const Duration(minutes: 10);
@@ -28,14 +33,56 @@ class HomeData {
   late DateTime _at;
   bool _renewing = false;
 
+  /// 앱을 켤 때: 기기에 둔 지난번 글이 있으면 먼저 보이고, 함께 물은 새 글이 오면 바꿉니다.
+  void _start() {
+    final login = session.api.login;
+    _renewing = true;
+    final asked = _home();
+    boards = _boards()..ignore();
+    banners.load();
+    final shown = home = _last().then((last) => last ?? _whole(asked));
+    unawaited(shown.then((posts) async {
+      final fresh = await asked;
+      _renewing = false;
+      if (posts == null || !posts.last || home != shown) return;
+      if (session.api.login != login) {
+        // 저장된 로그인이 끝나 있었습니다. 그 회원이 보던 글은 하나도 남기지 않습니다.
+        home = Future.value(fresh);
+      } else if (fresh != null) {
+        posts.renew(fresh);
+      }
+      onRenewed?.call(reached: fresh != null);
+    }));
+  }
+
+  static const _name = 'home';
+
+  Future<HomePosts?> _last() async {
+    final api = session.api;
+    try {
+      await Future.wait([session.recalled, banners.recall()]);
+      final json = await api.keptMine.read(_name, owner: await _owner());
+      if (json == null) return null;
+      final posts = HomePosts(api, json, last: true);
+      _at = DateTime.fromMillisecondsSinceEpoch(0);
+      return posts;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 이 기기에 저장된 로그인으로 물으면 회원의 글이 옵니다.
+  Future<String> _owner() async =>
+      await session.api.tokens.refreshToken() == null ? 'visitor' : 'member';
+
   /// 다시 불러옵니다. 첫 화면 글이 오면 끝납니다.
   Future<void> reload() {
     session.restartIfFailed();
     favorites.forget();
-    home = _home();
+    home = _whole(_home());
     // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
     boards = _boards()..ignore();
-    _reloaded.value++;
+    banners.load();
     return home;
   }
 
@@ -66,15 +113,35 @@ class HomeData {
   }
 
   Future<HomePosts?> _home() async {
+    final api = session.api;
+    final login = api.login;
+    final owner = _owner();
     try {
       final home = await _ask('/api/v1/home') as Map<String, dynamic>;
-      // 앱을 켤 때: 바로가기·글쓰기 버튼도 함께 나타나게 앱 설정·로그인까지 기다립니다.
-      await session.started;
       _at = DateTime.now();
-      return HomePosts(session.api, home);
+      final posts = HomePosts(api, home);
+      final whose = await owner;
+      if (api.login == login) {
+        unawaited(api.keptMine.keep(_name, home, owner: whose));
+      }
+      return posts;
     } catch (_) {
       return null;
     }
+  }
+
+  /// 처음 보일 글: 바로가기·배너·글쓰기 버튼도 함께 나타나게 그 답까지 기다립니다. 글이 왔는데 다른 답이 늦으면
+  /// 오래 기다리지 않습니다.
+  Future<HomePosts?> _whole(Future<HomePosts?> asked) async {
+    final posts = await asked;
+    if (posts == null) return null;
+    try {
+      await Future.wait([session.started, banners.loaded])
+          .timeout(const Duration(seconds: 1));
+    } catch (_) {
+      // 늦거나 못 받은 것은 나중에 나타납니다.
+    }
+    return posts;
   }
 
   /// 앱을 켤 때 로그인을 확인하는 동안 먼저 묻습니다. 그사이 저장된 로그인이 끝난 것으로
@@ -98,13 +165,16 @@ class HomeData {
 
 /// 첫 화면 글(GET /api/v1/home). 글마다 {boardCode, boardName, article}입니다.
 class HomePosts {
-  HomePosts(ApiClient api, Map<String, dynamic> json)
+  HomePosts(ApiClient api, Map<String, dynamic> json, {this.last = false})
       : popular = _rows(json['popular']),
         recent = RecentPosts(api, _rows(json['recent'])),
         newest = {
           for (final row in _rows(json['newest']))
             row['boardCode'] as String: row['article'] as Map<String, dynamic>
         };
+
+  /// 앱을 껐다 켜기 전에 받은 것이면 true. 새 글이 오면 false가 됩니다.
+  bool last;
 
   final List<Map<String, dynamic>> popular;
   RecentPosts recent;
@@ -128,7 +198,11 @@ class HomePosts {
     newest
       ..clear()
       ..addAll(fresh.newest);
-    if (!recent.renew(fresh.recent.rows)) recent = fresh.recent;
+    // 지난번 글은 그사이 지워지거나 가려졌을 수 있어, 새로 온 글보다 오래된 것도 남기지 않습니다.
+    if (!recent.renew(fresh.recent.rows, keepOlder: !last)) {
+      recent = fresh.recent;
+    }
+    last = false;
   }
 
   static List<Map<String, dynamic>> _rows(Object? json) =>
@@ -160,11 +234,18 @@ class RecentPosts extends ChangeNotifier {
 
   static Object? _id(Map<String, dynamic> row) => (row['article'] as Map)['id'];
 
-  /// 앞쪽을 새로 받은 [fresh]로 바꾸고, 그보다 오래된 글은 이어 받아 둔 그대로 둡니다. 이어지지 않으면 false.
-  bool renew(List<Map<String, dynamic>> fresh) {
+  /// 앞쪽을 새로 받은 [fresh]로 바꾸고, 그보다 오래된 글은 [keepOlder]면 이어 받아 둔 그대로 둡니다. 이어지지 않으면
+  /// false.
+  bool renew(List<Map<String, dynamic>> fresh, {bool keepOlder = true}) {
     final end =
         fresh.isEmpty ? -1 : rows.indexWhere((r) => _id(r) == _id(fresh.last));
     if (end < 0) return false;
+    if (!keepOlder) {
+      rows.length = end + 1;
+      _shown.clear();
+      _page = 0;
+      _totalPages = 1;
+    }
     rows.replaceRange(0, end + 1, fresh);
     _shown.addAll(fresh.map(_id));
     _failed = false;
