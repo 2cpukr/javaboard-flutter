@@ -15,6 +15,8 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/message/message_write_screen.dart';
 import 'package:javaboard_app/message/messages_screen.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
+import 'package:javaboard_app/widgets/code_block.dart';
+import 'package:javaboard_app/widgets/code_colors.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/fake_server.dart';
@@ -100,6 +102,35 @@ void main() {
       linkParts(text);
     }
     expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+  });
+
+  testWidgets('색을 찾기 오래 걸리는 코드도 화면을 멈추지 않고, 그 코드만 색 없이 보인다', (tester) async {
+    // 빈 줄이 아주 많으면 언어를 짐작하는 데 몇 초가 걸립니다.
+    const server = 'server {\n  listen 80;\n}';
+    final slow = '$server${'\n' * 19000}';
+    final watch = Stopwatch()..start();
+    int colors(int block) {
+      final text = tester.widget<Text>(find
+          .descendant(
+              of: find.byType(CodeBlock).at(block), matching: find.byType(Text))
+          .first);
+      return (text.textSpan! as TextSpan).children!.length;
+    }
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+          home: SingleChildScrollView(
+              child: Column(
+                  children: [CodeBlock(slow), const CodeBlock(server)]))));
+      // 색을 기다리지 않고 바로 그립니다.
+      expect(watch.elapsed, lessThan(CodeColors.limit * 3));
+      expect(find.byType(CodeBlock), findsNWidgets(2));
+      while (colors(1) == 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await tester.pump();
+      }
+    });
+    expect(colors(0), 1);
   });
 
   testWidgets('글 목록: 열 때 첫 쪽만, 끝까지 내리면 쪽마다 한 번씩만 묻는다', (tester) async {

@@ -236,10 +236,17 @@ void main() {
       }
       return null;
     });
-    await show(
-        tester,
-        '<pre><code>server {\n    listen 80;\n    server_name a.com;\n}</code></pre>'
-        '<pre><code>오늘은 그냥 글</code></pre>');
+    // 색은 따로 도는 isolate가 찾아 와서, 진짜 시간으로 기다립니다.
+    await tester.runAsync(() async {
+      await show(
+          tester,
+          '<pre><code>server {\n    listen 80;\n    server_name a.com;\n}</code></pre>'
+          '<pre><code>오늘은 그냥 글</code></pre>');
+      while (styleOf(tester, '80')?.color == Colors.black) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
     expect(styleOf(tester, '80')?.color, const Color(0xffc2410c));
     expect(styleOf(tester, '그냥')?.color, Colors.black);
     await tester.tap(find.byTooltip('코드 복사').first);
