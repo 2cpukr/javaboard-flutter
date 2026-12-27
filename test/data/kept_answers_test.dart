@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/api/kept_answers.dart';
 import 'package:javaboard_app/api/kept_files.dart';
+import 'package:javaboard_app/api/public_pictures.dart';
 
 /// 서버의 답을 기기의 파일에 두는 곳.
 void main() {
@@ -56,6 +58,24 @@ void main() {
     await files('empty').trim(1);
   });
 
+  test('그림을 둘 때마다 파일을 모두 훑지 않고, 한도를 넘으면 오래된 그림부터 지운다', () async {
+    Uri icon(int n) => Uri.parse('https://site/level-icons/$n.png');
+    const kb = 1024;
+    final files = _CountedFiles();
+    final pictures = PublicPictures(files, maxBytes: 2 * 1024 * kb);
+    for (var n = 0; n < 50; n++) {
+      await pictures.keep(icon(n), Uint8List(2 * kb));
+    }
+    expect(files.trims, 1);
+
+    for (var n = 50; n < 56; n++) {
+      await pictures.keep(icon(n), Uint8List(512 * kb));
+    }
+    expect(files.trims, 4);
+    expect(await pictures.read(icon(0)), isNull);
+    expect(await pictures.read(icon(55)), isNotNull);
+  });
+
   test('쓰자마자 지우면 남지 않는다', () async {
     final login = files('login');
     final wrote = login.write('home', List.filled(100000, 1));
@@ -82,4 +102,14 @@ void main() {
       expect(await answers.read('app'), isNull, reason: broken);
     }
   });
+}
+
+class _CountedFiles extends MemoryFiles {
+  int trims = 0;
+
+  @override
+  Future<void> trim(int maxBytes) {
+    trims++;
+    return super.trim(maxBytes);
+  }
 }
