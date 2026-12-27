@@ -256,6 +256,7 @@ void main() {
   testWidgets('로그인 기록: 초 없이 새것부터, 끝에 가까워지면 다음 페이지를 불러온다', (tester) async {
     final asked = <String>[];
     final session = _session((req) async {
+      if (req.url.path == '/api/v1/me/devices') return _json([]);
       asked.add(req.url.query);
       final page = int.parse(req.url.queryParameters['page']!);
       return _json({
@@ -267,7 +268,7 @@ void main() {
               'method': '아이디',
               'result': i.isEven ? '성공' : '비밀번호 틀림',
               'ipAddress': '1.2.3.$i',
-              'browser': 'Chrome · Android',
+              'browser': 'Chrome, Android',
             }
         ],
         'total': 25,
@@ -279,10 +280,69 @@ void main() {
         .pumpWidget(MaterialApp(home: SignInHistoryScreen(api: session.api)));
     await tester.pumpAndSettle();
     expect(asked, ['page=1']);
-    expect(find.text('2026-12-16 10:10  성공'), findsOneWidget);
-    expect(find.text('아이디 · 1.2.3.10 · Chrome · Android'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('2026-12-15 10:14  성공'), 400,
+    expect(find.text('12-16 10:10   성공'), findsOneWidget);
+    expect(find.text('아이디  1.2.3.10  Chrome, Android'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('12-15 10:14   성공'), 400,
         scrollable: find.byType(Scrollable).first);
     expect(asked, ['page=1', 'page=2']);
+  });
+
+  testWidgets('로그인한 기기: 이 기기에는 로그아웃이 없고, 누른 기기만 묻고 나서 끊는다', (tester) async {
+    final sent = <String>[];
+    var devices = [
+      {
+        'key': 'app-7',
+        'kind': 'PHONE',
+        'name': 'Android 앱',
+        'ipAddress': '1.2.3.4',
+        'used': '방금',
+        'current': true
+      },
+      {
+        'key': 'web-a',
+        'kind': 'COMPUTER',
+        'name': 'Whale, Windows',
+        'ipAddress': '1.2.3.5',
+        'used': '2시간 전',
+        'current': false
+      },
+      {
+        'key': 'app-9',
+        'kind': 'AI',
+        'name': 'Claude, AI 앱',
+        'ipAddress': '1.2.3.6',
+        'used': '12-24 09:31',
+        'current': false
+      },
+    ];
+    final session = _session((req) async {
+      if (req.method == 'DELETE') {
+        sent.add(req.url.path);
+        devices = devices
+            .where((each) => !req.url.path.endsWith('/${each['key']}'))
+            .toList();
+        return http.Response('', 204);
+      }
+      return req.url.path == '/api/v1/me/devices'
+          ? _json(devices)
+          : _json({'rows': [], 'total': 0, 'page': 1, 'totalPages': 1});
+    });
+    await tester
+        .pumpWidget(MaterialApp(home: SignInHistoryScreen(api: session.api)));
+    await tester.pumpAndSettle();
+    expect(find.text('Android 앱  지금 이 기기'), findsOneWidget);
+    expect(find.text('로그아웃'), findsNWidgets(2));
+    expect(find.text('1.2.3.5  2시간 전'), findsOneWidget);
+
+    await tester.tap(find.text('로그아웃').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Whale, Windows에서 로그아웃할까요?'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, '로그아웃'));
+    await tester.pumpAndSettle();
+    expect(sent, ['/api/v1/me/devices/web-a']);
+    expect(find.text('Whale, Windows'), findsNothing);
+    expect(find.text('Claude, AI 앱'), findsOneWidget);
+    expect(find.text('로그아웃했습니다.'), findsOneWidget);
   });
 }

@@ -85,9 +85,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// "로그인한 기기"에 "Android 앱"처럼 보일 이름. 기종은 보내지 않습니다.
+  static String get _device =>
+      defaultTargetPlatform == TargetPlatform.iOS ? 'iPhone' : 'Android';
+
   /// 로그인이나 가입을 보내고, 답의 토큰과 회원을 넣습니다.
   Future<void> _signIn(String path, Map<String, dynamic> body) async {
-    final res = await api.post(path, body) as Map<String, dynamic>;
+    final res = await api.post(path, {...body, 'deviceName': _device})
+        as Map<String, dynamic>;
     await api.tokens.save(res['tokens'] as Map<String, dynamic>);
     api.forgetPhotos();
     _member = res['member'] as Map<String, dynamic>;

@@ -83,6 +83,7 @@ void main() {
       'over14': true,
       'optionalConsents': ['marketing'],
       'channels': ['notification', 'message'],
+      'deviceName': 'Android',
     });
   });
 
