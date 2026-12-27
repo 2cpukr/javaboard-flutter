@@ -11,28 +11,7 @@ import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
 
-import '../support/fake_server.dart' show phone;
-
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
-
-const _tokens = {'accessToken': 'a', 'refreshToken': 'r'};
-const _member = {'nickname': '나'};
-
-/// 로그인한 세션(로그인 요청까지 [handler]가 받습니다).
-Future<Session> _signedIn(
-    Future<http.Response> Function(http.Request) handler) async {
-  final session = Session(ApiClient(
-      baseUrl: 'http://server',
-      client: MockClient((req) async => req.url.path == '/api/v1/auth/login'
-          ? _json({'tokens': _tokens, 'member': _member})
-          : handler(req))));
-  await session.login('me', 'pw');
-  return session;
-}
+import '../support/fake_server.dart' show json, phone, signedIn;
 
 Map<String, dynamic> _article({
   bool mine = false,
@@ -71,9 +50,9 @@ const _board = {
 void main() {
   testWidgets('글쓰기: 제목·내용·비밀글을 보내고 새 글 번호를 돌려준다', (tester) async {
     http.Request? sent;
-    final session = await _signedIn((req) async {
+    final session = await signedIn((req) async {
       sent = req;
-      return _json({'id': 77}, 201);
+      return json({'id': 77}, 201);
     });
     int? result;
     await tester.pumpWidget(MaterialApp(
@@ -109,7 +88,7 @@ void main() {
   });
 
   testWidgets('글쓰기: 쓰던 글이 있으면 뒤로 가기 전에 묻고, 없으면 그냥 나간다', (tester) async {
-    final session = await _signedIn((req) async => _json(null, 204));
+    final session = await signedIn((req) async => json(null, 204));
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
@@ -152,7 +131,7 @@ void main() {
     tester.view.viewInsets =
         FakeViewPadding(bottom: tester.view.physicalSize.height * 0.4);
     addTearDown(tester.view.resetViewInsets);
-    final session = await _signedIn((req) async => _json(null, 204));
+    final session = await signedIn((req) async => json(null, 204));
     await tester.pumpWidget(MaterialApp(
         home: ArticleWriteScreen(
             session: session,
@@ -165,9 +144,9 @@ void main() {
 
   testWidgets('글 수정: 편집기 글이면 서식이 사라진다고 알리고 PUT으로 보낸다', (tester) async {
     http.Request? sent;
-    final session = await _signedIn((req) async {
+    final session = await signedIn((req) async {
       sent = req;
-      return _json(null, 204);
+      return json(null, 204);
     });
     final editing =
         ArticleDetail.from(_article(mine: true, html: '<p><b>굵게</b> 쓴 글</p>'));
@@ -211,13 +190,13 @@ void main() {
 
   testWidgets('글 보기: 편집기 글의 사진과 첨부 파일이 보이고, 내 글이면 수정·삭제 메뉴', (tester) async {
     final asked = <String>[];
-    final session = await _signedIn((req) async {
+    final session = await signedIn((req) async {
       asked.add('${req.method} ${req.url.path}');
       if (req.url.path.contains('/images/')) {
         return http.Response.bytes([0], 200);
       }
-      if (req.method == 'DELETE') return _json(null, 204);
-      return _json(_article(
+      if (req.method == 'DELETE') return json(null, 204);
+      return json(_article(
         mine: true,
         html: '<p>안녕 <strong>굵게</strong></p>'
             '<img src="/api/v1/boards/free/images/3" alt="풍경">',
@@ -263,7 +242,7 @@ void main() {
   testWidgets('남의 글은 수정·삭제가 없고, 로그인하지 않으면 댓글 칸이 없다', (tester) async {
     final session = Session(ApiClient(
         baseUrl: 'http://server',
-        client: MockClient((_) async => _json(_article()))));
+        client: MockClient((_) async => json(_article()))));
     await tester.pumpWidget(MaterialApp(
       home: ArticleScreen(
           session: session,
@@ -278,7 +257,7 @@ void main() {
 
   testWidgets('댓글: 그 글을 쓴 사람의 댓글에만 이름 뒤에 점', (tester) async {
     final long = '아주긴닉네임' * 5;
-    final session = await _signedIn((req) async => _json(_article(comments: [
+    final session = await signedIn((req) async => json(_article(comments: [
           {'id': 1, 'author': '남', 'writtenAt': '12-20', 'content': '하나'},
           {
             'id': 2,
@@ -320,12 +299,12 @@ void main() {
 
   testWidgets('댓글: 쓰기, 답글, 내 댓글 수정·삭제', (tester) async {
     final sent = <String>[];
-    final session = await _signedIn((req) async {
+    final session = await signedIn((req) async {
       if (req.method != 'GET') {
         sent.add('${req.method} ${req.url.path} ${req.body}');
-        return req.method == 'POST' ? _json({'id': 9}, 201) : _json(null, 204);
+        return req.method == 'POST' ? json({'id': 9}, 201) : json(null, 204);
       }
-      return _json(_article(comments: [
+      return json(_article(comments: [
         {
           'id': 1,
           'author': '남',
@@ -398,11 +377,11 @@ void main() {
   testWidgets('글 목록: 글쓰기 버튼은 로그인하고 권한이 있을 때만', (tester) async {
     Future<http.Response> handler(http.Request req) async =>
         req.url.path == '/api/v1/boards/free'
-            ? _json(_board)
-            : _json({'rows': [], 'page': 1, 'totalPages': 1});
+            ? json(_board)
+            : json({'rows': [], 'page': 1, 'totalPages': 1});
     final guest = Session(
         ApiClient(baseUrl: 'http://server', client: MockClient(handler)));
-    for (final session in [guest, await _signedIn(handler)]) {
+    for (final session in [guest, await signedIn(handler)]) {
       await tester.pumpWidget(MaterialApp(
           home: ArticleListScreen(
               key: UniqueKey(),
@@ -420,7 +399,7 @@ void main() {
         baseUrl: 'http://server',
         client: MockClient((req) async {
           sent = req;
-          return _json(null, 202);
+          return json(null, 202);
         })));
     await tester.pumpWidget(
         MaterialApp(home: FindAccountScreen(session: session, password: true)));
@@ -449,7 +428,7 @@ void main() {
     ]) {
       final session = Session(ApiClient(
           baseUrl: 'http://server',
-          client: MockClient((_) async => _json(info))));
+          client: MockClient((_) async => json(info))));
       await session.loadAppInfo();
       await tester.pumpWidget(JavaboardApp(key: UniqueKey(), session: session));
       await tester.pump();

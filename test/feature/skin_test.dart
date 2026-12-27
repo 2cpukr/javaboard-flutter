@@ -12,42 +12,16 @@ import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/upload_toast.dart';
 
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json, signedIn, phone;
 
 /// 로그인한 세션. GET이 아닌 요청은 "METHOD 경로 본문"으로 [sent]에 남깁니다.
 Future<Session> _session(
-    List<String> sent, Object? Function(http.Request) get) async {
-  final session = Session(ApiClient(
-      baseUrl: 'http://server',
-      client: MockClient((req) async {
-        if (req.url.path == '/api/v1/auth/login') {
-          return _json({
-            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
-            'member': {'nickname': '나'}
-          });
-        }
-        if (req.method != 'GET') {
-          sent.add('${req.method} ${req.url.path} ${req.body}');
-          return req.method == 'POST'
-              ? _json({'id': 9}, 201)
-              : _json(null, 204);
-        }
-        return _json(get(req));
-      })));
-  await session.login('me', 'pw');
-  return session;
-}
-
-void _tall(WidgetTester tester) {
-  tester.view.physicalSize = const Size(800, 4000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
+        List<String> sent, Object? Function(http.Request) get) =>
+    signedIn((req) async {
+      if (req.method == 'GET') return json(get(req));
+      sent.add('${req.method} ${req.url.path} ${req.body}');
+      return req.method == 'POST' ? json({'id': 9}, 201) : json(null, 204);
+    });
 
 Map<String, dynamic> _article(Map<String, dynamic> skin,
         {List<Map<String, dynamic>> comments = const []}) =>
@@ -82,7 +56,7 @@ Map<String, dynamic> _board(String skin, [List<Object> fields = const []]) => {
 
 void main() {
   testWidgets('질문답변: 질문한 회원이 답변을 채택한다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(
         sent,
@@ -113,7 +87,7 @@ void main() {
   });
 
   testWidgets('장터: 끝난 글을 지난 글로 채워 다시 올리고, 새 글이 열린다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(
         sent,
@@ -158,7 +132,7 @@ void main() {
   });
 
   testWidgets('장터: 다시 올릴 수 없으면 까닭만 알리고, 남의 글에는 단추가 없다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final session = await _session(
         [],
         (_) => _article({
@@ -178,7 +152,7 @@ void main() {
   });
 
   testWidgets('장터: 판매중만 아이콘으로 목록을 거르고 다시 누르면 모두', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final asked = <String>[];
     final session = await _session([], (req) {
       asked.add('${req.url}');
@@ -202,7 +176,7 @@ void main() {
   });
 
   testWidgets('장터: 판 회원이 거래 상태를 바꾸고, 끝내는 상태는 한 번 더 묻는다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(
         sent,
@@ -228,7 +202,7 @@ void main() {
   });
 
   testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     var poster = true;
     final session = await _session(
@@ -326,7 +300,7 @@ void main() {
   });
 
   testWidgets('글쓰기: 스킨이 받는 칸을 보이고 extras로 보낸다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(sent, (_) => null);
     await tester.pumpWidget(MaterialApp(
@@ -448,7 +422,7 @@ void main() {
   });
 
   testWidgets('글 보기: 서명을 보이고, 주소 복사는 비밀글이 아닐 때만', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final copied = <String>[];
     tester.binding.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -461,14 +435,14 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null));
     var secret = false;
     final session = await _session([], (_) {
-      final json = _article({});
-      (json['article'] as Map<String, dynamic>)
+      final body = _article({});
+      (body['article'] as Map<String, dynamic>)
         ..['secret'] = secret
         ..['authorSignature'] = [
           {'text': '내 서명 '},
           {'text': 'https://example.com', 'href': 'https://example.com'}
         ];
-      return json;
+      return body;
     });
     await tester.pumpWidget(MaterialApp(
         home:
