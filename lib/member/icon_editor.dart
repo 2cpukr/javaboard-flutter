@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../photo/auth_image.dart';
 import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
 import '../widgets/toast.dart';
@@ -106,8 +107,8 @@ class _IconEditorState extends State<IconEditor> {
           if (url != null)
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Image.network(
-                widget.api.resolve(url),
+              child: Image(
+                image: ServerPicture(widget.api, url),
                 key: ValueKey(url),
                 height: height,
                 fit: BoxFit.contain,

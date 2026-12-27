@@ -19,6 +19,9 @@ abstract class KeptFiles {
 
   /// 이 칸에 둔 것을 모두 지웁니다.
   Future<void> clear();
+
+  /// 이 칸이 [maxBytes]를 넘으면 그 안에 들 때까지 오래전에 둔 것부터 지웁니다.
+  Future<void> trim(int maxBytes);
 }
 
 /// 앱의 캐시 폴더. 이 앱만 읽고, 클라우드 백업에 들어가지 않으며, 저장 공간이 모자라면 폰이 지울 수 있습니다.
@@ -66,6 +69,20 @@ class DeviceFiles implements KeptFiles {
   Future<void> clear() => _next((space) async {
         if (await space.exists()) await space.delete(recursive: true);
       });
+
+  @override
+  Future<void> trim(int maxBytes) => _next((space) async {
+        if (!await space.exists()) return;
+        final files = [
+          await for (final file in space.list())
+            if (file is File) (file, await file.stat())
+        ]..sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
+        var bytes = 0;
+        for (final (file, stat) in files) {
+          bytes += stat.size;
+          if (bytes > maxBytes) await file.delete();
+        }
+      });
 }
 
 /// 테스트용: 메모리에만 둡니다.
@@ -76,12 +93,22 @@ class MemoryFiles implements KeptFiles {
   Future<Uint8List?> read(String name) async => files[name];
 
   @override
-  Future<void> write(String name, List<int> bytes) async =>
-      files[name] = Uint8List.fromList(bytes);
+  Future<void> write(String name, List<int> bytes) async {
+    files.remove(name);
+    files[name] = Uint8List.fromList(bytes);
+  }
 
   @override
   Future<void> delete(String name) async => files.remove(name);
 
   @override
   Future<void> clear() async => files.clear();
+
+  @override
+  Future<void> trim(int maxBytes) async {
+    var bytes = files.values.fold(0, (sum, file) => sum + file.length);
+    while (bytes > maxBytes) {
+      bytes -= files.remove(files.keys.first)!.length;
+    }
+  }
 }

@@ -31,8 +31,7 @@ void main() {
     final asked = <String>[];
     final answers = <String, Object?>{
       'GET /api/v1/notifications': alerts(1),
-      'GET /api/v1/notifications/unread-count': {'unread': 1},
-      'GET /api/v1/messages/unread-count': {'unread': 0},
+      'GET /api/v1/me/unread': {'notifications': 1, 'messages': 0},
     };
     await show(
         tester,
@@ -65,7 +64,7 @@ void main() {
     expect(asked, isEmpty);
 
     answers['GET /api/v1/notifications'] = alerts(3);
-    answers['GET /api/v1/messages/unread-count'] = {'unread': 7};
+    answers['GET /api/v1/me/unread'] = {'notifications': 1, 'messages': 7};
     await leaveApp(tester);
     expect(asked, isEmpty);
     await comeBack(tester);
@@ -90,16 +89,16 @@ void main() {
     expect(find.text('안녕하세요'), findsOneWidget);
 
     answers['GET /api/v1/messages'] = {'rows': <Object>[], 'unread': 0};
-    answers['GET /api/v1/notifications/unread-count'] = {'unread': 0};
+    answers['GET /api/v1/me/unread'] = {'notifications': 0, 'messages': 1};
     asked.clear();
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byTooltip('알림'), findsOneWidget);
     expect(find.byTooltip('쪽지'), findsOneWidget);
-    // 쪽지 수는 목록과 함께 오므로 따로 묻지 않습니다.
+    // 보고 있는 쪽지의 수는 목록과 함께 온 것(0)을 씁니다.
     expect(asked, [
       '/api/v1/messages?box=inbox&page=1',
-      '/api/v1/notifications/unread-count',
+      '/api/v1/me/unread',
     ]);
   });
 

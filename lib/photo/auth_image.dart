@@ -1,5 +1,7 @@
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:ui' show ImmutableBuffer;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -209,3 +211,40 @@ Future<void> showPhoto(
         ),
       ),
     ));
+
+/// 서버의 그림을 [ApiClient.loadPhoto]로 받아 [Image]에 넣는 것. 닉네임 아이콘처럼 작은 그림에 씁니다(기기에 둔 것은
+/// 다시 받지 않음).
+class ServerPicture extends ImageProvider<ServerPicture> {
+  const ServerPicture(this.api, this.url);
+
+  final ApiClient api;
+  final String url;
+
+  @override
+  Future<ServerPicture> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+          ServerPicture key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(_load(decode));
+
+  Future<ImageInfo> _load(ImageDecoderCallback decode) async {
+    try {
+      final bytes = api.photo(url) ?? await api.loadPhoto(url);
+      final codec = await decode(await ImmutableBuffer.fromUint8List(bytes));
+      return ImageInfo(image: (await codec.getNextFrame()).image);
+    } catch (_) {
+      // 실패한 것은 기억하지 않고 다음에 다시 받습니다.
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
+      rethrow;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerPicture && other.api == api && other.url == url;
+
+  @override
+  int get hashCode => Object.hash(api, url);
+}

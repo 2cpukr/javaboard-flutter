@@ -86,7 +86,7 @@ class HomeData {
     home = _whole(_home());
     // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
     boards = _boards()..ignore();
-    banners.load();
+    banners.load(fresh: true);
     return home;
   }
 

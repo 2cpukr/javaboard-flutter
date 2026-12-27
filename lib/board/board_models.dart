@@ -207,11 +207,11 @@ class BoardInfo {
   /// 글 화면이 없는 한줄 게시판.
   bool get oneLine => skin == 'oneline';
 
-  /// 게시판 정보를 불러옵니다. 실패하면 아무 권한 없는 값(버튼을 숨김).
+  /// 게시판 정보를 불러옵니다(관리자가 바꾼 설정은 5분까지 늦음). 실패하면 아무 권한 없는 값(버튼을 숨김).
   static Future<BoardInfo> load(ApiClient api, String code) async {
     try {
       return BoardInfo.from(
-          await api.get('/api/v1/boards/$code') as Map<String, dynamic>);
+          await api.getRecent('/api/v1/boards/$code') as Map<String, dynamic>);
     } catch (_) {
       return const BoardInfo();
     }

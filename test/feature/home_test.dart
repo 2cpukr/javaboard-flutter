@@ -123,9 +123,8 @@ Future<http.Response> _homeServer(http.Request req) async {
         'page': 1,
         'totalPages': 1
       });
-    case '/api/v1/notifications/unread-count':
-    case '/api/v1/messages/unread-count':
-      return json({'unread': 0});
+    case '/api/v1/me/unread':
+      return json({'notifications': 0, 'messages': 0});
   }
   return json({'detail': '없음'}, 404);
 }

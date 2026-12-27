@@ -350,6 +350,7 @@ void main() {
     expect(find.byTooltip('내 글'), findsNothing);
 
     skin = 'oneline';
+    session.api.forgetRecent();
     await tester.pumpWidget(MaterialApp(
         home: ArticleListScreen(
             key: UniqueKey(),

@@ -33,14 +33,15 @@ class SlotBanners extends ChangeNotifier {
   /// 보였다고 아직 알리지 않은 답의 알릴 주소.
   String? _seenPath;
 
-  Future<void> load() => loaded = _load();
+  /// 5분 안에 물은 것이면 그 답을 씁니다. 당겨서 새로고침하면([fresh]) 새로 묻습니다.
+  Future<void> load({bool fresh = false}) => loaded = _load(fresh);
 
-  Future<void> _load() async {
+  Future<void> _load(bool fresh) async {
     final turn = ++_asked;
     var banners = _recalled ? const <Map<String, dynamic>>[] : _all;
     try {
-      final json = await _session.api.get('/api/v1/banners?slot=$slot')
-          as Map<String, dynamic>;
+      final json = await _session.api.getRecent('/api/v1/banners?slot=$slot',
+          fresh: fresh) as Map<String, dynamic>;
       banners =
           ((json['banners'] as List?) ?? const []).cast<Map<String, dynamic>>();
       if (turn != _asked) return;

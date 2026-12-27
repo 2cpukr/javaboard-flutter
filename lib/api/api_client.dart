@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpClient;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:http_parser/http_parser.dart';
 
 import 'app_version.dart';
 import 'kept_answers.dart';
 import 'kept_files.dart';
 import 'photo_cache.dart';
+import 'public_pictures.dart';
+import 'recent_answers.dart';
 import 'request_key.dart';
 import 'token_store.dart';
 
@@ -24,8 +28,12 @@ class ApiClient {
     this.appHeaders = const {},
     this.answerWithin = const Duration(seconds: 20),
     this.transferWithin = const Duration(minutes: 5),
-  })  : _client = client ?? http.Client(),
+  })  : _client = client ?? IOClient(HttpClient()..idleTimeout = keepOpen),
         tokens = tokens ?? MemoryTokenStore();
+
+  /// 답을 받은 연결을 이만큼 열어 두고 다시 씁니다(새로 맺으면 보안 연결에만 약 4.6KB). 서버가 먼저 닫으면 그때
+  /// 보낸 요청이 실패할 수 있어 서버(내장 톰캣 60초, nginx 기본 75초)보다 짧게.
+  static const keepOpen = Duration(seconds: 55);
 
   static const _keyHeader = 'Idempotency-Key';
 
@@ -51,8 +59,10 @@ class ApiClient {
       {Duration? sending, Duration? receiving}) async {
     try {
       final res = await _client.send(request).timeout(sending ?? answerWithin);
-      return await http.Response.fromStream(res)
+      final answer = await http.Response.fromStream(res)
           .timeout(receiving ?? answerWithin);
+      _answered = true;
+      return answer;
     } on TimeoutException {
       throw ApiException(0, '서버가 답하지 않습니다. 잠시 뒤에 다시 시도해 주세요.');
     } on Exception {
@@ -77,6 +87,15 @@ class ApiClient {
   }
 
   Future<dynamic> get(String path) => _send('GET', path);
+
+  /// 5분([RecentAnswers.keepFor]) 안에 물은 것이면 그때의 답을 줍니다. [fresh]면 새로 묻습니다.
+  Future<dynamic> getRecent(String path, {bool fresh = false}) =>
+      _recent.of(path, () => get(path), fresh: fresh);
+
+  RecentAnswers _recent = RecentAnswers();
+
+  /// 회원의 권한이 달라졌을 때 [getRecent]가 다시 묻게 합니다.
+  void forgetRecent() => _recent = RecentAnswers();
 
   Future<dynamic> post(String path,
           [Object? body, Map<String, String> headers = const {}]) =>
@@ -174,7 +193,7 @@ class ApiClient {
     final request = http.MultipartRequest(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
-    final access = await tokens.accessToken();
+    final access = await _access();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (key != null) request.headers[_keyHeader] = key;
     request.files.addAll(parts());
@@ -207,6 +226,7 @@ class ApiClient {
   Future<void> forgetLogin() {
     _login = Object();
     _photos = PhotoCache();
+    forgetRecent();
     return keptMine.forget();
   }
 
@@ -216,24 +236,33 @@ class ApiClient {
   /// 이미 받아 둔 사진. 없으면 null.
   Uint8List? photo(String url) => _photos[url];
 
+  /// 누구에게나 같은 그림(배너, 아이콘)을 기기에 둔 것. 로그인이 바뀌어도 그대로 둡니다.
+  late final _pictures = PublicPictures(KeptFiles('pictures'));
+
   /// 사진을 받아 둡니다. 받는 사이 로그인이 바뀌면 남기지 않습니다.
   Future<Uint8List> loadPhoto(String url) async {
     final photos = _photos;
-    return photos[url] = await getBytes(url);
+    if (!isOurs(url)) return photos[url] = await getBytes(url);
+    final address = Uri.parse(resolve(url));
+    if (!PublicPictures.has(address)) return photos[url] = await getBytes(url);
+    final kept = await _pictures.read(address);
+    final picture = photos[url] = kept ?? await getBytes(url);
+    if (kept == null) unawaited(_pictures.keep(address, picture));
+    return picture;
   }
 
   /// 사진·파일을 토큰과 함께 받습니다(회원만 보는 게시판의 사진도 보이게).
   Future<Uint8List> getBytes(String path, {bool retried = false}) async {
     final request = http.Request('GET', Uri.parse(resolve(path)));
-    final access = await tokens.accessToken();
     // 토큰과 앱 버전은 우리 서버에만 보냅니다(본문에 들어 있는 다른 사이트 사진에는 보내지 않음).
     final ours = isOurs(path);
+    final access = ours ? await _access() : null;
     if (ours) request.headers.addAll(appHeaders);
-    if (access != null && ours) {
+    if (access != null) {
       request.headers['Authorization'] = 'Bearer $access';
     }
     final res = await _answer(request, receiving: transferWithin);
-    if (res.statusCode == 401 && access != null && ours && !retried) {
+    if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) return getBytes(path, retried: true);
     }
     if (res.statusCode >= 400) {
@@ -252,7 +281,7 @@ class ApiClient {
     request.headers['Accept'] = 'application/json';
     request.headers.addAll(appHeaders);
     request.headers.addAll(headers);
-    final access = await tokens.accessToken();
+    final access = await _access();
     if (access != null) request.headers['Authorization'] = 'Bearer $access';
     if (key != null) request.headers[_keyHeader] = key;
     if (body != null) {
@@ -271,6 +300,21 @@ class ApiClient {
     if (text.isEmpty) return null;
     return jsonDecode(text);
   }
+
+  /// 요청에 붙일 접근 토큰. 끝난 토큰이면 새로 받은 뒤에 줍니다(보냈다가 401을 받고 다시 보내지 않게).
+  ///
+  /// 앱을 켤 때의 첫 요청들은 그대로 보냅니다. 연결을 새로 맺는 동안에는 갱신을 기다리는 쪽이 더 늦습니다.
+  Future<String?> _access() async {
+    final access = await tokens.accessToken();
+    if (access == null || !_answered) return access;
+    final until = await tokens.accessUntil();
+    if (until == null || DateTime.now().isBefore(until)) return access;
+    await _renewed(access);
+    return tokens.accessToken();
+  }
+
+  /// 앱을 켠 뒤로 서버의 답을 받은 적이 있는지.
+  bool _answered = false;
 
   /// 지금 하고 있는 토큰 갱신. 401이 여러 개 겹쳐도 갱신은 한 번만 합니다.
   Future<bool>? _refreshing;
