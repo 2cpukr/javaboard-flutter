@@ -206,11 +206,6 @@ PageData<Map<String, dynamic>> pageOf(Object? json, {String rows = 'rows'}) {
   );
 }
 
-/// 화면 아래에 짧은 안내를 띄웁니다. 앞의 안내가 남아 있으면 바로 바꿉니다(여러 번 하면 밀리지 않게).
-void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
-  ..clearSnackBars()
-  ..showSnackBar(SnackBar(content: Text(text)));
-
 /// 예/아니오를 묻습니다. [action]은 확인 버튼 글자.
 Future<bool> confirm(BuildContext context, String question,
         {String action = '삭제', String keep = '취소'}) async =>

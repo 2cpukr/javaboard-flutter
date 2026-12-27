@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
@@ -15,10 +17,12 @@ import '../widgets/read_mark.dart';
 import '../widgets/search_row.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/slashed_icon.dart';
+import '../widgets/write_wait.dart';
 import 'article_screen.dart';
 import 'article_write_screen.dart';
 import 'inquiry_screen.dart';
 import 'login_screen.dart';
+import '../widgets/toast.dart';
 
 /// 게시판의 글 목록. 아래로 스크롤하면 다음 페이지를 불러옵니다.
 class ArticleListScreen extends StatefulWidget {
@@ -153,6 +157,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final info = await BoardInfo.load(widget.session.api, widget.board.code);
     if (!mounted) return;
     setState(() => _info = info);
+    unawaited(_askLineWait());
     if (widget.write && !_wrote) {
       _wrote = true;
       if (info.canWrite) {
@@ -181,6 +186,17 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   }
 
   final _line = TextEditingController();
+
+  /// 한줄 게시판: 아직 쓸 수 없으면 까닭과 언제부터인지. 그동안 입력 칸 대신 보입니다.
+  WriteWait? _lineWait;
+
+  Future<void> _askLineWait() async {
+    if (!widget.session.signedIn || !_info.canWriteLine) return;
+    final wait = await postWait(widget.session.api, widget.board.code);
+    // 묻는 사이 쓰기 시작한 줄은 가리지 않습니다.
+    if (mounted && _line.text.isEmpty) setState(() => _lineWait = wait);
+  }
+
   final _once = RequestKey();
 
   String get _lines => '/api/v1/boards/${widget.board.code}/lines';
@@ -192,6 +208,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     try {
       await widget.session.api.postOnce(_once, _lines, {'text': text});
       _line.clear();
+      unawaited(_askLineWait());
       if (mounted) await _refresh();
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -253,6 +270,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   }
 
   Future<void> _write() async {
+    if (!await mayWrite(context, widget.session.api, widget.board.code) ||
+        !mounted) {
+      return;
+    }
     final id = await Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (_) => ArticleWriteScreen(
           session: widget.session, boardCode: widget.board.code, board: _info),
@@ -533,9 +554,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                   label: const Text('문의'),
                 )
               : null,
-      bottomNavigationBar:
-          widget.session.signedIn && _info.canWriteLine && widget.author == null
-              ? SafeArea(
+      bottomNavigationBar: widget.session.signedIn &&
+              _info.canWriteLine &&
+              widget.author == null
+          ? _lineWait != null
+              ? WriteWaitBox(_lineWait!,
+                  onOver: () => setState(() => _lineWait = null))
+              : SafeArea(
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
                         16, 8, 8, 8 + MediaQuery.viewInsetsOf(context).bottom),
@@ -560,7 +585,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     ]),
                   ),
                 )
-              : null,
+          : null,
       body: RefreshIndicator(
         onRefresh: () {
           _pulled.value++;

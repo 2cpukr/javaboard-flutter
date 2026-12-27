@@ -6,7 +6,6 @@ import '../auth/session.dart';
 import '../config.dart';
 import '../widgets/feed_row.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/site_banners.dart';
 import '../widgets/word_text.dart';
 import 'article_list_screen.dart';
@@ -16,6 +15,7 @@ import 'home_data.dart';
 import 'my_activity_screen.dart';
 import 'rankings_screen.dart';
 import 'search_screen.dart';
+import '../widgets/toast.dart';
 
 /// 첫 화면(홈 탭): 바로가기 아이콘, 배너, 인기·최근·내 게시판 탭으로 나눈 글 목록.
 class HomeScreen extends StatelessWidget {

@@ -4,8 +4,8 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../widgets/icon_editor.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/stored_text.dart';
+import '../widgets/toast.dart';
 
 /// 자기소개(공개 여부)와 닉네임 아이콘. 관리자가 끈 기능은 칸을 숨깁니다.
 class BioScreen extends StatefulWidget {

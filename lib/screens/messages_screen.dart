@@ -9,6 +9,7 @@ import '../widgets/search_row.dart';
 import '../widgets/word_text.dart';
 import 'message_screen.dart';
 import 'message_write_screen.dart';
+import '../widgets/toast.dart';
 
 /// 쪽지함: 받은 쪽지, 보낸 쪽지, 보관함. 검색하고, 여러 통을 골라 보관하거나 지웁니다(웹과 같음).
 class MessagesScreen extends StatefulWidget {

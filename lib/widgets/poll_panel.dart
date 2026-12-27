@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import 'paged_list.dart';
+import 'toast.dart';
 
 /// 글의 투표: 항목을 골라 투표하고, 공개되는 결과(표 수·비율)를 봅니다.
 /// 글쓴이에게는 수정·마감·삭제 버튼이 보입니다.

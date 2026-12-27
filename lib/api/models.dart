@@ -3,6 +3,41 @@ library;
 
 import 'api_client.dart';
 
+/// 아직 쓸 수 없는 까닭과 언제부터 쓸 수 있는지(서버의 작성 제한).
+class WriteWait {
+  WriteWait(this.reason, this.then, Duration left)
+      : until = DateTime.now().add(left);
+
+  /// 쓸 수 있으면(서버가 값을 주지 않으면) null.
+  static WriteWait? from(Object? json) => json is! Map
+      ? null
+      : WriteWait('${json['reason']}', '${json['then']}',
+          Duration(milliseconds: (json['millis'] as num).toInt()));
+
+  /// 남은 시간이 이보다 짧으면 초를 셉니다.
+  static const counted = Duration(minutes: 1);
+
+  /// "10분에 1개까지 쓸 수 있습니다."
+  final String reason;
+
+  /// "16:45부터 다시 쓸 수 있습니다."
+  final String then;
+  final DateTime until;
+
+  Duration get left {
+    final left = until.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  bool get over => left == Duration.zero;
+
+  /// [then]. 1분이 안 남았으면 "42초 뒤에 다시 쓸 수 있습니다."
+  String get thenNow => left > counted
+      ? then
+      : then.replaceFirst(RegExp(r'^.*?(부터|뒤에) '),
+          '${(left.inMilliseconds / 1000).ceil()}초 뒤에 ');
+}
+
 /// 글쓴이: 닉네임, 공개 ID(authorKey), 닉네임 아이콘 주소, 프로필 보기 가능 여부.
 class Author {
   const Author({
@@ -473,6 +508,7 @@ class ArticleDetail {
     this.mine = false,
     this.canReply = false,
     this.canComment = false,
+    this.commentWait,
     this.secret = false,
     this.edited = false,
     this.files = const [],
@@ -518,6 +554,7 @@ class ArticleDetail {
       mine: article['mine'] == true,
       canReply: article['canReply'] == true,
       canComment: permissions['comment'] == true,
+      commentWait: WriteWait.from(json['commentWait']),
       secret: article['secret'] == true,
       edited: article['editedAt'] != null,
       files: Attachment.listFrom(attachments['files']),
@@ -561,6 +598,9 @@ class ArticleDetail {
   final bool mine;
   final bool canReply;
   final bool canComment;
+
+  /// 아직 댓글을 쓸 수 없으면 까닭과 언제부터인지.
+  final WriteWait? commentWait;
   final bool secret;
   final bool edited;
 

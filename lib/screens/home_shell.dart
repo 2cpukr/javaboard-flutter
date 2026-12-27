@@ -14,6 +14,7 @@ import 'login_screen.dart';
 import 'messages_screen.dart';
 import 'my_profile_screen.dart';
 import 'notifications_screen.dart';
+import '../widgets/toast.dart';
 
 /// 앱의 뼈대: 아래 메뉴(홈·게시판·알림·쪽지·내 정보)와 그 화면들. 아이콘만 보이고 길게 누르면 이름이 나옵니다.
 /// 다른 탭에서 안드로이드의 뒤로 가기를 누르면 홈으로 갑니다(홈에서는 앱을 나감). 탭 안의 화면이 [PopScope]로
@@ -126,8 +127,7 @@ class _HomeShellState extends State<HomeShell> {
       if (mounted) _renew();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        toast(context, '$e');
       }
     }
   }

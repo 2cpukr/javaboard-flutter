@@ -6,6 +6,7 @@ import '../widgets/pick_chips.dart';
 import '../widgets/search_row.dart';
 import 'article_screen.dart';
 import 'relist.dart';
+import '../widgets/toast.dart';
 
 /// 내 글, 내 댓글, 스크랩. 거래 상태가 있는 글(중고장터)이 있으면 내 글을 게시판과 상태로 거르고,
 /// 끝난 글을 다시 올릴 수 있습니다. 누르면 그 글(댓글이면 그 자리)을 엽니다. 스크랩은 제목으로 찾고 지울 수 있습니다.

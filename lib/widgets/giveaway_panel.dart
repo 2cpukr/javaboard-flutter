@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import 'ladder_board.dart';
 import 'paged_list.dart';
+import 'toast.dart';
 
 /// 글의 나눔: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리 타기면
 /// 당첨자 대신 사다리와 결과를 봅니다.

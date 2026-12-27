@@ -63,6 +63,10 @@ web -o /dev/null --json "{\"groupId\":$group,\"code\":\"app_test\",\"name\":\"�
   \"deletedCommentDisplay\":\"SHOW_TEXT\",\"useRecommend\":true,\"useScrap\":true}" "$site/api/admin/boards"
 web -o /dev/null --json "{\"groupId\":$group,\"code\":\"app_editor\",\"name\":\"앱 편집기 게시판\",\"pageRows\":20,
   \"deletedCommentDisplay\":\"SHOW_TEXT\",\"contentEditor\":\"RICH\"}" "$site/api/admin/boards"
+# 시험 회원은 가입하자마자 쓰므로 새 회원의 기다림과 제한을 끕니다.
+for key in posting.article_wait posting.comment_wait posting.new_member_days; do
+  web -o /dev/null -X PUT --json "{\"settingKey\":\"$key\",\"settingValue\":\"0\"}" "$site/api/admin/settings"
+done
 rm cookies
 
 curl -fsS "$site/api/v1/boards" | jq -e '.[].boards[] | select(.code == "app_test")'

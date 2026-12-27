@@ -19,6 +19,7 @@ import '../widgets/required_mark.dart';
 import '../widgets/rich_body.dart';
 import '../widgets/upload_toast.dart';
 import 'editor_screen.dart';
+import '../widgets/toast.dart';
 
 /// 글쓰기·답글·수정·다시 올리기 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(제목, 서식, 본문 속 사진)
 /// "간단히"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠 때는 간단히로 시작합니다.

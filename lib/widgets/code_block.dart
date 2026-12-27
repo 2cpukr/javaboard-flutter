@@ -15,6 +15,8 @@ import 'package:highlight/languages/sql.dart';
 import 'package:highlight/languages/xml.dart';
 import 'package:highlight/languages/yaml.dart';
 
+import 'toast.dart';
+
 /// 글 속 코드: 구석의 아이콘으로 한 번에 복사하고, 웹(`code-view.js`)처럼 어떤 언어인지 짐작해
 /// 낱말에 색을 입힙니다. 긴 줄은 옆으로 밀어 봅니다.
 class CodeBlock extends StatefulWidget {
@@ -113,7 +115,7 @@ class _CodeBlockState extends State<CodeBlock> {
   Future<void> _copy() async {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: widget.code));
-    messenger.showSnackBar(const SnackBar(content: Text('복사했습니다.')));
+    toastOn(messenger, const TextSpan(text: '복사했습니다.'));
   }
 
   @override

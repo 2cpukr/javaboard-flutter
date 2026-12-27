@@ -5,11 +5,11 @@ import '../auth/session.dart';
 import '../widgets/article_body.dart';
 import '../widgets/no_seconds.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/stored_text.dart';
 import 'owner_check_screen.dart';
 import 'username_screen.dart';
+import '../widgets/toast.dart';
 
 /// 계정 정보: 닉네임·이메일·비밀번호 바꾸기, 이메일 인증, 서명, SNS 연동, 탈퇴.
 ///

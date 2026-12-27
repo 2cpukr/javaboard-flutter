@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import 'toast.dart';
 
 /// 글 아래 추천·비추천 버튼(웹과 같은 규칙: 같은 것을 다시 누르면 취소, 다른 것이면 바꿈).
 ///
@@ -77,9 +78,7 @@ class _VoteButtonsState extends State<VoteButtons> {
 
   void _say(ScaffoldMessengerState messenger, String? message) {
     if (message == null || message.isEmpty) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    toastOn(messenger, TextSpan(text: message));
   }
 
   /// 아이콘과 수만 보입니다(글씨·테두리 없음, 누르지 않은 것은 회색, 누른 것만 옅은 바탕). 읽어 주는 기능에는 "추천 12"처럼 이름을 붙입니다.

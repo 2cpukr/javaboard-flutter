@@ -6,8 +6,8 @@ import '../screens/article_list_screen.dart';
 import '../screens/message_write_screen.dart';
 import '../screens/point_gift_screen.dart';
 import 'member_blocks.dart';
-import 'paged_list.dart';
 import 'profile_dialog.dart';
+import 'toast.dart';
 
 /// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 쓰기,
 /// 포인트 선물하기(켜졌을 때), 이 게시판에서 작성글 보기, 차단하기. 나 자신에게는

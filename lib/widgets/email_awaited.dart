@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../auth/session.dart';
-import 'paged_list.dart';
+import 'toast.dart';
 
 /// 내 정보 맨 위: 이메일 인증이 남았으면([Session.emailAwaited]) 무엇을 해야 하고 언제까지인지 알리는
 /// 카드. 인증을 마치면 없어집니다.

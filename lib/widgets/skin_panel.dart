@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import 'paged_list.dart';
+import 'toast.dart';
 
 /// 게시판 스킨이 글에 두는 상태와 버튼: 질문답변의 걸린 포인트·채택, 중고장터 거래 상태, 구인 마감.
 /// 바꾸면 [onChanged]로 글을 다시 불러옵니다.
