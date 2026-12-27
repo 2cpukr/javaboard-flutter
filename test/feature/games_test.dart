@@ -10,11 +10,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/minigame/games_screen.dart';
 import 'package:javaboard_app/minigame/snail_screen.dart';
 
-http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json, phone;
 
 Map<String, dynamic> _rules({int? left}) => {
       'snails': 5,
@@ -40,18 +36,11 @@ Future<Session> _session(Future<http.Response> Function(http.Request) handler,
   return session;
 }
 
-/// 달팽이 화면 전체가 한 화면에 들어오게.
-void _tall(WidgetTester tester) {
-  tester.view.physicalSize = const Size(800, 2000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-}
-
 void main() {
   testWidgets('켜진 게임이 있을 때만 첫 화면에 게임 버튼', (tester) async {
     for (final on in [false, true]) {
       final session = await _session((req) async =>
-          req.url.path == '/api/v1/app' ? _json({'miniGames': on}) : _json([]));
+          req.url.path == '/api/v1/app' ? json({'miniGames': on}) : json([]));
       await session.loadAppInfo();
       await tester.pumpWidget(JavaboardApp(key: UniqueKey(), session: session));
       await tester.pumpAndSettle();
@@ -60,7 +49,7 @@ void main() {
   });
 
   testWidgets('게임 목록은 앱이 화면을 가진 게임만', (tester) async {
-    final session = await _session((_) async => _json([
+    final session = await _session((_) async => json([
           {'key': 'snail', 'name': '달팽이 경주', 'summary': '한 줄'},
           {'key': 'future', 'name': '새 게임', 'summary': '앱에 아직 없음'},
         ]));
@@ -71,7 +60,7 @@ void main() {
   });
 
   testWidgets('로그인 전에는 규칙과 로그인 버튼만', (tester) async {
-    final session = await _session((_) async => _json(_rules()));
+    final session = await _session((_) async => json(_rules()));
     await tester.pumpWidget(MaterialApp(home: SnailScreen(session: session)));
     await tester.pumpAndSettle();
     expect(find.text('로그인하면 게임을 할 수 있습니다.'), findsOneWidget);
@@ -84,10 +73,10 @@ void main() {
   testWidgets('걸면 서버 순위대로 달리고 결과를 보여 준다', (tester) async {
     Map<String, dynamic>? sent;
     final session = await _session((req) async {
-      if (req.url.path == '/api/v1/me') return _json({'nickname': '나'});
+      if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
       if (req.method == 'POST') {
         sent = jsonDecode(req.body) as Map<String, dynamic>;
-        return _json({
+        return json({
           'pick': 3,
           'bet': 300,
           'order': [3, 1, 5, 2, 4],
@@ -97,9 +86,9 @@ void main() {
           'left': 16,
         });
       }
-      return _json(_rules(left: 17));
+      return json(_rules(left: 17));
     }, signedIn: true);
-    _tall(tester);
+    phone(tester, size: const Size(800, 2000));
     await tester.pumpWidget(
         MaterialApp(home: SnailScreen(session: session, random: Random(1))));
     await tester.pumpAndSettle();
@@ -127,13 +116,13 @@ void main() {
 
   testWidgets('서버가 거절하면 그 문구를 보여 준다', (tester) async {
     final session = await _session((req) async {
-      if (req.url.path == '/api/v1/me') return _json({'nickname': '나'});
+      if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
       if (req.method == 'POST') {
-        return _json({'detail': '포인트가 부족합니다.'}, 403);
+        return json({'detail': '포인트가 부족합니다.'}, 403);
       }
-      return _json(_rules(left: 3));
+      return json(_rules(left: 3));
     }, signedIn: true);
-    _tall(tester);
+    phone(tester, size: const Size(800, 2000));
     await tester.pumpWidget(MaterialApp(home: SnailScreen(session: session)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1번').last);

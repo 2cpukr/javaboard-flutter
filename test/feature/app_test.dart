@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,11 +7,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/member/my_profile_screen.dart';
 import 'package:javaboard_app/member/sign_in_history_screen.dart';
 
-http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json;
 
 Map<String, dynamic> _comment(int id, {String? icon, bool profile = true}) => {
       'id': id,
@@ -54,13 +48,13 @@ Session _session(Future<http.Response> Function(http.Request) handler) =>
 
 void main() {
   testWidgets('첫 화면이 뜬다', (tester) async {
-    final session = _session((_) async => _json([]));
+    final session = _session((_) async => json([]));
     await tester.pumpWidget(JavaboardApp(session: session));
     expect(find.text('javaboard'), findsOneWidget);
   });
 
   testWidgets('사이트 앱 설정: 이름과 메뉴를 바꿀 수 있다', (tester) async {
-    final session = _session((_) async => _json([]));
+    final session = _session((_) async => json([]));
     await tester.pumpWidget(JavaboardApp(
       session: session,
       config: JavaboardConfig(
@@ -99,7 +93,7 @@ void main() {
   testWidgets('닉네임을 누르면 프로필 팝업, 주소는 링크', (tester) async {
     final session = _session((req) async {
       expect(req.url.path, '/api/v1/members/key1/profile');
-      return _json({
+      return json({
         'nickname': '회원1',
         'parts': [
           {'text': '안녕하세요 ', 'href': null},
@@ -124,7 +118,7 @@ void main() {
   });
 
   testWidgets('프로필 기능이 꺼져 404면 빈 팝업', (tester) async {
-    final session = _session((_) async => _json({'detail': '없음'}, 404));
+    final session = _session((_) async => json({'detail': '없음'}, 404));
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: MemberName(
@@ -171,7 +165,7 @@ void main() {
       ],
       null,
     ]) {
-      final session = _session((_) async => _json(_articleJson(bio: bio)));
+      final session = _session((_) async => json(_articleJson(bio: bio)));
       await tester.pumpWidget(MaterialApp(
         home: ArticleScreen(
             key: UniqueKey(),
@@ -191,13 +185,13 @@ void main() {
     final session = _session((req) async {
       asked.add(req.url.toString());
       if (req.url.path.endsWith('/comments')) {
-        return _json({
+        return json({
           'items': [_comment(2, icon: '/files/i.png')],
           'count': 2,
           'pages': {'current': 2, 'total': 2},
         });
       }
-      return _json(_articleJson());
+      return json(_articleJson());
     });
     await tester.pumpWidget(MaterialApp(
       home: ArticleScreen(session: session, boardCode: 'free', articleId: 12),
@@ -226,18 +220,18 @@ void main() {
       (false, false)
     ]) {
       final session = _session((req) async => switch (req.url.path) {
-            '/api/v1/me/profile' => _json({
+            '/api/v1/me/profile' => json({
                 'profile': {'nickname': '나', 'iconUrl': null}
               }),
-            '/api/v1/me/icon' when icon => _json({
+            '/api/v1/me/icon' when icon => json({
                 'iconUrl': '/level-icons/a.png',
                 'height': 20,
                 'maxWidth': 80,
                 'maxKb': 50
               }),
             '/api/v1/me/bio' when bio =>
-              _json({'content': '소개', 'open': true, 'maxLength': 200}),
-            _ => _json({'detail': '없음'}, 404),
+              json({'content': '소개', 'open': true, 'maxLength': 200}),
+            _ => json({'detail': '없음'}, 404),
           });
       await tester.pumpWidget(MaterialApp(
           key: UniqueKey(), home: MyProfileScreen(session: session)));
@@ -256,10 +250,10 @@ void main() {
   testWidgets('로그인 기록: 초 없이 새것부터, 끝에 가까워지면 다음 페이지를 불러온다', (tester) async {
     final asked = <String>[];
     final session = _session((req) async {
-      if (req.url.path == '/api/v1/me/devices') return _json([]);
+      if (req.url.path == '/api/v1/me/devices') return json([]);
       asked.add(req.url.query);
       final page = int.parse(req.url.queryParameters['page']!);
-      return _json({
+      return json({
         'rows': [
           for (var i = 10; i < (page == 1 ? 30 : 15); i++)
             {
@@ -324,8 +318,8 @@ void main() {
         return http.Response('', 204);
       }
       return req.url.path == '/api/v1/me/devices'
-          ? _json(devices)
-          : _json({'rows': [], 'total': 0, 'page': 1, 'totalPages': 1});
+          ? json(devices)
+          : json({'rows': [], 'total': 0, 'page': 1, 'totalPages': 1});
     });
     await tester
         .pumpWidget(MaterialApp(home: SignInHistoryScreen(api: session.api)));

@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,13 +7,7 @@ import 'package:javaboard_app/home/site_banners.dart';
 import 'package:javaboard_app/home/site_popups.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
-import '../support/fake_server.dart' show MemoryHiddenPopups;
-
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
+import '../support/fake_server.dart' show json, MemoryHiddenPopups;
 
 /// 요청을 "METHOD 경로?쿼리"로 [log]에 남기는 세션(로그인하지 않음).
 Session _session(List<String> log, Object? Function(http.Request) get) =>
@@ -24,11 +16,11 @@ Session _session(List<String> log, Object? Function(http.Request) get) =>
         client: MockClient((req) async {
           log.add('${req.method} ${req.url.path}'
               '${req.url.hasQuery ? '?${req.url.query}' : ''}');
-          if (req.method != 'GET') return _json(null, 204);
+          if (req.method != 'GET') return json(null, 204);
           if (req.url.path.startsWith('/site-images/')) {
             return http.Response.bytes(const [], 404);
           }
-          return _json(get(req));
+          return json(get(req));
         })));
 
 /// 바깥 브라우저로 연 주소가 차례로 담깁니다.

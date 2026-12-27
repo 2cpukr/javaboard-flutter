@@ -51,6 +51,46 @@ Future<Session> sessionWith(Map<String, Object?> answers,
   return session;
 }
 
+/// 로그인한 세션. 로그인 말고는 모두 [handler]가 답합니다.
+Future<Session> signedIn(
+    Future<http.Response> Function(http.Request) handler) async {
+  final session = Session(ApiClient(
+      baseUrl: 'http://server',
+      client: MockClient((req) async => req.url.path == '/api/v1/auth/login'
+          ? json({
+              'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
+              'member': {'nickname': '나'}
+            })
+          : handler(req))));
+  await session.login('me', 'pw');
+  return session;
+}
+
+/// 앱 정보([info])까지 받은 세션. 요청은 "METHOD 경로?쿼리 본문"으로 [log]에 남깁니다.
+/// [login]이면 로그인한 상태.
+Future<Session> loggedSession(
+    List<String> log, Future<http.Response> Function(http.Request) handler,
+    {Map<String, dynamic> info = const {}, bool login = true}) async {
+  final session = Session(ApiClient(
+      baseUrl: 'http://server',
+      client: MockClient((req) async {
+        if (req.url.path == '/api/v1/auth/login') {
+          return json({
+            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
+            'member': {'nickname': '나'}
+          });
+        }
+        if (req.url.path == '/api/v1/app') return json(info);
+        log.add('${req.method} ${req.url.path}'
+            '${req.url.hasQuery ? '?${req.url.query}' : ''}'
+            '${req.body.isEmpty ? '' : ' ${req.body}'}');
+        return handler(req);
+      })));
+  await session.loadAppInfo();
+  if (login) await session.login('me', 'pw');
+  return session;
+}
+
 /// 기기 저장소 대신 메모리에만 두는 값.
 class MemoryValue implements DeviceValue {
   MemoryValue([this.value]);

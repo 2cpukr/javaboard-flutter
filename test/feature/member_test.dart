@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -18,35 +16,7 @@ import 'package:javaboard_app/point/point_gift_screen.dart';
 import 'package:javaboard_app/point/points_screen.dart';
 import 'package:javaboard_app/point/rankings_screen.dart';
 
-http.Response _json(Object? body, [int status = 200]) => http.Response.bytes(
-      body == null ? const [] : utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
-
-/// 로그인한 세션. 요청은 "METHOD 경로?쿼리 본문"으로 [log]에 남깁니다.
-Future<Session> _signedIn(
-    List<String> log, Future<http.Response> Function(http.Request) handler,
-    {Map<String, dynamic> info = const {}}) async {
-  final session = Session(ApiClient(
-      baseUrl: 'http://server',
-      client: MockClient((req) async {
-        if (req.url.path == '/api/v1/auth/login') {
-          return _json({
-            'tokens': {'accessToken': 'a', 'refreshToken': 'r'},
-            'member': {'nickname': '나'}
-          });
-        }
-        if (req.url.path == '/api/v1/app') return _json(info);
-        log.add('${req.method} ${req.url.path}'
-            '${req.url.hasQuery ? '?${req.url.query}' : ''}'
-            '${req.body.isEmpty ? '' : ' ${req.body}'}');
-        return handler(req);
-      })));
-  await session.loadAppInfo();
-  await session.login('me', 'pw');
-  return session;
-}
+import '../support/fake_server.dart' show json, loggedSession;
 
 Map<String, dynamic> _page(List<Map<String, dynamic>> rows) =>
     {'rows': rows, 'page': 1, 'totalPages': 1, 'total': rows.length};
@@ -82,9 +52,9 @@ Map<String, dynamic> _article({Map<String, dynamic>? poll, bool? scrapped}) => {
 void main() {
   testWidgets('쪽지함: 받은·보낸·보관함 탭, 안 읽은 쪽지는 굵게, 누르면 읽기', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.url.path == '/api/v1/messages') {
-        return _json(_page([
+        return json(_page([
           {
             'id': 7,
             'counterpart': '철수',
@@ -95,7 +65,7 @@ void main() {
           }
         ]));
       }
-      return _json({
+      return json({
         'id': 7,
         'box': 'inbox',
         'counterpart': '철수',
@@ -122,9 +92,9 @@ void main() {
 
   testWidgets('쪽지 읽기: 보관, 차단, 삭제', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.method == 'GET') {
-        return _json({
+        return json({
           'id': 7,
           'box': 'inbox',
           'counterpart': '철수',
@@ -135,7 +105,7 @@ void main() {
           'blockable': true,
         });
       }
-      return req.url.path.endsWith('/blocks') ? _json([]) : _json({'count': 1});
+      return req.url.path.endsWith('/blocks') ? json([]) : json({'count': 1});
     });
     await tester
         .pumpWidget(MaterialApp(home: MessageScreen(session: session, id: 7)));
@@ -161,19 +131,19 @@ void main() {
 
   testWidgets('쪽지 쓰기: 적은 닉네임을 확인해 넣어 보내고 안내 문구를 보여 준다', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.url.path.endsWith('/recipients/check')) {
-        return _json({'nickname': '영희', 'available': true});
+        return json({'nickname': '영희', 'available': true});
       }
       if (req.method == 'GET') {
-        return _json({
+        return json({
           'recipients': ['철수'],
           'title': '',
           'maxRecipients': 10,
           'notice': '민감한 정보는 쓰지 마세요.',
         });
       }
-      return _json({'sent': 2});
+      return json({'sent': 2});
     });
     await tester.pumpWidget(
         MaterialApp(home: MessageWriteScreen(session: session, toKey: 'key1')));
@@ -197,20 +167,20 @@ void main() {
     var blocks = [
       {'key': 'k1', 'name': '도배꾼', 'since': '12-19'}
     ];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.method == 'DELETE') {
         blocks = [];
-        return _json(null, 204);
+        return json(null, 204);
       }
       if (req.url.path.endsWith('/allowed')) {
-        return _json({
+        return json({
           'enabled': true,
           'allowed': true,
           'cost': 1000,
           'rules': ['한 명을 차단할 때 포인트 1,000점이 빠집니다.'],
         });
       }
-      return _json(blocks);
+      return json(blocks);
     }, info: {'memberBlocks': true});
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
     await tester.pumpAndSettle();
@@ -233,10 +203,10 @@ void main() {
 
   testWidgets('글 보기: 스크랩, 신고(기타는 사유 필수), 투표', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       final path = req.url.path;
       if (path.endsWith('/report') && req.method == 'GET') {
-        return _json({
+        return json({
           'summary': '제목',
           'reasons': ['광고', '욕설'],
           'reported': false,
@@ -244,7 +214,7 @@ void main() {
         });
       }
       if (path.endsWith('/poll/vote')) {
-        return _json({
+        return json({
           'message': '투표했습니다.',
           'state': {
             'title': '점심',
@@ -264,8 +234,8 @@ void main() {
           }
         });
       }
-      if (req.method != 'GET') return _json({'scrapped': true});
-      return _json(_article(scrapped: false, poll: {
+      if (req.method != 'GET') return json({'scrapped': true});
+      return json(_article(scrapped: false, poll: {
         'title': '점심',
         'canVote': true,
         'maxChoices': 1,
@@ -317,10 +287,10 @@ void main() {
 
   testWidgets('목록에서는 닉네임을 눌러도 글이 열리고, 글 안에서 누르면 회원 메뉴', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
-      if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
-      if (req.url.path.contains('/articles/')) return _json(_article());
-      return _json({
+    final session = await loggedSession(log, (req) async {
+      if (req.url.path == '/api/v1/boards/free') return json(_boardJson);
+      if (req.url.path.contains('/articles/')) return json(_article());
+      return json({
         'rows': [
           {'id': 1, 'title': '첫 글', 'author': '철수', 'authorKey': 'k1'}
         ],
@@ -351,11 +321,11 @@ void main() {
   testWidgets('장터 글에서 이름을 눌러 쓰는 쪽지는 글 제목으로 시작하고, 다른 게시판은 비어 있다',
       (tester) async {
     for (final (skin, start) in [('market', '제목'), ('basic', '')]) {
-      final session = await _signedIn([], (req) async {
+      final session = await loggedSession([], (req) async {
         if (req.url.path == '/api/v1/boards/free') {
-          return _json({..._boardJson, 'skin': skin});
+          return json({..._boardJson, 'skin': skin});
         }
-        return _json(req.url.path.contains('/articles/')
+        return json(req.url.path.contains('/articles/')
             ? _article()
             : {
                 'recipients': ['글쓴이'],
@@ -383,10 +353,10 @@ void main() {
   testWidgets('글 목록: 검색어가 모두 짧으면 알리고, 긴 낱말이 하나 있거나 글쓴이면 찾는다. 전체 공지는 그 게시판으로 연다',
       (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
-      if (req.url.path == '/api/v1/boards/free') return _json(_boardJson);
-      if (req.url.path.contains('/articles/')) return _json(_article());
-      return _json({
+    final session = await loggedSession(log, (req) async {
+      if (req.url.path == '/api/v1/boards/free') return json(_boardJson);
+      if (req.url.path.contains('/articles/')) return json(_article());
+      return json({
         'globalNotices': [
           {
             'boardCode': 'notice',
@@ -445,15 +415,15 @@ void main() {
             {'provider': 'kakao', 'label': '카카오', 'linked': true}
           ],
         };
-    final session = await _signedIn(log, (req) async {
-      if (req.url.path == '/api/v1/me/signature') return _json({}, 404);
+    final session = await loggedSession(log, (req) async {
+      if (req.url.path == '/api/v1/me/signature') return json({}, 404);
       if (req.method == 'PUT') {
-        return _json({
+        return json({
           'profile': view('새이름'),
           'tokens': {'accessToken': 'new', 'refreshToken': 'r2'}
         });
       }
-      return _json(view('나'));
+      return json(view('나'));
     });
     tester.view.physicalSize = const Size(800, 4000);
     addTearDown(tester.view.resetPhysicalSize);
@@ -473,10 +443,10 @@ void main() {
   /// 카카오만 연동된 회원의 계정 정보 화면. 요청은 [log]에 남깁니다.
   Future<void> openSocial(WidgetTester tester, List<String> log,
       {required bool hasPassword}) async {
-    final session = await _signedIn(log, (req) async {
-      if (req.url.path == '/api/v1/me/signature') return _json({}, 404);
-      if (req.method != 'GET') return _json({'message': '비밀번호가 틀렸습니다.'}, 400);
-      return _json({
+    final session = await loggedSession(log, (req) async {
+      if (req.url.path == '/api/v1/me/signature') return json({}, 404);
+      if (req.method != 'GET') return json({'message': '비밀번호가 틀렸습니다.'}, 400);
+      return json({
         'profile': {
           'username': 'me',
           'nickname': '나',
@@ -528,10 +498,10 @@ void main() {
 
   testWidgets('내 활동·포인트·순위 화면이 서버 값을 보여 준다', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       switch (req.url.path) {
         case '/api/v1/me/points':
-          return _json({
+          return json({
             ..._page([
               {'description': '출석체크', 'time': '12-20', 'delta': 10}
             ]),
@@ -540,7 +510,7 @@ void main() {
             'soonDays': 30,
           });
         case '/api/v1/rankings':
-          return _json({
+          return json({
             'from': '2026-12-07',
             'to': '2026-12-13',
             'boards': [
@@ -554,7 +524,7 @@ void main() {
             ],
           });
       }
-      return _json(_page([
+      return json(_page([
         {
           'boardCode': 'free',
           'boardName': '자유',
@@ -594,11 +564,11 @@ void main() {
       ({'memberBlocks': true}, true, true),
     ]) {
       final log = <String>[];
-      final session = await _signedIn(
+      final session = await loggedSession(
           log,
           (req) async => req.method == 'POST'
-              ? _json([], 201)
-              : _json({'enabled': true, 'allowed': allowed, 'cost': 1000}),
+              ? json([], 201)
+              : json({'enabled': true, 'allowed': allowed, 'cost': 1000}),
           info: info);
       late BuildContext ctx;
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
@@ -626,11 +596,11 @@ void main() {
 
   testWidgets('차단 관리: 차단 기능이 꺼져도 이미 차단한 회원은 푼다', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(
+    final session = await loggedSession(
         log,
         (req) async => req.method == 'DELETE'
-            ? _json(null, 204)
-            : _json([
+            ? json(null, 204)
+            : json([
                 {'key': 'k1', 'name': '도배꾼', 'since': '12-19'}
               ]));
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
@@ -646,15 +616,15 @@ void main() {
   });
 
   testWidgets('차단 관리: 조건을 못 채우면 규칙과 안내만', (tester) async {
-    final session = await _signedIn(
+    final session = await loggedSession(
         [],
         (req) async => req.url.path.endsWith('/allowed')
-            ? _json({
+            ? json({
                 'enabled': true,
                 'allowed': false,
                 'rules': ['가입한 지 90일이 지나야 차단할 수 있습니다.'],
               })
-            : _json([]),
+            : json([]),
         info: {'memberBlocks': true});
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
     await tester.pumpAndSettle();
@@ -665,13 +635,13 @@ void main() {
 
   testWidgets('포인트 선물하기: 합계를 보이고, 모자라면 알리고, 보낸다', (tester) async {
     final log = <String>[];
-    final session = await _signedIn(log, (req) async {
+    final session = await loggedSession(log, (req) async {
       if (req.method == 'POST') {
-        return _json(
+        return json(
             {'nickname': '철수', 'points': 10000, 'fee': 1000, 'balance': 1445},
             201);
       }
-      return _json({
+      return json({
         'balance': 12450,
         'rules': {
           'feePercent': 10,
@@ -711,9 +681,9 @@ void main() {
 
   testWidgets('내 포인트: 선물하기가 켜졌을 때만 버튼', (tester) async {
     for (final on in [false, true]) {
-      final session = await _signedIn(
+      final session = await loggedSession(
           [],
-          (req) async => _json({
+          (req) async => json({
                 'balance': 1200,
                 'rows': [],
                 'page': 1,
