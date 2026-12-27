@@ -99,6 +99,7 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final name = theme.textTheme.titleMedium;
     final url = '${card['memberUrl'] ?? ''}';
+    // 앱 이름(JavaboardConfig.appName)이 앱의 제목입니다.
     final title = context.findAncestorWidgetOfExactType<MaterialApp>()?.title;
     final site = title == null || title.isEmpty ? '이 사이트' : title;
     final writing = card['writing'] == true;
