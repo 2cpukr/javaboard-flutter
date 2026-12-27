@@ -8,6 +8,7 @@ import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/member/my_profile_screen.dart';
 import 'package:javaboard_app/member/sign_in_history_screen.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),
@@ -93,7 +94,7 @@ void main() {
     expect(find.text('철수'), findsOneWidget);
     final image = tester.widget<Image>(find.byType(Image));
     expect(image.height, 20);
-    expect((image.image as NetworkImage).url, 'http://server/files/icon.png');
+    expect((image.image as ServerPicture).url, '/files/icon.png');
   });
 
   testWidgets('닉네임을 누르면 프로필 팝업, 주소는 링크', (tester) async {

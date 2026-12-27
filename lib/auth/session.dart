@@ -274,7 +274,10 @@ class Session extends ChangeNotifier {
       // 묻는 사이에 로그아웃했거나 다른 회원으로 로그인했으면 버립니다.
       if (!identical(member, _member)) return;
       _member = now;
-      if (emailAwaited != before) notifyListeners();
+      if (emailAwaited == before) return;
+      // 인증하면 쓸 수 있는 게시판이 달라집니다.
+      api.forgetRecent();
+      notifyListeners();
     } catch (_) {
       // 다음에 다시 봅니다.
     }

@@ -140,28 +140,23 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   /// 안 읽은 알림·쪽지 수. 로그인 상태가 바뀌거나 탭을 열 때 다시 셉니다. 보고 있는 알림·쪽지 탭의
-  /// 수는 그 목록과 함께 오므로 따로 묻지 않습니다.
+  /// 수는 그 목록과 함께 오는 것을 씁니다.
   Future<void> _loadUnread() async {
     final session = widget.session;
     if (!session.signedIn) return _setUnread(notifications: 0, messages: 0);
-    Future<int?> count(String of) async {
-      try {
-        final json = await session.api.get('/api/v1/$of/unread-count')
-            as Map<String, dynamic>;
-        return (json['unread'] as num?)?.toInt();
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final [notifications, messages] = await Future.wait([
-      _tab == 2 ? Future.value() : count('notifications'),
-      _tab == 3 ? Future.value() : count('messages'),
-    ]);
-    if (session.signedIn) {
-      _setUnread(notifications: notifications, messages: messages);
+    try {
+      final json =
+          await session.api.get('/api/v1/me/unread') as Map<String, dynamic>;
+      if (!session.signedIn) return;
+      _setUnread(
+          notifications: _tab == 2 ? null : _count(json['notifications']),
+          messages: _tab == 3 ? null : _count(json['messages']));
+    } catch (_) {
+      // 보이던 수를 그대로 둡니다.
     }
   }
+
+  static int? _count(Object? json) => (json as num?)?.toInt();
 
   /// 모르는 수(null)는 보이던 그대로 두고, 바뀐 것이 있을 때만 다시 그립니다.
   void _setUnread({int? notifications, int? messages}) {

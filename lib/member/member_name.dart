@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../photo/auth_image.dart';
 import '../auth/session.dart';
 import '../board/board_models.dart';
 import 'member_menu.dart';
@@ -109,8 +110,8 @@ class MemberName extends StatelessWidget {
     );
   }
 
-  Widget _icon(ImageErrorWidgetBuilder onError) => Image.network(
-        api.resolve(author.icon!),
+  Widget _icon(ImageErrorWidgetBuilder onError) => Image(
+        image: ServerPicture(api, author.icon!),
         height: iconHeight,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,

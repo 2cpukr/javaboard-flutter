@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/api/recent_answers.dart';
 import 'package:javaboard_app/home/site_banners.dart';
 import 'package:javaboard_app/home/site_popups.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -78,7 +79,7 @@ void main() {
     expect(find.byType(InkWell), findsNWidgets(2));
   });
 
-  testWidgets('배너: 새로 고치거나 앱으로 돌아오면 새로 받고, 없어진 배너는 지운다', (tester) async {
+  testWidgets('배너: 새로 고치거나 5분 지나 앱으로 돌아오면 새로 받고, 없어진 배너는 지운다', (tester) async {
     SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
     final log = <String>[];
@@ -114,15 +115,27 @@ void main() {
         ['POST /go/seen?i=3-HOME_TOP', 'POST /go/seen?i=5-HOME_TOP']);
 
     ids = [];
-    for (final state in [
-      AppLifecycleState.inactive,
-      AppLifecycleState.hidden,
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ]) {
-      tester.binding.handleAppLifecycleStateChanged(state);
+    Future<void> comeBack() async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
     }
-    await tester.pumpAndSettle();
+
+    // 5분 안에 돌아오면 다시 묻지 않습니다.
+    await comeBack();
+    expect(find.byType(InkWell), findsNWidgets(2));
+    expect(log.where((line) => line.startsWith('GET /api/')), hasLength(2));
+
+    final keepFor = RecentAnswers.keepFor;
+    RecentAnswers.keepFor = Duration.zero;
+    addTearDown(() => RecentAnswers.keepFor = keepFor);
+    await comeBack();
     expect(find.byType(InkWell), findsNothing);
     expect(log.where((line) => line.startsWith('GET /api/')), hasLength(3));
   });

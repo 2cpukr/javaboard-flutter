@@ -101,4 +101,90 @@ void main() {
     expect(session.signedIn, isFalse);
     expect(await api.tokens.refreshToken(), 'r1');
   });
+
+  group('끝난 것을 아는 접근 토큰', () {
+    /// 처음 답을 받은 뒤 접근 토큰이 끝난 앱. 보낸 요청을 [sent]에 남깁니다.
+    Future<ApiClient> ended(_Server server, List<String> sent) async {
+      final tokens = _EndedTokens();
+      await tokens.save({'accessToken': 'a1', 'refreshToken': 'r1'});
+      final api = ApiClient(
+          baseUrl: 'http://server',
+          tokens: tokens,
+          client: MockClient((req) async {
+            sent.add('${req.url.path} ${req.headers['Authorization']}');
+            return req.url.path == '/first'
+                ? _json({})
+                : await server.handle(req);
+          }));
+      await api.get('/first');
+      sent.clear();
+      return api;
+    }
+
+    test('겹친 요청도 올리기도, 먼저 한 번 새로 받고 새 토큰으로 한 번만 보낸다', () async {
+      final sent = <String>[];
+      final server = _Server();
+      final api = await ended(server, sent);
+      await Future.wait([
+        api.get('/api/v1/me'),
+        api.getBytes('/photo'),
+        api.upload('/upload', 'file', [1, 2, 3], 'a.png'),
+      ]);
+      expect(sent.first, '/api/v1/auth/refresh null');
+      expect(sent.skip(1).toSet(), {
+        '/api/v1/me Bearer a2',
+        '/photo Bearer a2',
+        '/upload Bearer a2',
+      });
+      expect(sent, hasLength(4));
+    });
+
+    test('로그인이 끝났으면 방문자로 묻는다', () async {
+      final sent = <String>[];
+      final api = await ended(_Server(refreshStatus: 401), sent);
+      var signedOut = false;
+      api.onSignedOut = () => signedOut = true;
+      await expectLater(api.get('/api/v1/me'), throwsA(isA<ApiException>()));
+      expect(signedOut, isTrue);
+      expect(sent, ['/api/v1/auth/refresh null', '/api/v1/me null']);
+    });
+
+    test('다른 사이트의 사진을 받을 때는 새로 받지 않는다', () async {
+      final sent = <String>[];
+      final api = await ended(_Server(), sent);
+      await expectLater(
+          api.getBytes('http://other/a.png'), throwsA(isA<ApiException>()));
+      expect(sent, ['/a.png null']);
+    });
+  });
+
+  test('접근 토큰이 끝나는 때를 두고, 폰의 시계가 틀려 이미 끝나 보이면 모르는 것으로 둔다', () async {
+    final now = DateTime.now().toUtc();
+    final tokens = MemoryTokenStore();
+    Future<DateTime?> saved(DateTime? until) async {
+      await tokens.save({
+        'accessToken': 'a',
+        'refreshToken': 'r',
+        'accessTokenExpiresAt': until?.toIso8601String(),
+      });
+      return tokens.accessUntil();
+    }
+
+    final later = now.add(const Duration(minutes: 30));
+    expect(await saved(later), later);
+    expect(await saved(now.subtract(const Duration(hours: 1))), isNull);
+    expect(await saved(later), later);
+    expect(await saved(null), isNull);
+    await saved(later);
+    await tokens.clear();
+    expect(await tokens.accessUntil(), isNull);
+  });
+}
+
+/// 처음 받은 접근 토큰(a1)이 이미 끝난 저장소.
+class _EndedTokens extends MemoryTokenStore {
+  @override
+  Future<DateTime?> accessUntil() async => await accessToken() == 'a1'
+      ? DateTime.now().subtract(const Duration(minutes: 1))
+      : null;
 }

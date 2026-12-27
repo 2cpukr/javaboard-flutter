@@ -29,6 +29,33 @@ void main() {
     await files('login').clear();
   });
 
+  test('한도를 넘으면 오래전에 둔 것부터 지운다', () async {
+    for (final MapEntry(key: space, value: kept) in {
+      '기기': files('pictures'),
+      '메모리': MemoryFiles(),
+    }.entries) {
+      final names = ['a', 'b', 'c'];
+      for (final (i, name) in names.indexed) {
+        await kept.write(name, List.filled(10, i));
+        final file = File('${folder.path}/kept/pictures/$name');
+        if (file.existsSync())
+          file.setLastModifiedSync(DateTime(2026, 1, 1 + i));
+      }
+      await kept.trim(30);
+      expect(await kept.read('a'), isNotNull, reason: space);
+      await kept.trim(25);
+      expect([
+        for (final name in names) await kept.read(name) != null
+      ], [
+        false,
+        true,
+        true
+      ], reason: space);
+    }
+    // 아직 둔 것이 없어도 됩니다.
+    await files('empty').trim(1);
+  });
+
   test('쓰자마자 지우면 남지 않는다', () async {
     final login = files('login');
     final wrote = login.write('home', List.filled(100000, 1));
