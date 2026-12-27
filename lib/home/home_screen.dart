@@ -114,7 +114,7 @@ class HomeScreen extends StatelessWidget {
                         SiteBanners(
                             session: session,
                             slot: 'HOME_TOP',
-                            reload: data.reloaded,
+                            banners: data.banners,
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4)),
                       ]),
                 ),
@@ -228,11 +228,11 @@ class _Shortcuts extends StatelessWidget {
           (
             Icons.leaderboard_outlined,
             '회원순위',
-            (_) => session.signedIn
+            (_) => session.remembered
                 ? RankingsScreen(session: session)
                 : LoginScreen(session: session)
           ),
-          if (session.signedIn) ...[
+          if (session.remembered) ...[
             (
               Icons.bookmark_border,
               '스크랩',
