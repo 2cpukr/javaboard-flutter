@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/auth/login_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
@@ -61,6 +62,14 @@ void main() {
     expect(find.text('회원만 보는 본문'), findsOneWidget);
     expect(find.text(help), findsNothing);
     expect(find.byType(CommentBox), findsOneWidget);
+  });
+
+  testWidgets('첫 화면의 회원순위는 방문자에게도 보이고, 누르면 로그인 화면이 열린다', (tester) async {
+    phone(tester);
+    await show(tester, HomeShell(session: await sessionWith({}, login: false)));
+    await tester.tap(find.byTooltip('회원순위'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
   });
 
   testWidgets('로그인하지 않고 돌아오면 이유가 그대로 있다', (tester) async {

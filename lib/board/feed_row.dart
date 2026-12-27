@@ -10,7 +10,7 @@ import 'read_mark.dart';
 import 'read_posts.dart';
 
 /// 글 목록 한 줄(첫 화면·게시판 목록이 함께 씀): 위는 제목(두 줄까지)과 댓글 수, 아래 줄은 [meta].
-/// 높이는 늘 제목이 두 줄인 글과 같고, 제목이 한 줄이면 가운데로 모읍니다.
+/// 줄 사이에 선이 없고, 높이는 제목 길이만큼입니다(사용자 결정 2026-12-27, 휴대폰 웹과 같음).
 /// 공지는 옅은 바탕에 정보(i) 아이콘, 답글은 들여 쓰고 ↳. 회원 레벨은 보이지 않습니다.
 class ArticleTile extends StatelessWidget {
   const ArticleTile({
@@ -35,8 +35,8 @@ class ArticleTile extends StatelessWidget {
   /// 제목 앞의 분류 이름.
   final String? category;
 
-  /// 아래 줄 오른쪽 끝의 작은 표시(스킨이 붙인 "보류", "채택 완료").
-  final String? mark;
+  /// 아래 줄 오른쪽 끝의 작은 표시(스킨이 붙인 "보류", 질문에 건 "10P").
+  final Widget? mark;
 
   /// 누르면 할 일. null이면 누를 수 없음(한줄 게시판).
   final VoidCallback? onTap;
@@ -70,15 +70,8 @@ class ArticleTile extends StatelessWidget {
       MemberName.iconHeight,
       MediaQuery.textScalerOf(context).scale(12) * 4 / 3 + 4);
 
-  /// [whole]이 아닌 줄의 높이: 제목 두 줄과 아래 줄, 위아래 여백과 선.
-  static double height(BuildContext context) =>
-      (PostHeading.lineHeight(context) * 2 + _metaLine(context))
-          .ceilToDouble() +
-      17;
-
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final column = Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,9 +91,7 @@ class ArticleTile extends StatelessWidget {
                   child: DefaultTextStyle.merge(
                       style: metaStyle(context), child: meta)),
               if (mark != null)
-                Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: SmallMark(mark!)),
+                Padding(padding: const EdgeInsets.only(left: 8), child: mark),
             ]),
           ),
         ]);
@@ -108,14 +99,9 @@ class ArticleTile extends StatelessWidget {
       color: notice ? faintTone(context) : Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          height: whole ? null : height(context),
+        child: Padding(
           padding: EdgeInsets.fromLTRB(
-              16.0 + 14 * depth.clamp(0, 4), 9, trailing == null ? 16 : 8, 7),
-          decoration: BoxDecoration(
-            border:
-                Border(bottom: BorderSide(color: colors.surfaceContainerHigh)),
-          ),
+              16.0 + 14 * depth.clamp(0, 4), 8, trailing == null ? 16 : 8, 6),
           child: Row(children: [
             Expanded(child: column),
             if (trailing != null) trailing!,
@@ -287,7 +273,7 @@ class TwoLines extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                meta.join(' · '),
+                meta.join('   '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ArticleTile.metaStyle(context),

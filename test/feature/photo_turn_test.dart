@@ -88,7 +88,7 @@ void main() {
                   const UploadFile('메모.txt', [65, 66, 67])
                 ])));
     for (final button in ['사진', '파일']) {
-      await tester.tap(find.text(button));
+      await tester.tap(find.byTooltip(button));
       await tester.pumpAndSettle();
     }
     final turn = find.byTooltip('오른쪽으로 90도 돌리기');

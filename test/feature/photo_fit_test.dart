@@ -154,7 +154,7 @@ void main() {
             board: const BoardInfo(canWrite: true),
             pickPhotos: ({required camera}) async => [big],
             pickFiles: () async => [big]));
-    await tester.tap(find.text('파일'));
+    await tester.tap(find.byTooltip('파일'));
     await tester.pumpAndSettle();
     expect(find.text('풍경.png'), findsOneWidget);
 
@@ -162,7 +162,7 @@ void main() {
         .widget<FilledButton>(find.widgetWithText(FilledButton, '글쓰기'))
         .enabled;
     await tester.runAsync(() async {
-      await tester.tap(find.text('사진'));
+      await tester.tap(find.byTooltip('사진'));
       await tester.pump();
       // 붙이는 동안에는 올릴 수 없습니다(붙이던 사진이 빠지지 않게).
       expect(ready(), isFalse);

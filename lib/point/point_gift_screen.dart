@@ -104,7 +104,7 @@ class _PointGiftScreenState extends State<PointGiftScreen> with Submitting {
       child: Text(
         '받는 회원 +${commas(points)}점, 내 포인트 −${commas(paid)}점'
         '${parts.isEmpty ? '' : ' (${parts.join(', ')} 포함)'}'
-        '${short > 0 ? ' · ${commas(short)}점 모자랍니다' : ''}',
+        '${short > 0 ? ', ${commas(short)}점 모자랍니다' : ''}',
         style: theme.textTheme.bodyMedium
             ?.copyWith(color: short > 0 ? theme.colorScheme.error : null),
       ),

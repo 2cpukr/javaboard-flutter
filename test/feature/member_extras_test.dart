@@ -379,8 +379,8 @@ void main() {
       },
     });
     await show(tester, AiAppsScreen(api: session.api));
-    expect(find.text('2026-12-22 21:00 사용 · 읽기와 쓰기'), findsOneWidget);
-    expect(find.text('2026-12-22 21:00 사용 · 읽기만'), findsOneWidget);
+    expect(find.text('2026-12-22 21:00 사용   읽기와 쓰기'), findsOneWidget);
+    expect(find.text('2026-12-22 21:00 사용   읽기만'), findsOneWidget);
     expect(find.textContaining('허락할 때 고릅니다.'), findsOneWidget);
   });
 }

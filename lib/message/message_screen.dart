@@ -134,7 +134,7 @@ class _MessageScreenState extends State<MessageScreen> {
                     ),
                     Text(
                       '${noSeconds(message['sentAt'])}'
-                      '${received ? '' : message['readAt'] == null ? ' · 아직 읽지 않음' : ' · 읽음 ${noSeconds(message['readAt'])}'}',
+                      '${received ? '' : message['readAt'] == null ? '   아직 읽지 않음' : '   읽음 ${noSeconds(message['readAt'])}'}',
                       style: theme.textTheme.bodySmall,
                     ),
                     const Divider(height: 32),
@@ -159,7 +159,7 @@ class _MessageScreenState extends State<MessageScreen> {
                             icon: const Icon(Icons.open_in_new, size: 18),
                             label: Text(message['notice'] == true
                                 ? '웹에서 보기'
-                                : '웹에서 보기 · 수신거부')),
+                                : '웹에서 보기, 수신거부')),
                       ),
                     ],
                     if (site) ...[

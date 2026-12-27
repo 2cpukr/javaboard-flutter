@@ -113,22 +113,22 @@ void main() {
     expect(find.text('N'), findsOneWidget);
     expect(weight('읽은 쪽지'), FontWeight.normal);
     for (final meta in [
-      '철수 · 12-20',
-      '영희 · 12-20 · 보관',
-      '[사이트] 자바보드 · 12-20',
-      '민수 · 12-20 · 안 읽음',
-      '지우 · 12-20',
+      '철수   12-20',
+      '영희   12-20   보관',
+      '[사이트] 자바보드   12-20',
+      '민수   12-20   안 읽음',
+      '지우   12-20',
     ]) {
       expect(find.text(meta), findsOneWidget);
     }
     expect(tester.getTopLeft(find.text('새 쪽지')).dy,
-        lessThan(tester.getTopLeft(find.text('철수 · 12-20')).dy));
+        lessThan(tester.getTopLeft(find.text('철수   12-20')).dy));
 
     // 보관함에는 받은 것과 보낸 것이 섞여 있어 보낸 것을 알립니다.
     await tester.tap(find.text('보관함'));
     await tester.pumpAndSettle();
-    expect(find.text('영희 · 12-20'), findsOneWidget);
-    expect(find.text('민수 · 12-20 · 보냄 · 안 읽음'), findsOneWidget);
+    expect(find.text('영희   12-20'), findsOneWidget);
+    expect(find.text('민수   12-20   보냄   안 읽음'), findsOneWidget);
   });
 
   testWidgets('쪽지함: 비었을 때의 말은 쪽지함마다 다르고, 닉네임으로 찾은 것이 없으면 왜인지 알린다',
@@ -501,7 +501,7 @@ void main() {
 
   testWidgets('사이트가 보낸 소식: 웹에서 보기 버튼과 답장할 수 없다는 안내', (tester) async {
     for (final (notice, label) in [
-      (false, '웹에서 보기 · 수신거부'),
+      (false, '웹에서 보기, 수신거부'),
       (true, '웹에서 보기'),
     ]) {
       await show(

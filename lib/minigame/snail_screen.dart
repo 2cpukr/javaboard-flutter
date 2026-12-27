@@ -295,7 +295,7 @@ class _SnailScreenState extends State<SnailScreen>
                 ? '${race.bet}점을 걸어 ${race.payout}점을 받았어요.'
                 : '건 ${race.bet}점을 잃었어요.'),
             const SizedBox(height: 4),
-            Text('남은 포인트 ${race.balance}점 · 오늘 남은 판 ${race.left}판',
+            Text('남은 포인트 ${race.balance}점   오늘 남은 판 ${race.left}판',
                 style: const TextStyle(fontSize: 12)),
           ],
         ),

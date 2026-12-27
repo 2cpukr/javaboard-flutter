@@ -7,6 +7,7 @@ import '../api/request_key.dart';
 import '../auth/session.dart';
 import '../board/article_models.dart';
 import '../board/board_models.dart';
+import '../board/feed_row.dart';
 import '../board/post_notice.dart';
 import '../board/rich_body.dart';
 import '../photo/chosen_file.dart';
@@ -16,12 +17,15 @@ import '../photo/photo_turn.dart';
 import '../photo/upload_toast.dart';
 import '../widgets/confirm.dart';
 import '../widgets/error_bar.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/note_button.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/shown_values.dart';
 import '../widgets/toast.dart';
 import 'editor_screen.dart';
 import 'editor_web.dart';
+import 'form_box.dart';
 
 /// 글쓰기·답글·수정·다시 올리기 화면. 웹편집기 게시판이면 웹과 같은 편집기로 시작하고(제목, 서식, 본문 속 사진)
 /// "간단히"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠 때는 간단히로 시작합니다.
@@ -169,7 +173,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       _rich = start;
       _opened[1] = start.doc;
     });
-    if (source == null) await _openEditor();
+    if (source != null) return;
+    var untouched = false;
+    await _openEditor(onUntouched: () => untouched = true);
+    // 아무것도 쓰지 않고 나왔으면 빈 글쓰기 화면을 더 보이지 않고 온 곳으로 돌아갑니다.
+    if (untouched && mounted && !_changed) Navigator.of(context).pop();
   }
 
   Future<Map<String, dynamic>?> _loadEditor() async {
@@ -209,7 +217,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     setState(() => _rich = null);
   }
 
-  Future<void> _openEditor() async {
+  Future<void> _openEditor({VoidCallback? onUntouched}) async {
     final text = await Navigator.of(context).push<EditorText>(MaterialPageRoute(
         builder: (_) => EditorScreen(
             api: widget.session.api,
@@ -218,6 +226,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             heading: _heading,
             title: _title,
             notice: widget.board.notice,
+            onUntouched: onUntouched,
             web: widget.editorWeb)));
     if (text != null && mounted) setState(() => _rich = text);
   }
@@ -264,19 +273,47 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     }
   }
 
-  /// 스킨이 받는 칸 하나: 고르는 칸, 날짜, 숫자, 글자.
+  /// 스킨이 받는 칸 하나: 고르는 칸, 날짜, 숫자, 글자. 이름은 테두리 있는 칸 안에, 단위(P)는 칸 뒤에,
+  /// 설명은 물음표에 둡니다.
   Widget _fieldInput(Map<String, dynamic> field) {
-    final controller = _extras['${field['name']}']!;
     final name = '${field['label']}';
-    final label = field['required'] == true ? RequiredLabel(name) : Text(name);
+    final unit = field['unit'] as String?;
+    final note = field['note'] as String?;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 8, note == null ? 12 : 4, 8),
+      child: Row(children: [
+        Expanded(flex: 2, child: _fieldBox(field, name)),
+        if (unit != null)
+          Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(unit, style: ArticleTile.metaStyle(context))),
+        if (note != null) ...[
+          const Spacer(),
+          NoteButton(about: name, note: note),
+        ],
+      ]),
+    );
+  }
+
+  Widget _fieldBox(Map<String, dynamic> field, String name) {
+    final controller = _extras['${field['name']}']!;
+    final required = field['required'] == true;
+    InputDecoration box({String? hint, Widget? end}) => InputDecoration(
+          isDense: true,
+          label: required ? RequiredLabel(name) : Text(name),
+          hintText: hint,
+          counterText: '',
+          suffixIcon: end,
+          border: const OutlineInputBorder(),
+        );
     final choices = ((field['choices'] as List?) ?? const []).cast<String>();
     if (choices.isNotEmpty) {
       return DropdownButtonFormField<String>(
         initialValue:
             choices.contains(controller.text) ? controller.text : null,
-        decoration: InputDecoration(label: label),
+        decoration: box(),
         items: [
-          if (field['required'] != true)
+          if (!required)
             const DropdownMenuItem(value: '', child: Text('선택 안 함')),
           for (final choice in choices)
             DropdownMenuItem(value: choice, child: Text(choice)),
@@ -288,10 +325,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       return TextField(
         controller: controller,
         readOnly: true,
-        decoration: InputDecoration(
-            label: label,
-            hintText: '날짜를 고르세요',
-            suffixIcon: const Icon(Icons.calendar_today)),
+        decoration:
+            box(hint: '날짜를 고르세요', end: const Icon(Icons.calendar_today)),
         onTap: () async {
           final now = DateTime.now();
           final picked = await showDatePicker(
@@ -311,8 +346,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       controller: controller,
       keyboardType: number ? TextInputType.number : TextInputType.text,
       maxLength: number ? null : (field['maxLength'] as num?)?.toInt(),
-      decoration: InputDecoration(
-          label: label, counterText: '', hintText: field['example'] as String?),
+      decoration: box(hint: field['example'] as String?),
     );
   }
 
@@ -434,14 +468,81 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     );
   }
 
+  /// 제목 칸의 오른쪽 끝: 다시 올리기 설명과 비밀글.
+  Widget? _titleEnd(BuildContext context) {
+    final note = widget.note;
+    if (note == null && !widget.board.secretChoice) return null;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (note != null) NoteButton(about: '다시 올리기', note: note),
+      if (widget.board.secretChoice)
+        MergeSemantics(
+          child: InkWell(
+            onTap: _busy ? null : () => setState(() => _secret = !_secret),
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Checkbox(
+                    value: _secret,
+                    visualDensity: const VisualDensity(horizontal: -2),
+                    onChanged:
+                        _busy ? null : (v) => setState(() => _secret = v!)),
+                Text('비밀글', style: ArticleTile.metaStyle(context)),
+              ]),
+            ),
+          ),
+        ),
+    ]);
+  }
+
+  /// 본문 위의 한 줄: 사진, 사진 찍기, 파일(붙인 수), 오른쪽에 간단히·편집기.
+  Widget _tools(BuildContext context, int attached) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [
+          Row(key: _fileButton, mainAxisSize: MainAxisSize.min, children: [
+            for (final (icon, label, add) in [
+              (Icons.image_outlined, '사진', _addPhotos),
+              (
+                Icons.photo_camera_outlined,
+                '사진 찍기',
+                () => _addPhotos(camera: true)
+              ),
+              (Icons.attach_file, '파일', _pickFiles),
+            ])
+              IconButton(
+                tooltip: label,
+                icon: Icon(icon),
+                onPressed: _busy || _adding ? null : add,
+              ),
+          ]),
+          if (attached > 0)
+            Text('$attached',
+                semanticsLabel: '첨부 $attached개',
+                style: ArticleTile.metaStyle(context)),
+          const Spacer(),
+          if (widget.board.editor)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('간단히')),
+                  ButtonSegment(value: true, label: Text('편집기')),
+                ],
+                selected: {_rich != null},
+                showSelectedIcon: false,
+                onSelectionChanged: _busy || _loadingEditor
+                    ? null
+                    : (picked) => _switch(picked.first),
+              ),
+            ),
+        ]),
+      );
+
   List<Widget> _form(BuildContext context) {
     final theme = Theme.of(context);
     final max = widget.session.maxContentLength;
     final length = (_rich?.text ?? _content.text).length;
-    final count = max > 0 ? '$length / $max' : null;
-    final countStyle = max > 0 && length > max
-        ? TextStyle(color: theme.colorScheme.error)
-        : null;
+    final faint =
+        theme.textTheme.bodyLarge?.copyWith(color: faintTextColor(context));
     final kept = [
       ...?_source?.images,
       ...?_source?.files,
@@ -460,84 +561,48 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
         ),
-      TitleField(_title,
-          trailing: switch (widget.note) {
-            final note? => NoteButton(about: '다시 올리기', note: note),
-            null => null,
-          }),
-      const SizedBox(height: 12),
-      if (widget.board.editor)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('간단히')),
-              ButtonSegment(value: true, label: Text('편집기')),
-            ],
-            selected: {_rich != null},
-            showSelectedIcon: false,
-            onSelectionChanged: _busy || _loadingEditor
-                ? null
-                : (picked) => _switch(picked.first),
-          ),
-        ),
-      if (_loadingEditor)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 48),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (_rich != null)
-        _RichContent(
-            text: _rich!,
-            api: widget.session.api,
-            count: count,
-            countStyle: countStyle,
-            onOpen: _busy ? null : _openEditor)
-      else
-        TextField(
-          controller: _content,
-          minLines: 10,
-          maxLines: null,
-          decoration: InputDecoration(
-            label: const RequiredLabel('내용'),
-            alignLabelWithHint: true,
-            border: const OutlineInputBorder(),
-            counterText: count,
-            counterStyle: countStyle,
-          ),
-        ),
-      for (final field in _fields) ...[
-        const SizedBox(height: 12),
-        _fieldInput(field),
-      ],
-      if (widget.board.secretChoice)
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(Icons.lock_outline),
-          title: const Row(children: [
-            Text('비밀글'),
-            NoteButton(about: '비밀글', note: '나와 게시판 관리자만 볼 수 있습니다.'),
-          ]),
-          value: _secret,
-          onChanged: _busy ? null : (v) => setState(() => _secret = v),
-        ),
-      const SizedBox(height: 8),
-      Wrap(key: _fileButton, spacing: 8, children: [
-        for (final (icon, label, add) in [
-          (Icons.image_outlined, '사진', _addPhotos),
-          (
-            Icons.photo_camera_outlined,
-            '사진 찍기',
-            () => _addPhotos(camera: true)
-          ),
-          (Icons.attach_file, '파일', _pickFiles),
-        ])
-          OutlinedButton.icon(
-            onPressed: _busy || _adding ? null : add,
-            icon: Icon(icon),
-            label: Text(label),
+      FormBox(children: [
+        for (final field in _fields.where((f) => f['name'] == 'category'))
+          _fieldInput(field),
+        TitleField(_title, trailing: _titleEnd(context)),
+        for (final field in _fields.where((f) => f['name'] != 'category'))
+          _fieldInput(field),
+        _tools(context, kept.length + _files.length),
+        if (_loadingEditor)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_rich != null)
+          _RichContent(
+              text: _rich!,
+              api: widget.session.api,
+              onOpen: _busy ? null : _openEditor)
+        else
+          TextField(
+            controller: _content,
+            minLines: 10,
+            maxLines: null,
+            decoration: InputDecoration(
+              hint: Semantics(
+                  label: '내용 (필수)',
+                  excludeSemantics: true,
+                  child: Text('내용', style: faint)),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            ),
           ),
       ]),
+      if (max > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('${commas(length)} / ${commas(max)}',
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodySmall?.copyWith(
+                  color: length > max
+                      ? theme.colorScheme.error
+                      : faintTextColor(context))),
+        ),
       for (final file in kept)
         ListTile(
           dense: true,
@@ -557,7 +622,6 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
           onTurn: _busy ? null : () => _turn(file),
           onRemove: () => setState(() => _files.remove(file)),
         ),
-      const RequiredNote(),
       if (_busy || _adding)
         const Padding(
           padding: EdgeInsets.all(16),
@@ -570,16 +634,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 /// 편집기로 쓴 본문의 미리보기. 누르면 편집기를 엽니다.
 class _RichContent extends StatelessWidget {
   const _RichContent(
-      {required this.text,
-      required this.api,
-      required this.count,
-      required this.countStyle,
-      required this.onOpen});
+      {required this.text, required this.api, required this.onOpen});
 
   final EditorText text;
   final ApiClient api;
-  final String? count;
-  final TextStyle? countStyle;
   final VoidCallback? onOpen;
 
   @override
@@ -590,23 +648,14 @@ class _RichContent extends StatelessWidget {
       label: '편집기로 본문 쓰기',
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(4),
-        child: InputDecorator(
-          isEmpty: empty,
-          decoration: InputDecoration(
-            label: const RequiredLabel('내용'),
-            alignLabelWithHint: true,
-            border: const OutlineInputBorder(),
-            counterText: count,
-            counterStyle: countStyle,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 200),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!empty) IgnorePointer(child: RichBody(text.html, api: api)),
-                const SizedBox(height: 12),
                 TextButton.icon(
                     onPressed: onOpen,
                     icon: const Icon(Icons.edit_outlined),

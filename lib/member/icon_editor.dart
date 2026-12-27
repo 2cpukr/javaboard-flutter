@@ -120,7 +120,7 @@ class _IconEditorState extends State<IconEditor> {
             Text('아이콘이 없습니다.', style: theme.textTheme.bodyMedium),
           const SizedBox(height: 4),
           Text(
-            '아이콘이 있으면 글과 댓글에 닉네임 대신 보입니다. 큰 사진은 작게 줄여 씁니다.',
+            '글과 댓글에 닉네임 대신 보입니다.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 8),

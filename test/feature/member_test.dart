@@ -185,7 +185,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
     await tester.pumpAndSettle();
     expect(find.text('도배꾼'), findsOneWidget);
-    expect(find.text('· 한 명을 차단할 때 포인트 1,000점이 빠집니다.'), findsOneWidget);
+    expect(find.text('한 명을 차단할 때 포인트 1,000점이 빠집니다.'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '광고쟁이');
     await tester.tap(find.widgetWithText(FilledButton, '차단하기'));
     await tester.pumpAndSettle();
@@ -628,7 +628,7 @@ void main() {
         info: {'memberBlocks': true});
     await tester.pumpWidget(MaterialApp(home: BlocksScreen(session: session)));
     await tester.pumpAndSettle();
-    expect(find.text('· 가입한 지 90일이 지나야 차단할 수 있습니다.'), findsOneWidget);
+    expect(find.text('가입한 지 90일이 지나야 차단할 수 있습니다.'), findsOneWidget);
     expect(find.text('지금은 차단 규칙을 채우지 못해 회원을 차단할 수 없습니다.'), findsOneWidget);
     expect(find.text('차단하기'), findsNothing);
   });
@@ -664,7 +664,7 @@ void main() {
     await tester.pump();
     expect(
         find.text(
-            '받는 회원 +20,000점, 내 포인트 −22,000점 (수수료 2,000점 포함) · 9,550점 모자랍니다'),
+            '받는 회원 +20,000점, 내 포인트 −22,000점 (수수료 2,000점 포함), 9,550점 모자랍니다'),
         findsOneWidget);
     await tester.enterText(find.byType(TextField).at(1), '10000');
     await tester.enterText(find.byType(TextField).at(2), '고마워요');
