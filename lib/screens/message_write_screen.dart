@@ -8,6 +8,7 @@ import '../photo_pick.dart';
 import '../photo_turn.dart';
 import '../widgets/chosen_file.dart';
 import '../widgets/error_bar.dart';
+import '../widgets/feed_row.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/upload_toast.dart';
@@ -302,8 +303,6 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final max = widget.session.maxMessageLength;
-    final length = _content.text.length;
     final answer = widget.replyTo != null && _names.isNotEmpty;
     return PopScope(
       canPop: _busy || !_typed,
@@ -313,15 +312,6 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(widget.replyTo != null ? '답장' : '쪽지 쓰기'),
-          actions: [
-            if (_refusal == null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilledButton(
-                    onPressed: _busy || _adding ? null : _send,
-                    child: const Text('보내기')),
-              ),
-          ],
         ),
         body: _refusal != null
             ? Center(
@@ -329,7 +319,7 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
                     padding: const EdgeInsets.all(24),
                     child: Text(_refusal!, textAlign: TextAlign.center)))
             : Column(children: [
-                // 보내기 버튼 바로 아래에 두어 자판이 올라와 있어도 보입니다.
+                // 맨 위에 두어 자판이 올라와 있어도 보입니다.
                 if (_error != null) ErrorBar(_error!),
                 Expanded(
                   child: ListView(
@@ -366,29 +356,23 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
                         )
                       else
                         const SizedBox(height: 12),
-                      TextField(
-                        controller: _content,
-                        focusNode: _contentFocus,
-                        minLines: 8,
-                        maxLines: null,
-                        decoration: InputDecoration(
-                          label: const RequiredLabel('내용'),
-                          alignLabelWithHint: true,
-                          border: const OutlineInputBorder(),
-                          counterText: max > 0 ? '$length / $max' : null,
-                          counterStyle: max > 0 && length > max
-                              ? TextStyle(color: theme.colorScheme.error)
-                              : null,
+                      _contentBox(theme),
+                      const SizedBox(height: 8),
+                      _buttons(),
+                      for (final photo in _photos)
+                        ChosenFile(
+                          photo,
+                          onTurn: _busy ? null : () => _turn(photo),
+                          onRemove: _busy
+                              ? null
+                              : () => setState(() => _photos.remove(photo)),
                         ),
-                      ),
-                      if (_photoMax > 0) ..._photoRows(),
                       if (_notice.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child:
-                              Text(_notice, style: theme.textTheme.bodySmall),
+                          child: Text(_notice,
+                              style: ArticleTile.metaStyle(context)),
                         ),
-                      const RequiredNote(),
                     ],
                   ),
                 ),
@@ -397,30 +381,70 @@ class _MessageWriteScreenState extends State<MessageWriteScreen> {
     );
   }
 
-  /// 사진 단추는 늘 앞에 있고 고른 사진은 그 아래에 붙습니다. 다 차면 단추만 흐려집니다(웹과 같음).
-  List<Widget> _photoRows() {
+  /// 내용 칸. 글자 수는 칸 안 오른쪽 아래에 있습니다(웹과 같음).
+  Widget _contentBox(ThemeData theme) {
+    final max = widget.session.maxMessageLength;
+    final length = _content.text.length;
+    return Stack(children: [
+      TextField(
+        controller: _content,
+        focusNode: _contentFocus,
+        minLines: 8,
+        maxLines: null,
+        decoration: const InputDecoration(
+          label: RequiredLabel('내용'),
+          alignLabelWithHint: true,
+          border: OutlineInputBorder(),
+          contentPadding: EdgeInsets.fromLTRB(12, 16, 12, 32),
+        ),
+      ),
+      if (max > 0)
+        Positioned(
+          right: 12,
+          bottom: 8,
+          child: IgnorePointer(
+            child: Text('$length / $max',
+                style: length > max
+                    ? ArticleTile.metaStyle(context)
+                        ?.copyWith(color: theme.colorScheme.error)
+                    : ArticleTile.metaStyle(context)),
+          ),
+        ),
+    ]);
+  }
+
+  /// 내용 아래의 한 줄: 사진(그림만), 취소, 보내기. 고른 사진은 그 아래, 안내 글은 맨 아래입니다(웹과 같음).
+  /// 폰의 글자를 아주 크게 해서 한 줄에 안 들어갈 때만 두 줄이 됩니다.
+  Widget _buttons() {
     final full = _busy || _adding || _photos.length >= _photoMax;
-    return [
-      const SizedBox(height: 8),
-      Wrap(key: _photoButtons, spacing: 8, children: [
-        OutlinedButton.icon(
-          onPressed: full ? null : _addPhotos,
-          icon: const Icon(Icons.image_outlined),
-          label: const Text('사진'),
-        ),
-        OutlinedButton.icon(
-          onPressed: full ? null : () => _addPhotos(camera: true),
-          icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('사진 찍기'),
-        ),
-      ]),
-      for (final photo in _photos)
-        ChosenFile(
-          photo,
-          onTurn: _busy ? null : () => _turn(photo),
-          onRemove: _busy ? null : () => setState(() => _photos.remove(photo)),
-        ),
-    ];
+    return Wrap(
+      alignment: _photoMax > 0 ? WrapAlignment.spaceBetween : WrapAlignment.end,
+      children: [
+        if (_photoMax > 0)
+          Row(key: _photoButtons, mainAxisSize: MainAxisSize.min, children: [
+            IconButton.outlined(
+              tooltip: '사진',
+              onPressed: full ? null : _addPhotos,
+              icon: const Icon(Icons.image_outlined),
+            ),
+            const SizedBox(width: 8),
+            IconButton.outlined(
+              tooltip: '사진 찍기',
+              onPressed: full ? null : () => _addPhotos(camera: true),
+              icon: const Icon(Icons.photo_camera_outlined),
+            ),
+          ]),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          OutlinedButton(
+              onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+              child: const Text('취소')),
+          const SizedBox(width: 8),
+          FilledButton(
+              onPressed: _busy || _adding ? null : _send,
+              child: const Text('보내기')),
+        ]),
+      ],
+    );
   }
 
   /// 새 쪽지의 받는 사람: 고른 회원이 칸 안에 이름표로 들어가고 그 뒤에 닉네임을 적습니다(웹과 같음).
