@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../notification/destination.dart';
-import '../widgets/no_seconds.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/shown_values.dart';
 
 /// 신고: 내가 신고한 글·댓글·쪽지와 처리 상태(새것부터).
 class MyReportsScreen extends StatelessWidget {

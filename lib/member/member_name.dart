@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../auth/session.dart';
+import '../board/board_models.dart';
 import 'member_menu.dart';
+import 'member_models.dart';
 import 'profile_dialog.dart';
 
 /// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을, 중고장터([besideIcon])에서는 아이콘과 이름을

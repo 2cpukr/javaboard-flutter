@@ -239,10 +239,10 @@ flutter test integration_test
 - `lib/app.dart` 앱 띄우기, 서버 주소 검사
 - `lib/config.dart` 사이트 앱이 넣는 설정(`JavaboardConfig`, `JavaboardMenu`), 서버 주소
 - `lib/javaboard_app.dart` 사이트 앱이 가져다 쓰는 공개 목록
-- `lib/api/` 서버 통신, 토큰과 기기에 저장하는 값, JSON 모델
-- `lib/widgets/` 여러 기능이 함께 쓰는 화면 부품(목록, 폼, 알림 상자, 물음표 설명, 필수 표시 등)
+- `lib/api/` 서버 통신, 토큰과 기기에 저장하는 값
+- `lib/widgets/` 여러 기능이 함께 쓰는 화면 부품(목록, 폼, 묻는 창, 보내기와 오류 문구, 알림 상자, 물음표 설명 등)
 
-나머지는 기능마다 한 폴더이고, 그 기능의 화면과 부품을 함께 둡니다. 이름은 웹 javaboard의 기능 폴더와 맞춥니다.
+나머지는 기능마다 한 폴더이고, 그 기능의 화면과 부품, 서버 JSON 모델(`*_models.dart`)을 함께 둡니다. 이름은 웹 javaboard의 기능 폴더와 맞춥니다.
 
 | 폴더 | 기능 |
 | --- | --- |

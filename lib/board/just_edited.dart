@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../api/models.dart';
+import 'article_models.dart';
 
 /// 이 앱에서 방금 고친 글이나 댓글. 이미 받아 둔 목록(게시판, 첫 화면, 내 활동, 검색)이 이것을 듣고, 서버에 다시
 /// 묻지 않고 그 줄의 글자만 바꿉니다(보던 자리 그대로).

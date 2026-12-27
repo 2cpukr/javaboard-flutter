@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../api/device_value.dart';
-import '../api/models.dart';
+import 'board_models.dart';
 
 /// 내 게시판(즐겨찾기). 첫 화면의 "내 게시판" 탭과 글 목록 위의 별이 함께 씁니다.
 class FavoriteBoards extends ChangeNotifier {

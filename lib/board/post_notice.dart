@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../widgets/linked_text.dart';
+import 'board_models.dart';
 
 /// 게시판 안내문을 글마다 본문 위나 아래에 보이는 상자.
 class PostNoticeBox extends StatelessWidget {

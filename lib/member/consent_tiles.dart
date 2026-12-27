@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
+import 'member_models.dart';
 
 /// 약관을 브라우저로 엽니다(웹 /policies/<id>와 같은 글).
 Future<void> openPolicy(ApiClient api, String url) =>

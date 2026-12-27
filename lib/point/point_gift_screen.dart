@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../api/request_key.dart';
 import '../auth/session.dart';
-import '../member/member_blocks.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/shown_values.dart';
+import '../widgets/submitting.dart';
 import '../widgets/toast.dart';
 
 /// 포인트 선물하기(웹의 /my/points/gift와 같음): 받는 회원 닉네임, 선물할 포인트, 메시지(선택).
@@ -22,7 +23,7 @@ class PointGiftScreen extends StatefulWidget {
   State<PointGiftScreen> createState() => _PointGiftScreenState();
 }
 
-class _PointGiftScreenState extends State<PointGiftScreen> {
+class _PointGiftScreenState extends State<PointGiftScreen> with Submitting {
   static const _maxMessage = 100;
 
   late final _nickname = TextEditingController(text: widget.to ?? '');
@@ -30,8 +31,6 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
   final _message = TextEditingController();
   Map<String, dynamic>? _info;
   Object? _loadError;
-  String? _error;
-  bool _busy = false;
 
   @override
   void initState() {
@@ -70,14 +69,10 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
     final nickname = _nickname.text.trim();
     final points = int.tryParse(_points.text.trim());
     if (nickname.isEmpty || points == null) {
-      setState(() => _error = '받는 회원 닉네임과 선물할 포인트를 입력해 주세요.');
+      setState(() => error = '받는 회원 닉네임과 선물할 포인트를 입력해 주세요.');
       return;
     }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
+    await submit(() async {
       final message = _message.text.trim();
       final result =
           await widget.session.api.postOnce(_once, '/api/v1/me/points/gift', {
@@ -89,11 +84,7 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
       toast(context,
           '${result['nickname'] ?? nickname}님에게 ${commas((result['points'] as num?) ?? points)}점을 선물했습니다.');
       Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   /// 입력한 포인트로 받는 회원에게 갈 것과 내 포인트에서 빠질 것(수수료는 서버처럼 버림).
@@ -151,7 +142,7 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilledButton(
-                  onPressed: _busy ? null : _give, child: const Text('선물하기')),
+                  onPressed: busy ? null : _give, child: const Text('선물하기')),
             ),
         ],
       ),
@@ -222,12 +213,7 @@ class _PointGiftScreenState extends State<PointGiftScreen> {
                       onChanged: (_) => setState(() {}),
                     ),
                     const RequiredNote(),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(_error!,
-                            style: TextStyle(color: theme.colorScheme.error)),
-                      ),
+                    if (error != null) ErrorText(error!),
                   ],
                 ),
     );

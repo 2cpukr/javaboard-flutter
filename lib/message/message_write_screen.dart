@@ -9,8 +9,8 @@ import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
 import '../photo/photo_turn.dart';
 import '../photo/upload_toast.dart';
+import '../widgets/confirm.dart';
 import '../widgets/error_bar.dart';
-import '../widgets/paged_list.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/toast.dart';
 

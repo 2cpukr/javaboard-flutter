@@ -4,9 +4,10 @@ import '../api/api_client.dart';
 import '../auth/owner_check_screen.dart';
 import '../auth/session.dart';
 import '../board/article_body.dart';
-import '../widgets/no_seconds.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/shown_values.dart';
+import '../widgets/submitting.dart';
 import '../widgets/toast.dart';
 import 'stored_text.dart';
 import 'username_screen.dart';
@@ -420,12 +421,7 @@ class _AccountScreenState extends State<AccountScreen>
                             '이메일을 바꾸거나 비밀번호를 정할 때 SNS나 이메일로 본인 확인을 합니다.',
                             style: theme.textTheme.bodySmall),
                       ),
-                    if (_formError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(_formError!,
-                            style: TextStyle(color: theme.colorScheme.error)),
-                      ),
+                    if (_formError != null) ErrorText(_formError!),
                     const RequiredNote(
                         padding: EdgeInsets.only(top: 16, bottom: 8)),
                     FilledButton(

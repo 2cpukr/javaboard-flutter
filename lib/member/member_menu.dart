@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
 import '../auth/session.dart';
 import '../board/article_list_screen.dart';
+import '../board/board_models.dart';
 import '../message/message_write_screen.dart';
 import '../point/point_gift_screen.dart';
 import '../widgets/toast.dart';
 import 'member_blocks.dart';
+import 'member_models.dart';
 import 'profile_dialog.dart';
 
 /// 닉네임을 눌렀을 때의 회원 메뉴(웹과 같음): 프로필 보기, 쪽지 쓰기,

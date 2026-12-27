@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../widgets/submitting.dart';
 import 'find_account_screen.dart';
 import 'password_field.dart';
 import 'register_screen.dart';
@@ -22,11 +23,9 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with Submitting {
   final _username = TextEditingController();
   final _password = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   Future<void> _find(bool password) => Navigator.of(context).push(
       MaterialPageRoute(
@@ -41,19 +40,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
+    await submit(() async {
       await widget.session.login(_username.text.trim(), _password.text);
       TextInput.finishAutofillContext();
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
@@ -68,8 +59,8 @@ class _LoginScreenState extends State<LoginScreen> {
           SocialSignIn(
             session: widget.session,
             action: '로그인',
-            busy: _busy,
-            onBusy: (busy) => setState(() => _busy = busy),
+            busy: busy,
+            onBusy: (on) => setState(() => busy = on),
             onSignedIn: () => Navigator.of(context).pop(true),
             links: widget.links,
             openBrowser: widget.openBrowser,
@@ -94,20 +85,15 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ]),
           ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
+          if (error != null) ErrorText(error!),
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: _busy ? null : _submit,
+            onPressed: busy ? null : _submit,
             child: const Text('로그인'),
           ),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: _busy
+            onPressed: busy
                 ? null
                 : () async {
                     final joined = await Navigator.of(context).push<bool>(
@@ -125,11 +111,11 @@ class _LoginScreenState extends State<LoginScreen> {
           if (widget.session.accountRecovery)
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               TextButton(
-                  onPressed: _busy ? null : () => _find(false),
+                  onPressed: busy ? null : () => _find(false),
                   child: const Text('아이디 찾기')),
               const Text('·'),
               TextButton(
-                  onPressed: _busy ? null : () => _find(true),
+                  onPressed: busy ? null : () => _find(true),
                   child: const Text('비밀번호 찾기')),
             ]),
         ]),

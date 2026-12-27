@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/linked_text.dart';
+import 'member_models.dart';
 
 /// "OOO 프로필" 팝업(웹의 프로필 보기와 같음).
 /// 비공개·빈 프로필, 프로필 기능이 꺼진 경우(404)는 오류 대신 빈 칸으로 둡니다.

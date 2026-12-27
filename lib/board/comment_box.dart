@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
+import 'article_models.dart';
 
 /// 새 댓글에 넣는 사진 한 장이나 동영상 링크 하나(둘 다는 안 됨). 둘 다 없을 수 있습니다.
 class CommentMedia {

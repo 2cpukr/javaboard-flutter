@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/toast.dart';
 import 'icon_editor.dart';
+import 'member_models.dart';
 import 'stored_text.dart';
 
 /// 자기소개(공개 여부)와 닉네임 아이콘. 관리자가 끈 기능은 칸을 숨깁니다.

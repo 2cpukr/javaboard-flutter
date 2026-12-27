@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../board/feed_row.dart';
+import '../widgets/confirm.dart';
 import '../widgets/count_tab.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/search_row.dart';

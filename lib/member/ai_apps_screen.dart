@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../board/article_body.dart' show openLink;
-import '../widgets/no_seconds.dart';
+import '../widgets/confirm.dart';
 import '../widgets/open_failure.dart';
-import '../widgets/paged_list.dart';
+import '../widgets/shown_values.dart';
 import '../widgets/toast.dart';
 
 /// AI(웹 내 정보의 "AI" 상자와 같음): 내 AI를 연결하는 세 단계와 연결한 AI 끊기, 내 글을 AI에게 보이지 않기.

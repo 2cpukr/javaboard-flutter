@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../api/models.dart';
+import '../widgets/submitting.dart';
 import 'password_field.dart';
 import 'register_screen.dart';
 import 'session.dart';
+import 'signup_models.dart';
 
 /// SNS 계정의 이메일로 이미 가입한 계정이 있을 때: 그 계정의 비밀번호가 맞으면 연동하고 로그인합니다
 /// (웹 /login/social/link와 같음). 다른 이메일로 새로 가입할 수도 있습니다. 로그인되면 true로 닫힙니다.
@@ -23,10 +24,8 @@ class SocialLinkScreen extends StatefulWidget {
   State<SocialLinkScreen> createState() => _SocialLinkScreenState();
 }
 
-class _SocialLinkScreenState extends State<SocialLinkScreen> {
+class _SocialLinkScreenState extends State<SocialLinkScreen> with Submitting {
   final _password = TextEditingController();
-  bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -35,18 +34,10 @@ class _SocialLinkScreenState extends State<SocialLinkScreen> {
   }
 
   Future<void> _link() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
+    await submit(() async {
       await widget.session.socialLink(widget.social, _password.text);
       if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   Future<void> _register() async {
@@ -94,7 +85,7 @@ class _SocialLinkScreenState extends State<SocialLinkScreen> {
               controller: _password,
               decoration: InputDecoration(
                 labelText: '비밀번호',
-                errorText: _error,
+                errorText: error,
                 errorMaxLines: 3,
               ),
               eye: widget.session.passwordReveal,
@@ -102,13 +93,13 @@ class _SocialLinkScreenState extends State<SocialLinkScreen> {
             ),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _busy ? null : _link,
+              onPressed: busy ? null : _link,
               child: const Text('연동하고 로그인'),
             ),
           ],
           const SizedBox(height: 8),
           TextButton(
-            onPressed: _busy ? null : _register,
+            onPressed: busy ? null : _register,
             child: const Text('다른 이메일로 새로 가입'),
           ),
         ],

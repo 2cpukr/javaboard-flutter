@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
-import '../api/models.dart';
 import '../auth/session.dart';
+import '../board/article_models.dart';
+import '../board/board_models.dart';
 
 /// 첫 화면과 게시판 탭이 함께 쓰는 서버 값: 첫 화면 글과 게시판 목록.
 class HomeData {

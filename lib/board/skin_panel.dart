@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../widgets/paged_list.dart';
+import '../widgets/confirm.dart';
 import '../widgets/toast.dart';
 
 /// 게시판 스킨이 글에 두는 상태와 버튼: 질문답변의 걸린 포인트·채택, 중고장터 거래 상태, 구인 마감.

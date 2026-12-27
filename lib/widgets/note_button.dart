@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../board/read_mark.dart';
+import 'faint_color.dart';
 
 /// 설명은 늘 보이게 두지 않고 흐린 물음표를 누르면 뜨는 작은 상자로 보입니다(사용자 결정 2026-12-27, 웹의
 /// `pressNote`와 같음). 다른 곳을 누르면 닫힙니다.

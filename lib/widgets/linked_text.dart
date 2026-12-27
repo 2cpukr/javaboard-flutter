@@ -2,8 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../api/models.dart';
-
 /// 주소 부분만 링크인 글(글 본문, 댓글, 프로필). http(s) 주소만 열고, 나머지는 글자로 보여 줍니다.
 class LinkedText extends StatefulWidget {
   const LinkedText(this.parts, {super.key, this.style});
@@ -126,4 +124,19 @@ int _withoutPunctuation(String text, int start, int stop) {
     open -= bracket(stop);
   }
   return stop;
+}
+
+/// 주소는 링크로 보이는 글 조각(프로필 글).
+class TextPart {
+  const TextPart(this.text, this.href);
+
+  factory TextPart.from(Map<String, dynamic> json) =>
+      TextPart((json['text'] as String?) ?? '', json['href'] as String?);
+
+  final String text;
+  final String? href;
+
+  static List<TextPart> listFrom(Object? json) => json is List
+      ? json.map((e) => TextPart.from(e as Map<String, dynamic>)).toList()
+      : const [];
 }

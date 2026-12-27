@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../member/member_blocks.dart' show commas;
+import 'shown_values.dart';
 
 /// 머리줄의 돋보기 버튼. 누르면 [SearchRow]를 펴고, 다시 누르면 접습니다.
 class SearchToggle extends StatelessWidget {
