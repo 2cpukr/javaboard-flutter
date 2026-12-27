@@ -100,16 +100,21 @@ class FormProblem extends ApiException {
 
 /// 글 제목 칸(글쓰기 화면과 편집기 화면이 함께 씀).
 class TitleField extends StatelessWidget {
-  const TitleField(this.controller, {super.key});
+  const TitleField(this.controller, {super.key, this.trailing});
 
   final TextEditingController controller;
+
+  /// 칸 오른쪽 끝에 둘 것(설명 단추).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
         maxLength: 200,
-        decoration:
-            const InputDecoration(label: RequiredLabel('제목'), counterText: ''),
+        decoration: InputDecoration(
+            label: const RequiredLabel('제목'),
+            counterText: '',
+            suffixIcon: trailing),
         textInputAction: TextInputAction.next,
       );
 }

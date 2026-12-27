@@ -141,7 +141,13 @@ void main() {
     expect(find.text('이 판매자가 완료한 거래 3건'), findsOneWidget);
     await tester.tap(find.text('다시 올리기'));
     await tester.pumpAndSettle();
+    expect(find.text('올리면 100점을 씁니다.'), findsNothing);
+    await tester.tap(find.byTooltip('다시 올리기 설명'));
+    await tester.pumpAndSettle();
     expect(find.text('올리면 100점을 씁니다.'), findsOneWidget);
+    await tester.tapAt(const Offset(400, 3000));
+    await tester.pumpAndSettle();
+    expect(find.text('올리면 100점을 씁니다.'), findsNothing);
     expect(find.widgetWithText(TextField, '제목'), findsWidgets);
     await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.pumpAndSettle();
