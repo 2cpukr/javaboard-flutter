@@ -157,7 +157,9 @@ class RichBody extends StatelessWidget {
           case 'img' when src != null:
             return SizedPhoto(element.classes,
                 child: TapPhoto(src,
-                    api: api, label: element.attributes['alt'] ?? ''));
+                    api: api,
+                    label: element.attributes['alt'] ?? '',
+                    size: _sizeOf(element)));
           case 'figure' when element.querySelector('img[src]') != null:
             return SizedPhoto(element.classes,
                 child: _figure(context, element));
@@ -197,6 +199,11 @@ class RichBody extends StatelessWidget {
     );
   }
 
+  /// 글에 적힌 사진 크기. 없으면 null.
+  static Size? _sizeOf(dom.Element image) => photoSize(
+      num.tryParse(image.attributes['width'] ?? ''),
+      num.tryParse(image.attributes['height'] ?? ''));
+
   /// 사진과 그 아래의 설명. [shape]이면 나란히 놓인 것으로, 폭이 높이의 그만큼인 자리를 채웁니다.
   Widget _figure(BuildContext context, dom.Element element, {double? shape}) {
     final image = element.localName == 'img'
@@ -204,7 +211,10 @@ class RichBody extends StatelessWidget {
         : element.querySelector('img[src]')!;
     final caption = element.querySelector('figcaption')?.text ?? '';
     final photo = TapPhoto(image.attributes['src']!,
-        api: api, label: image.attributes['alt'] ?? '', cover: shape != null);
+        api: api,
+        label: image.attributes['alt'] ?? '',
+        cover: shape != null,
+        size: shape == null ? _sizeOf(image) : null);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (shape == null)
         photo

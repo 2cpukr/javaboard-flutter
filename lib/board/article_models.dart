@@ -1,4 +1,7 @@
+import 'dart:ui' show Size;
+
 import '../member/member_models.dart';
+import '../photo/auth_image.dart' show photoSize;
 import '../widgets/linked_text.dart';
 import 'board_models.dart';
 
@@ -207,6 +210,7 @@ class Attachment {
     this.imageUrl,
     this.downloadUrl,
     this.originalUrl,
+    this.shownSize,
   });
 
   factory Attachment.from(Map<String, dynamic> json) => Attachment(
@@ -216,6 +220,7 @@ class Attachment {
         imageUrl: json['imageUrl'] as String?,
         downloadUrl: json['downloadUrl'] as String?,
         originalUrl: json['originalUrl'] as String?,
+        shownSize: photoSize(json['displayWidth'], json['displayHeight']),
       );
 
   static List<Attachment> listFrom(Object? json) => json is List
@@ -230,6 +235,9 @@ class Attachment {
 
   /// 줄이지 않은 사진. 게시판이 원본을 보여 주고 받을 권한이 있을 때만.
   final String? originalUrl;
+
+  /// [imageUrl] 사진의 크기. 서버가 모르면 null.
+  final Size? shownSize;
 }
 
 class ArticleDetail {
