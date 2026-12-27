@@ -87,7 +87,7 @@ void main() {
   });
 
   testWidgets('질문답변: 채택된 답변을 질문 아래에도 보이고, 댓글은 제자리에 표시와 함께 있다', (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     Map<String, Object?> comment(int id, String text,
             [Map<String, Object?> more = const {}]) =>
         {
@@ -128,7 +128,7 @@ void main() {
 
   testWidgets('글쓰기: 스킨의 칸 뒤에 단위, 설명은 물음표를 눌러야 보인다. 서버가 안 주면 없다',
       (tester) async {
-    _tall(tester);
+    phone(tester, size: const Size(800, 4000));
     final session = await _session([], (_) => null);
     Future<void> open(Map<String, Object?> more) async {
       await tester.pumpWidget(MaterialApp(
