@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,9 +115,22 @@ void main() {
     await phone.open(FakeServer());
     expect(find.text('글 제목 1'), findsOneWidget);
   });
+
+  testWidgets('기기에서 읽는 것이 멈춰도 새 글은 보인다', (tester) async {
+    final phone = OnePhone(tester);
+    phone.kept['login'] = _Stuck();
+    phone.kept['site'] = _Stuck();
+    await phone.open(FakeServer());
+    expect(find.text('글 제목 1'), findsOneWidget);
+  });
 }
 
 class _Broken implements KeptFiles {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('고장');
+}
+
+class _Stuck extends MemoryFiles {
+  @override
+  Future<Uint8List?> read(String name) => Completer<Uint8List?>().future;
 }

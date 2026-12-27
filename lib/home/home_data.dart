@@ -30,8 +30,8 @@ class HomeData {
   /// 받은 지 이만큼 지난 글은 탭을 다시 열거나 앱으로 돌아왔을 때 새로 받습니다(테스트에서 바꿈).
   static var keepFor = const Duration(minutes: 10);
 
-  /// 첫 화면 글을 받은 때.
-  late DateTime _at;
+  /// 첫 화면 글을 받은 때. 이번에 받은 것이 아직 없으면 오래된 것으로 봅니다.
+  DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
   bool _renewing = false;
 
   /// 앱을 켤 때: 기기에 둔 지난번 글이 있으면 먼저 보이고, 함께 물은 새 글이 오면 바꿉니다.
@@ -41,7 +41,12 @@ class HomeData {
     final asked = _home();
     boards = _boards()..ignore();
     banners.load();
-    final shown = home = _last().then((last) => last ?? _whole(asked));
+    final last = _last(), whole = _whole(asked);
+    // 기기에서 읽는 것이 늦거나 멈춰도 새 글은 보입니다.
+    final shown = home = Future.any([
+      last.then((posts) => posts ?? whole),
+      whole.then((posts) => posts ?? last),
+    ]);
     unawaited(shown.then((posts) async {
       final fresh = await asked;
       _renewing = false;
@@ -64,9 +69,7 @@ class HomeData {
       await Future.wait([session.recalled, banners.recall()]);
       final json = await api.keptMine.read(_name, owner: await _owner());
       if (json == null) return null;
-      final posts = HomePosts(api, json, last: true);
-      _at = DateTime.fromMillisecondsSinceEpoch(0);
-      return posts;
+      return HomePosts(api, json, last: true);
     } catch (_) {
       return null;
     }
