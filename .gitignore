@@ -10,3 +10,7 @@ build/
 push.json
 google-services.json
 GoogleService-Info.plist
+# 출시 서명(README "출시 준비하기")
+key.properties
+*.jks
+*.keystore

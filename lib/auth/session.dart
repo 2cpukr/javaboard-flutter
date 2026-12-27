@@ -90,8 +90,9 @@ class Session extends ChangeNotifier {
       defaultTargetPlatform == TargetPlatform.iOS ? 'iPhone' : 'Android';
 
   /// 로그인이나 가입을 보내고, 답의 토큰과 회원을 넣습니다.
-  Future<void> _signIn(String path, Map<String, dynamic> body) async {
-    final res = await api.post(path, {...body, 'deviceName': _device})
+  Future<void> _signIn(String path, Map<String, dynamic> body,
+      [Map<String, String> headers = const {}]) async {
+    final res = await api.post(path, {...body, 'deviceName': _device}, headers)
         as Map<String, dynamic>;
     await api.tokens.save(res['tokens'] as Map<String, dynamic>);
     api.forgetPhotos();
@@ -171,10 +172,16 @@ class Session extends ChangeNotifier {
   }
 
   /// 회원가입. SNS로 시작했으면 [social]을 함께. 성공하면 바로 로그인 상태가 됩니다.
-  Future<void> register(Map<String, dynamic> form, {SocialSignup? social}) =>
-      social == null
-          ? _signIn('/api/v1/auth/register', form)
-          : _signIn('/api/v1/auth/social/register', {...social.proof, ...form});
+  /// 사이트가 사람 확인을 켰으면 [humanTicket](확인 화면이 준 티켓) 없이는
+  /// [ApiException.humanCheck]로 거절됩니다.
+  Future<void> register(Map<String, dynamic> form,
+      {SocialSignup? social, String? humanTicket}) {
+    final headers = {if (humanTicket != null) 'X-Human-Ticket': humanTicket};
+    return social == null
+        ? _signIn('/api/v1/auth/register', form, headers)
+        : _signIn('/api/v1/auth/social/register', {...social.proof, ...form},
+            headers);
+  }
 
   /// SNS를 같은 이메일로 가입한 계정에 연동하고, 그 계정으로 로그인합니다.
   Future<void> socialLink(SocialSignup social, String password) => _signIn(
