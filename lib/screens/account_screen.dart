@@ -16,14 +16,9 @@ import '../widgets/toast.dart';
 /// 이메일·비밀번호·SNS 연동·탈퇴는 본인 확인을 거칩니다. 비밀번호가 있으면 비밀번호로, 없으면(SNS
 /// 가입) [OwnerCheckScreen]에서 확인합니다. 고치지 않은 칸은 언제나 서버의 지금 값입니다([StoredText]).
 class AccountScreen extends StatefulWidget {
-  const AccountScreen(
-      {super.key, required this.session, this.links, this.openBrowser});
+  const AccountScreen({super.key, required this.session});
 
   final Session session;
-
-  /// 테스트에서 바꿉니다([OwnerCheckScreen]).
-  final Stream<Uri>? links;
-  final Future<bool> Function(Uri)? openBrowser;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -267,8 +262,6 @@ class _AccountScreenState extends State<AccountScreen>
           title: title,
           text: text,
           action: action,
-          links: widget.links,
-          openBrowser: widget.openBrowser,
         ),
       ));
 

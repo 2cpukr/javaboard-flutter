@@ -7,15 +7,13 @@ import 'device_value.dart';
 
 /// 내 게시판(즐겨찾기). 첫 화면의 "내 게시판" 탭과 글 목록 위의 별이 함께 씁니다.
 class FavoriteBoards extends ChangeNotifier {
-  FavoriteBoards([DeviceValue? store]) : _store = store ?? FavoriteBoards.store;
-
   /// 테스트에서 바꿔 끼울 수 있는 기본 저장소.
   static DeviceValue store = const StoredValue('favoriteBoards');
 
   /// 한 번에 모아 보는 게시판 수의 한도(요청이 너무 많아지지 않게).
   static const max = 10;
 
-  final DeviceValue _store;
+  final _store = store;
   List<BoardItem> _boards = const [];
 
   List<BoardItem> get boards => _boards;

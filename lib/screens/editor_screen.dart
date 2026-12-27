@@ -82,7 +82,6 @@ class EditorScreen extends StatefulWidget {
     this.notice,
     this.web = WebViewEditor.new,
     this.pick,
-    this.openWithin = const Duration(seconds: 20),
   });
 
   final ApiClient api;
@@ -108,7 +107,7 @@ class EditorScreen extends StatefulWidget {
   final Future<List<UploadFile>> Function({required bool camera})? pick;
 
   /// 이만큼 기다려도 편집기가 열리지 않으면 알립니다.
-  final Duration openWithin;
+  static const openWithin = Duration(seconds: 20);
 
   static Uri pageOf(ApiClient api) => Uri.parse(api.resolve('/app/editor'));
 
@@ -152,7 +151,7 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  void _wait() => _waiting = Timer(widget.openWithin, _fail);
+  void _wait() => _waiting = Timer(EditorScreen.openWithin, _fail);
 
   void _fail() {
     if (mounted && !_opened) setState(() => _failed = true);
