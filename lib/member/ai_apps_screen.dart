@@ -152,7 +152,7 @@ class _AiAppsScreenState extends State<AiAppsScreen> {
             subtitle: Text([
               '${noSeconds(app['lastUsedAt'])} 사용',
               if (writing) app['write'] == true ? '읽기와 쓰기' : '읽기만',
-            ].join(' · ')),
+            ].join('   ')),
             trailing: OutlinedButton(
                 onPressed: () => _disconnect(app), child: const Text('연결 끊기')),
           ),

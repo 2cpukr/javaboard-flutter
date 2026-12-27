@@ -337,7 +337,7 @@ class _AccountScreenState extends State<AccountScreen>
                   padding: const EdgeInsets.all(16),
                   children: [
                     Text(
-                        '아이디 ${profile['username'] ?? ''} · 가입 ${noSeconds(profile['joinedAt'])}',
+                        '아이디 ${profile['username'] ?? ''}   가입 ${noSeconds(profile['joinedAt'])}',
                         style: theme.textTheme.bodySmall),
                     if (profile['usernameChangeable'] == true)
                       Card(
@@ -458,7 +458,7 @@ class _AccountScreenState extends State<AccountScreen>
                           contentPadding: EdgeInsets.zero,
                           title: Text('${social['label'] ?? ''}'),
                           subtitle: Text(social['linked'] == true
-                              ? '연동됨 · ${noSeconds(social['connectedAt'])}'
+                              ? '연동됨   ${noSeconds(social['connectedAt'])}'
                               : '연동하지 않음'),
                           trailing: social['linked'] == true
                               ? TextButton(

@@ -82,6 +82,7 @@ class EditorScreen extends StatefulWidget {
     this.notice,
     this.web = WebViewEditor.new,
     this.pick,
+    this.onUntouched,
   });
 
   final ApiClient api;
@@ -110,6 +111,9 @@ class EditorScreen extends StatefulWidget {
   static const openWithin = Duration(seconds: 20);
 
   static Uri pageOf(ApiClient api) => Uri.parse(api.resolve('/app/editor'));
+
+  /// 열린 편집기에서 아무것도 고치지 않고 나갈 때(열지 못했거나 고친 것을 버리면 부르지 않음).
+  final VoidCallback? onUntouched;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -371,9 +375,10 @@ class _EditorScreenState extends State<EditorScreen> {
     if (_opened) {
       final now = await _value();
       if (!mounted) return;
-      if (now.doc != _start &&
-          !await confirm(context, '이 화면에서 고친 내용을 버릴까요?',
-              action: '버리기', keep: '계속 쓰기')) {
+      if (now.doc == _start) {
+        widget.onUntouched?.call();
+      } else if (!await confirm(context, '이 화면에서 고친 내용을 버릴까요?',
+          action: '버리기', keep: '계속 쓰기')) {
         return;
       }
     }
@@ -417,10 +422,10 @@ class _EditorScreenState extends State<EditorScreen> {
               // 편집기는 자기 안에서만 내려가 띠가 늘 떠 있으니, 자판이 올라와도 쓸 자리가 남게 짧게 둡니다.
               if (widget.notice case final notice?)
                 PostNoticeBand(notice, lines: 3),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: TitleField(widget.title),
-              ),
+              TitleField(widget.title),
+              Divider(
+                  height: 1,
+                  color: Theme.of(context).colorScheme.outlineVariant),
               Expanded(
                 child: Stack(children: [
                   Positioned.fill(child: _web.view),

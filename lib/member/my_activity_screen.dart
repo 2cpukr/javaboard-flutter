@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../board/article_screen.dart';
+import '../board/feed_row.dart';
+import '../board/read_mark.dart';
 import '../board/relist.dart';
+import '../widgets/confirm.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/pick_chips.dart';
 import '../widgets/search_row.dart';
@@ -136,6 +140,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   }
 
   Future<void> _unscrap(Map<String, dynamic> row) async {
+    if (!await confirm(context, '이 스크랩을 삭제할까요?')) return;
     try {
       await widget.session.api.delete('/api/v1/me/scraps/${row['scrapId']}');
       _scraps.currentState?.remove(row);
@@ -180,51 +185,108 @@ class _MyActivityScreenState extends State<MyActivityScreen>
               _ => null,
             },
             header: tab.$1 == 'articles' ? _filters : null,
+            lines: false,
             edited: widget.session.edited,
             emptyText:
                 tab.$1 == 'scraps' && _q.isNotEmpty ? '찾는 스크랩이 없습니다.' : tab.$3,
             load: (page) => _load(tab.$1, page),
             itemBuilder: (context, row) {
-              final text = row['text'] as String?;
-              return ListTile(
-                title: Text(
-                  text ?? '${row['title'] ?? ''}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '${row['boardName'] ?? ''} · ${row['date'] ?? ''}'
-                  '${text != null ? ' · ${row['title'] ?? ''}' : ' · 댓글 ${row['comments'] ?? 0}'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                leading: row['state'] == null
-                    ? null
-                    : _StateMark(row['state'] as Map<String, dynamic>),
-                trailing: row['relist'] == true
-                    ? TextButton(
-                        onPressed: () => _relist(row),
-                        child: const Text('다시 올리기'),
-                      )
-                    : row['scrapId'] != null
-                        ? IconButton(
-                            tooltip: '삭제',
-                            icon: const Icon(Icons.close, size: 18),
-                            onPressed: () => _unscrap(row),
-                          )
-                        : null,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ArticleScreen(
-                      session: widget.session,
-                      boardCode: '${row['boardCode']}',
-                      boardName: '${row['boardName'] ?? ''}',
-                      articleId: (row['articleId'] as num).toInt(),
-                      commentId: (row['commentId'] as num?)?.toInt()),
-                )),
+              return _ActivityRow(
+                session: widget.session,
+                row: row,
+                onRelist: row['relist'] == true ? () => _relist(row) : null,
+                onUnscrap: row['scrapId'] != null ? () => _unscrap(row) : null,
               );
             },
           ),
       ]),
+    );
+  }
+}
+
+/// 한 줄: 글 제목과 작은 게시판 이름, 오른쪽에 날짜. 내 댓글은 그 아래에 들여 쓴 댓글.
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow(
+      {required this.session,
+      required this.row,
+      this.onRelist,
+      this.onUnscrap});
+
+  final Session session;
+  final Map<String, dynamic> row;
+  final VoidCallback? onRelist;
+  final VoidCallback? onUnscrap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = ArticleTile.metaStyle(context);
+    final text = row['text'] as String?;
+    final article = (row['articleId'] as num).toInt();
+    final comments = (row['comments'] as num?)?.toInt() ?? 0;
+    return InkWell(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ArticleScreen(
+            session: session,
+            boardCode: '${row['boardCode']}',
+            boardName: '${row['boardName'] ?? ''}',
+            articleId: article,
+            commentId: (row['commentId'] as num?)?.toInt()),
+      )),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, onUnscrap == null ? 16 : 4, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: text == null ? 44 : 36),
+            child: Row(children: [
+              if (row['state'] case final Map<String, dynamic> state)
+                Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _StateMark(state)),
+              Expanded(
+                  child: Row(children: [
+                Flexible(
+                  child: ReadBuilder(
+                    reads: session.reads,
+                    post: article,
+                    builder: (context, read) => Text('${row['title'] ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: postTitleStyle(
+                            context, PostHeading.textStyle(context),
+                            read: read != null && text == null)),
+                  ),
+                ),
+                if (text == null)
+                  CommentCount(comments, style: theme.textTheme.bodySmall),
+                const SizedBox(width: 8),
+                Text('${row['boardName'] ?? ''}', style: small),
+              ])),
+              const SizedBox(width: 8),
+              Text('${row['date'] ?? ''}',
+                  style: small?.copyWith(color: faintTextColor(context))),
+              if (onUnscrap != null)
+                IconButton(
+                  tooltip: '삭제',
+                  icon: Icon(Icons.delete_outline,
+                      size: 20, color: faintColor(context)),
+                  onPressed: onUnscrap,
+                ),
+            ]),
+          ),
+          if (text != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 10),
+              child: Text(text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+            ),
+          if (onRelist != null)
+            TextButton(onPressed: onRelist, child: const Text('다시 올리기')),
+        ]),
+      ),
     );
   }
 }

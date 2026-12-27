@@ -26,6 +26,7 @@ import 'feed_row.dart';
 import 'gallery_card.dart';
 import 'inquiry_screen.dart';
 import 'read_mark.dart';
+import 'reward_mark.dart';
 import 'write_wait.dart';
 
 /// 게시판의 글 목록. 아래로 스크롤하면 다음 페이지를 불러옵니다.
@@ -379,7 +380,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               read: read,
               title: row.title,
               whole: oneLine,
-              mark: row.badge == null ? null : '${row.badge!['text']}',
+              mark: switch (row.badge) {
+                null => null,
+                final badge when _info.skin == 'qna' =>
+                  RewardMark('${badge['text']}', done: badge['done'] == true),
+                final badge => SmallMark('${badge['text']}'),
+              },
               comments: row.comments,
               secret: row.secret,
               notice: row.notice,

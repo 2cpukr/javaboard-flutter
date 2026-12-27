@@ -91,7 +91,7 @@ void main() {
 
   testWidgets('사다리 타기: 추첨 전에는 결과 칸만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
     await show(tester, ladder(drawn: false));
-    expect(find.text('결과: 커피 · 꽝 · 도넛'), findsOneWidget);
+    expect(find.text('결과: 커피, 꽝, 도넛'), findsOneWidget);
     expect(find.text('사다리 타기에 참가했습니다.'), findsOneWidget);
     expect(find.byType(LadderBoard), findsNothing);
 

@@ -355,11 +355,46 @@ void main() {
         greaterThanOrEqualTo(150));
   });
 
-  testWidgets('편집기에서 그냥 나와 간단히로 쓸 수 있다', (tester) async {
+  for (final (what, title, listed) in [
+    ('아무것도 안 썼으면 목록으로 바로 돌아간다', '', true),
+    ('제목을 썼으면 글쓰기 화면에 남는다', '쓰던 제목', false),
+  ]) {
+    testWidgets('편집기에서 뒤로 가면: $what', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3000);
+      addTearDown(tester.view.reset);
+      final api = await server();
+      await tester.pumpWidget(MaterialApp(
+          home: Builder(
+              builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => ArticleWriteScreen(
+                          session: Session(api),
+                          boardCode: 'free',
+                          board: const BoardInfo(canWrite: true, editor: true),
+                          editorWeb: make))),
+                  child: const Text('목록')))));
+      await tester.tap(find.text('목록'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      web.say('ready');
+      await tester.pumpAndSettle();
+      expect(find.byType(EditorScreen), findsOneWidget);
+      await tester.enterText(find.byType(TextField), title);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(EditorScreen), findsNothing);
+      expect(find.byType(ArticleWriteScreen),
+          listed ? findsNothing : findsOneWidget);
+      expect(find.text('목록'), listed ? findsOneWidget : findsNothing);
+    });
+  }
+
+  testWidgets('편집기에서 완료를 눌러 나와 간단히로 쓸 수 있다', (tester) async {
     await openWrite(tester);
     web.say('ready');
     await tester.pumpAndSettle();
-    await tester.binding.handlePopRoute();
+    await tester.tap(find.text('완료'));
     await tester.pumpAndSettle();
     expect(find.byType(EditorScreen), findsNothing);
     await tester.tap(find.text('간단히'));
