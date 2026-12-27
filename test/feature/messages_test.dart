@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:javaboard_app/screens/message_screen.dart';
-import 'package:javaboard_app/screens/message_write_screen.dart';
-import 'package:javaboard_app/screens/messages_screen.dart';
+import 'package:javaboard_app/message/message_screen.dart';
+import 'package:javaboard_app/message/message_write_screen.dart';
+import 'package:javaboard_app/message/messages_screen.dart';
 import 'package:javaboard_app/widgets/error_bar.dart';
 
 import '../support/fake_server.dart';

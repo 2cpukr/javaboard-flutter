@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/giveaway/giveaway_panel.dart';
+import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/widgets/giveaway_panel.dart';
-import 'package:javaboard_app/widgets/ladder_board.dart';
 
 Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
       'methodLabel': '추첨',

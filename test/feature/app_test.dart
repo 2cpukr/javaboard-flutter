@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_screen.dart';
-import 'package:javaboard_app/screens/my_profile_screen.dart';
-import 'package:javaboard_app/screens/sign_in_history_screen.dart';
+import 'package:javaboard_app/member/my_profile_screen.dart';
+import 'package:javaboard_app/member/sign_in_history_screen.dart';
 
 http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(body)),

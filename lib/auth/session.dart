@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
-import '../favorite_boards.dart';
-import '../hidden_notices.dart';
-import '../just_edited.dart';
-import '../push/push_alerts.dart';
-import '../read_posts.dart';
+import '../board/favorite_boards.dart';
+import '../board/hidden_notices.dart';
+import '../board/just_edited.dart';
+import '../board/read_posts.dart';
+import '../notification/push_alerts.dart';
 
 /// 로그인 상태. 닉네임 등 내 정보(/api/v1/me)를 들고 있습니다.
 class Session extends ChangeNotifier {

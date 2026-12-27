@@ -5,9 +5,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/auth/login_screen.dart';
+import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/login_screen.dart';
-import 'package:javaboard_app/screens/register_screen.dart';
 
 import '../support/fake_server.dart';
 

@@ -7,10 +7,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/auth/social_login.dart';
-import 'package:javaboard_app/hidden_notices.dart';
+import 'package:javaboard_app/board/article_body.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/hidden_notices.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/widgets/article_body.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/fake_server.dart';

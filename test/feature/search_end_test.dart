@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
+import 'package:javaboard_app/board/search_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/article_list_screen.dart';
-import 'package:javaboard_app/screens/search_screen.dart';
 import 'package:javaboard_app/widgets/search_row.dart';
 
 /// 검색 결과의 끝: 서버가 센 데까지 다 보면 이어서 찾고, 사이트가 정한 최대 수에서 멈추면 알립니다.

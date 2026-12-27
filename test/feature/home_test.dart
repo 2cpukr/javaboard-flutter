@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:javaboard_app/favorite_boards.dart';
+import 'package:javaboard_app/attendance/attendance_screen.dart';
+import 'package:javaboard_app/board/favorite_boards.dart';
+import 'package:javaboard_app/board/search_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
-import 'package:javaboard_app/screens/attendance_screen.dart';
-import 'package:javaboard_app/screens/my_reports_screen.dart';
-import 'package:javaboard_app/screens/search_screen.dart';
+import 'package:javaboard_app/report/my_reports_screen.dart';
 
 import '../support/fake_server.dart';
 

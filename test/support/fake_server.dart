@@ -8,8 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/api/device_value.dart';
 import 'package:javaboard_app/api/token_store.dart';
-import 'package:javaboard_app/device_value.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 http.Response json(Object? body, [int status = 200]) => http.Response.bytes(
