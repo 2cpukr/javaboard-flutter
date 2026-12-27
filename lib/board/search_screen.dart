@@ -214,8 +214,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: _marked(row['snippet'], theme.textTheme.bodyMedium),
               ),
             Text(
-                '${row['boardName']} · ${row['author']} · ${row['date']}'
-                '${row['inComments'] == true ? ' · 댓글에서 찾음' : ''}',
+                '${row['boardName']}   ${row['author']}   ${row['date']}'
+                '${row['inComments'] == true ? '   댓글에서 찾음' : ''}',
                 style: small),
           ]),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(

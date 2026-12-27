@@ -127,7 +127,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
             for (final line in check.rules)
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
-                child: Text('· $line', style: theme.textTheme.bodySmall),
+                child: Text(line, style: theme.textTheme.bodySmall),
               ),
           ],
         ),

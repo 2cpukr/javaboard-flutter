@@ -20,7 +20,8 @@ void main() {
       {'id': id, 'title': title, 'author': '글쓴이', 'date': '12-21', ...more};
 
   for (final scale in [1.0, 1.3, 2.0]) {
-    testWidgets('글 목록: 제목 길이와 표시가 달라도 줄 높이가 같다(글자 $scale배)', (tester) async {
+    testWidgets('글 목록: 줄 높이는 제목 줄 수로만 달라지고, 한 줄 제목은 그만큼만 차지한다(글자 $scale배)',
+        (tester) async {
       phone(tester, size: const Size(360, 4000), textScale: scale);
       final session = await sessionWith({
         'GET /api/v1/boards/free': {
@@ -58,10 +59,12 @@ void main() {
       expect(find.text('채택 완료'), findsOneWidget);
       final heights = {
         for (final tile in find.byType(ArticleTile).evaluate())
-          tile.size!.height
+          tile.size!.height.round()
       };
       expect(find.byType(ArticleTile), findsNWidgets(12));
-      expect(heights, hasLength(1));
+      // 한 줄 제목과 두 줄 제목, 두 가지뿐입니다(표시·분류·아이콘과 무관).
+      expect(heights, hasLength(2));
+      expect(heights, everyElement(greaterThanOrEqualTo(48)));
       expect(tester.takeException(), isNull);
     });
 

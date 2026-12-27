@@ -212,8 +212,10 @@ void main() {
 
   testWidgets('첫 화면: 새 글이 많아 보던 글과 이어지지 않으면 맨 위부터 보인다', (tester) async {
     final (answers, _) = await openHome(tester);
-    await tester.drag(find.byType(ListView), const Offset(0, -900));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+    }
     expect(titles(tester), isNot(contains('글 100')));
     answers.addAll(posts(150));
     await leaveApp(tester);

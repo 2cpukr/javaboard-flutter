@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../board/feed_row.dart';
 import '../widgets/submitting.dart';
 import 'find_account_screen.dart';
 import 'password_field.dart';
@@ -32,6 +33,15 @@ class _LoginScreenState extends State<LoginScreen> with Submitting {
           builder: (_) =>
               FindAccountScreen(session: widget.session, password: password)));
 
+  Future<void> _join() async {
+    final joined = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => RegisterScreen(
+            session: widget.session,
+            links: widget.links,
+            openBrowser: widget.openBrowser)));
+    if (joined == true && mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   void dispose() {
     _username.dispose();
@@ -46,6 +56,14 @@ class _LoginScreenState extends State<LoginScreen> with Submitting {
       if (mounted) Navigator.of(context).pop(true);
     });
   }
+
+  /// 칸 이름은 작고 흐리게.
+  InputDecoration _named(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: ArticleTile.metaStyle(context),
+        floatingLabelStyle:
+            ArticleTile.metaStyle(context)?.copyWith(fontSize: 16),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with Submitting {
             child: Column(children: [
               TextField(
                 controller: _username,
-                decoration: const InputDecoration(labelText: '아이디'),
+                decoration: _named('아이디'),
                 keyboardType: TextInputType.visiblePassword, // 영문 자판
                 autocorrect: false,
                 autofillHints: const [AutofillHints.username],
@@ -79,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> with Submitting {
               const SizedBox(height: 12),
               PasswordField(
                 controller: _password,
-                decoration: const InputDecoration(labelText: '비밀번호'),
+                decoration: _named('비밀번호'),
                 eye: widget.session.passwordReveal,
                 onSubmitted: (_) => _submit(),
               ),
@@ -91,33 +109,19 @@ class _LoginScreenState extends State<LoginScreen> with Submitting {
             onPressed: busy ? null : _submit,
             child: const Text('로그인'),
           ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    final joined = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                            builder: (_) => RegisterScreen(
-                                session: widget.session,
-                                links: widget.links,
-                                openBrowser: widget.openBrowser)));
-                    if (joined == true && context.mounted) {
-                      Navigator.of(context).pop(true);
-                    }
-                  },
-            child: const Text('회원가입'),
-          ),
-          if (widget.session.accountRecovery)
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const SizedBox(height: 4),
+          Wrap(alignment: WrapAlignment.center, children: [
+            for (final (label, open) in [
+              if (widget.session.accountRecovery) ...[
+                ('아이디 찾기', () => _find(false)),
+                ('비밀번호 찾기', () => _find(true)),
+              ],
+              ('회원가입', _join),
+            ])
               TextButton(
-                  onPressed: busy ? null : () => _find(false),
-                  child: const Text('아이디 찾기')),
-              const Text('·'),
-              TextButton(
-                  onPressed: busy ? null : () => _find(true),
-                  child: const Text('비밀번호 찾기')),
-            ]),
+                  onPressed: busy ? null : open,
+                  child: Text(label, style: ArticleTile.metaStyle(context))),
+          ]),
         ]),
       ),
     );

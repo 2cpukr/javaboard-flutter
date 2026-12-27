@@ -30,7 +30,7 @@ class MyReportsScreen extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-            subtitle: Text('${row['reason'] ?? ''} · ${noSeconds(row['time'])}',
+            subtitle: Text('${row['reason'] ?? ''}   ${noSeconds(row['time'])}',
                 style: small),
             trailing: Chip(
               visualDensity: VisualDensity.compact,

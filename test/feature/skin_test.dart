@@ -101,15 +101,90 @@ void main() {
         home:
             ArticleScreen(session: session, boardCode: 'qna', articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.text('100점'), findsOneWidget);
-    await tester.tap(find.byTooltip('댓글 메뉴'));
-    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('채택 되면 100P', findRichText: true), findsOneWidget);
+    // 댓글 메뉴를 열지 않고 그 자리에서 채택합니다.
     await tester.tap(find.text('채택'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '채택'));
     await tester.pumpAndSettle();
     expect(
         sent, ['POST /api/v1/boards/qna/articles/12/answer {"commentId":5}']);
+  });
+
+  testWidgets('질문답변: 채택된 답변을 질문 아래에도 보이고, 댓글은 제자리에 표시와 함께 있다', (tester) async {
+    _tall(tester);
+    Map<String, Object?> comment(int id, String text,
+            [Map<String, Object?> more = const {}]) =>
+        {
+          'id': id,
+          'author': '회원$id',
+          'writtenAt': '12-21',
+          'content': text,
+          ...more
+        };
+    Future<void> open(Map<String, Object?> chosen) async {
+      final session = await _session(
+          [],
+          (_) => _article({
+                'question': {'reward': 100, 'chosenId': 6, 'asker': false}
+              }, comments: [
+                comment(5, '다른 답변'),
+                comment(6, '좋은 답변', chosen),
+              ]));
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'qna',
+              articleId: 12)));
+      await tester.pumpAndSettle();
+    }
+
+    await open({});
+    expect(find.text('좋은 답변'), findsNWidgets(2));
+    expect(find.text('댓글에서 보기'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('좋은 답변').first).dy,
+        lessThan(tester.getTopLeft(find.text('다른 답변')).dy));
+
+    // 볼 수 없는 비밀 댓글은 위로 옮겨 보이지 않습니다.
+    await open({'hidden': true, 'content': ''});
+    expect(find.text('댓글에서 보기'), findsNothing);
+  });
+
+  testWidgets('글쓰기: 스킨의 칸 뒤에 단위, 설명은 물음표를 눌러야 보인다. 서버가 안 주면 없다',
+      (tester) async {
+    _tall(tester);
+    final session = await _session([], (_) => null);
+    Future<void> open(Map<String, Object?> more) async {
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleWriteScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'qna',
+              board: BoardInfo.from(_board('qna', [
+                {
+                  'name': 'reward',
+                  'label': '채택 포인트',
+                  'kind': 'NUMBER',
+                  'required': false,
+                  'choices': [],
+                  ...more
+                }
+              ])))));
+      await tester.pumpAndSettle();
+    }
+
+    await open({'unit': 'P', 'note': '채택된 회원이 받습니다.'});
+    expect(find.text('P'), findsOneWidget);
+    expect(find.text('채택된 회원이 받습니다.'), findsNothing);
+    await tester.tap(find.byTooltip('채택 포인트 설명'));
+    await tester.pumpAndSettle();
+    expect(find.text('채택된 회원이 받습니다.'), findsOneWidget);
+
+    await open({});
+    expect(find.text('P'), findsNothing);
+    expect(find.byTooltip('채택 포인트 설명'), findsNothing);
   });
 
   testWidgets('장터: 끝난 글을 지난 글로 채워 다시 올리고, 새 글이 열린다', (tester) async {
@@ -351,7 +426,6 @@ void main() {
             ])))));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('고용 형태 (필수)'), findsOneWidget);
-    expect(find.text('* 표시는 필수 입력 항목입니다.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, '제목'), '구합니다');
     await tester.enterText(find.widgetWithText(TextField, '내용'), '서버 관리자');
     await tester.enterText(find.widgetWithText(TextField, '근무지'), '서울');
@@ -383,7 +457,7 @@ void main() {
     expect(seen.last.$1, seen.last.$2);
     expect(seen.last.$2, greaterThan(200 * 1024));
     expect(
-        UploadToast.label(5662310, 12582912), '파일 올리는 중 45% · 5.4MB / 12.0MB');
+        UploadToast.label(5662310, 12582912), '파일 올리는 중 45% (5.4MB / 12.0MB)');
     expect(UploadToast.label(0, 0), '파일 올리는 중');
   });
 
@@ -400,7 +474,7 @@ void main() {
     }))));
     final toast = UploadToast.show(context, near: near)..update(50, 100);
     await tester.pump();
-    final text = find.text('파일 올리는 중 50% · 0.0MB / 0.0MB');
+    final text = find.text('파일 올리는 중 50% (0.0MB / 0.0MB)');
     expect(text, findsOneWidget);
     final gap =
         tester.getTopLeft(text).dy - tester.getBottomLeft(find.byKey(near)).dy;

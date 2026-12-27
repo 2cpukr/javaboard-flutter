@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../board/article_body.dart';
+import '../board/feed_row.dart';
 import '../widgets/confirm.dart';
 import '../widgets/open_failure.dart';
+import '../widgets/place_mark.dart';
 import '../widgets/toast.dart';
 
 /// 출석체크: 달력, 오늘 출석하기(덕담·가위바위보), 방법, 이번 주 순위, 고른 날의 출석 목록.
@@ -159,7 +161,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final game = view['game'] as Map<String, dynamic>;
     final count = Text(
         '오늘 ${today['members'] ?? 0}명 출석'
-        '${today['summary'] == null ? '' : ' · ${today['summary']}'}',
+        '${today['summary'] == null ? '' : '   ${today['summary']}'}',
         style: theme.textTheme.bodySmall);
     final List<Widget> body;
     if (attend == null) {
@@ -177,26 +179,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ];
     } else if (attend['result'] != null) {
       final result = attend['result'] as Map<String, dynamic>;
-      final mine = _rows.where((row) => row['mine'] == true).firstOrNull;
       body = result['deleted'] == true
           ? [const Text('덕담을 지워서 오늘은 다시 출석할 수 없습니다.')]
           : [
-              Row(children: [
-                Icon(Icons.check_circle, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                    child:
-                        Text('오늘 출석했습니다', style: theme.textTheme.titleSmall)),
-                Text('+${result['points']}점',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(color: theme.colorScheme.primary)),
-              ]),
-              if (mine != null && '${mine['note'] ?? ''}'.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child:
-                      Text('${mine['note']}', style: theme.textTheme.bodySmall),
-                ),
+              _resultBand(result),
+              if (_playedHands(result) case (final mine, final site)?)
+                _HandsRow(
+                    mine: mine, site: site, nickname: widget.session.nickname),
             ];
     } else if (view['pointsOn'] != true) {
       body = [const Text('포인트 설정이 되지 않아서 출석을 할 수 없습니다.')];
@@ -205,7 +194,45 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     } else {
       body = _form(game);
     }
-    return _card('오늘의 출석', [...body, const SizedBox(height: 8), count]);
+    return _card('오늘 출석', [...body, const SizedBox(height: 8), count],
+        trailing: Text('${game['label'] ?? ''}',
+            style: ArticleTile.metaStyle(context)));
+  }
+
+  /// 옅은 띠 한 줄: 받은 포인트와 이어진 날(가위바위보는 "3 연승").
+  Widget _resultBand(Map<String, dynamic> result) {
+    final theme = Theme.of(context);
+    final mine = _rows.where((row) => row['mine'] == true).firstOrNull;
+    final note = '${mine?['note'] ?? ''}'.split(', ').last;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      color: ArticleTile.faintTone(context),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: '${result['points']}점',
+              style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700)),
+          if (note.isNotEmpty) TextSpan(text: '   $note'),
+        ]),
+        semanticsLabel: '오늘 출석했습니다. ${result['points']}점 $note',
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyMedium,
+      ),
+    );
+  }
+
+  /// 가위바위보에서 나와 사이트가 낸 손. 다른 방식이면 null.
+  static (String, String)? _playedHands(Map<String, dynamic> result) {
+    final detail = result['detail'];
+    if (detail is! Map) return null;
+    String? symbol(Object? hand) =>
+        _hands.where((each) => each.$1 == hand).firstOrNull?.$2;
+    final mine = symbol(detail['hand']);
+    final site = symbol(detail['server']);
+    return mine == null || site == null ? null : (mine, site);
   }
 
   List<Widget> _form(Map<String, dynamic> game) {
@@ -248,6 +275,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         maxLength: max,
         decoration: InputDecoration(
           labelText: '덕담',
+          hintText: phrases.isEmpty ? null : '고르거나 직접 입력',
+          floatingLabelBehavior: FloatingLabelBehavior.always,
           border: const OutlineInputBorder(),
           errorText: _refusal,
           errorMaxLines: 3,
@@ -255,7 +284,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
       if (phrases.isNotEmpty)
         Wrap(spacing: 8, children: [
-          for (final phrase in phrases.take(4))
+          for (final phrase in phrases)
             ActionChip(
               label: Text(phrase, style: theme.textTheme.bodySmall),
               onPressed: () => setState(() => _greeting.text = phrase),
@@ -363,7 +392,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        title: Text('출석체크 방법 (${game['label'] ?? ''})'),
+        title: const Text('출석체크 방법'),
         shape: const Border(),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -371,7 +400,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           for (final rule in rules)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('· $rule'),
+              child: Text(rule),
             ),
         ],
       ),
@@ -379,7 +408,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _rankingCard(Map<String, dynamic>? ranking) {
-    final theme = Theme.of(context);
     final rows =
         ((ranking?['rows'] as List?) ?? const []).cast<Map<String, dynamic>>();
     return _card('${ranking?['title'] ?? '명예의 전당'}', [
@@ -388,21 +416,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
-            SizedBox(
-                width: 28,
-                child: Text('${row['rank']}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                        color: (row['rank'] as num? ?? 9) <= 3
-                            ? theme.colorScheme.primary
-                            : null))),
+            PlaceMark((row['rank'] as num?)?.toInt() ?? 0),
+            const SizedBox(width: 10),
             Expanded(
                 child: Text('${row['nickname']}',
-                    overflow: TextOverflow.ellipsis)),
+                    overflow: TextOverflow.ellipsis,
+                    style: PlaceMark.medal((row['rank'] as num?)?.toInt() ?? 0)
+                        ? const TextStyle(fontWeight: FontWeight.w700)
+                        : null)),
             Text(
                 row['run'] != null
                     ? '${row['run']}'
-                    : '${row['points']}점 · ${row['days']}일',
-                style: theme.textTheme.bodySmall),
+                    : '${row['points']}점   ${row['days']}일',
+                style: ArticleTile.metaStyle(context)),
           ]),
         ),
     ]);
@@ -436,7 +462,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 '${row['nickname']}',
                 '${row['time']}',
                 if ('${row['note'] ?? ''}'.isNotEmpty) '${row['note']}',
-              ].join(' · '),
+              ].join('   '),
               style: small),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(
@@ -458,5 +484,33 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         TextButton(
             onPressed: () => _load(page: page + 1), child: const Text('더 보기')),
     ];
+  }
+}
+
+/// 나와 사이트가 낸 손을 나란히.
+class _HandsRow extends StatelessWidget {
+  const _HandsRow({required this.mine, required this.site, this.nickname});
+
+  final String mine;
+  final String site;
+  final String? nickname;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = ArticleTile.metaStyle(context);
+    Widget hand(String whose, String symbol) => Column(children: [
+          Text(whose,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+          const SizedBox(height: 4),
+          Text(symbol, style: const TextStyle(fontSize: 40, height: 1.2)),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 4),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        SizedBox(width: 96, child: hand(nickname ?? '나', mine)),
+        Text('vs', style: small),
+        SizedBox(width: 96, child: hand('사이트', site)),
+      ]),
+    );
   }
 }

@@ -4,6 +4,7 @@ import '../auth/session.dart';
 import '../board/feed_row.dart';
 import '../widgets/confirm.dart';
 import '../widgets/count_tab.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/toast.dart';
 import 'app_notification.dart';
@@ -177,7 +178,6 @@ class NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final n = notification;
     final said = _said.contains(n.type) && n.summary.isNotEmpty;
     // 글 제목은 아래 줄에 나오므로, 글이 없는 알림만 내용(받은 포인트 등)을 덧붙입니다.
@@ -207,7 +207,8 @@ class NotificationTile extends StatelessWidget {
           ),
           IconButton(
             tooltip: '삭제',
-            icon: Icon(Icons.close, size: 18, color: theme.hintColor),
+            icon: Icon(Icons.delete_outline,
+                size: 20, color: faintColor(context)),
             onPressed: onDelete,
           ),
         ]),

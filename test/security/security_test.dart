@@ -199,10 +199,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         asked,
-        unorderedEquals([
+        containsAll([
           '/api/v1/banners?slot=BOARD_TOP',
           '/api/v1/boards/free/articles?page=1'
         ]));
+    // 이어 받는 쪽이 더 있어도 쪽 번호 말고는 보내지 않습니다.
+    expect(
+        asked.where((a) => a.contains('/articles')),
+        everyElement(
+            matches(RegExp(r'^/api/v1/boards/free/articles\?page=\d+$'))));
     expect(sent, isEmpty);
   });
 

@@ -152,6 +152,29 @@ void main() {
     expect(find.byType(MyActivityScreen), findsOneWidget);
   });
 
+  testWidgets('스크랩은 지우기 전에 한 번 묻는다', (tester) async {
+    phone(tester);
+    final sent = <String>[];
+    await show(
+        tester,
+        MyActivityScreen(
+            initial: 2,
+            session: await sessionWith({
+              'DELETE /api/v1/me/scraps/1': http.Response('', 204),
+            }, sent: sent)));
+    await tester.tap(find.byTooltip('삭제').first);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.tap(find.byTooltip('삭제').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '삭제'));
+    await tester.pumpAndSettle();
+    expect(sent.single, startsWith('DELETE /api/v1/'));
+  });
+
   testWidgets('내 댓글을 누르면 그 댓글 자리가 열린다', (tester) async {
     phone(tester);
     await show(
@@ -177,19 +200,19 @@ void main() {
             .ancestor(of: find.text(name), matching: find.byType(Container))
             .first)
         .color;
-    expect(find.text('2026-12-14 ~ 2026-12-20'), findsOneWidget);
-    expect(find.text('12000점'), findsOneWidget);
+    expect(find.text('12월 14일 ~ 12월 20일'), findsOneWidget);
+    expect(find.text('12,000점'), findsOneWidget);
     expect(tone('나'), ArticleTile.faintTone(tester.element(find.text('나'))));
     expect(tone('영희'), isNull);
 
     await tester.tap(find.text('댓글'));
     await tester.pumpAndSettle();
-    expect(find.text('12000점'), findsNothing);
-    expect(find.text('12000개'), findsOneWidget);
+    expect(find.text('12,000점'), findsNothing);
+    expect(find.text('12,000개'), findsOneWidget);
     await tester.tap(find.text('지난달'));
     await tester.pumpAndSettle();
     expect(asked.last, '/api/v1/rankings?period=month');
-    expect(find.text('12000개'), findsOneWidget);
+    expect(find.text('12,000개'), findsOneWidget);
   });
 
   testWidgets('차단한 회원: 목록이 규칙과 입력 칸보다 위에 있다', (tester) async {
