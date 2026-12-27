@@ -14,6 +14,7 @@ import '../widgets/editor_web.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/paged_list.dart';
+import '../widgets/note_button.dart';
 import '../widgets/post_notice.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/rich_body.dart';
@@ -52,7 +53,7 @@ class ArticleWriteScreen extends StatefulWidget {
   /// 다시 올리기면 지난 글(중고장터의 끝난 글). 제목·내용·첨부를 채워 새 글로 씁니다.
   final ArticleDetail? relisting;
 
-  /// 칸 위에 보일 안내(다시 올리기의 포인트 안내).
+  /// 제목 칸의 물음표로 보일 안내(다시 올리기의 포인트 안내).
   final String? note;
 
   /// 편집기 화면을 여는 웹뷰(시험에서 바꿈).
@@ -445,17 +446,6 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       ...?_source?.files,
     ].where((file) => !_removed.contains(file.id)).toList();
     return [
-      if (widget.note case final note?)
-        Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(note,
-              style: TextStyle(color: theme.colorScheme.onPrimaryContainer)),
-        ),
       if (_losesFormat && !_loadingEditor)
         Container(
           margin: const EdgeInsets.only(bottom: 12),
@@ -469,7 +459,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             style: TextStyle(color: theme.colorScheme.onErrorContainer),
           ),
         ),
-      TitleField(_title),
+      TitleField(_title,
+          trailing: switch (widget.note) {
+            final note? => NoteButton(about: '다시 올리기', note: note),
+            null => null,
+          }),
       const SizedBox(height: 12),
       if (widget.board.editor)
         Padding(
@@ -519,8 +513,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           secondary: const Icon(Icons.lock_outline),
-          title: const Text('비밀글'),
-          subtitle: const Text('나와 게시판 관리자만 볼 수 있습니다.'),
+          title: const Row(children: [
+            Text('비밀글'),
+            NoteButton(about: '비밀글', note: '나와 게시판 관리자만 볼 수 있습니다.'),
+          ]),
           value: _secret,
           onChanged: _busy ? null : (v) => setState(() => _secret = v),
         ),
