@@ -12,8 +12,6 @@ class OwnerCheckScreen extends StatefulWidget {
     required this.title,
     required this.text,
     required this.action,
-    this.links,
-    this.openBrowser,
   });
 
   final Session session;
@@ -22,10 +20,6 @@ class OwnerCheckScreen extends StatefulWidget {
   /// 무엇을 하려는지와 하고 나면 어떻게 되는지.
   final String text;
   final String action;
-
-  /// 테스트에서 바꿉니다([OwnerCheck]).
-  final Stream<Uri>? links;
-  final Future<bool> Function(Uri)? openBrowser;
 
   @override
   State<OwnerCheckScreen> createState() => _OwnerCheckScreenState();
@@ -45,8 +39,6 @@ class _OwnerCheckScreenState extends State<OwnerCheckScreen> {
           OwnerCheck(
             session: widget.session,
             onTicket: (ticket) => setState(() => _ticket = ticket),
-            links: widget.links,
-            openBrowser: widget.openBrowser,
           )
         else
           const OwnerChecked(),

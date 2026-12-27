@@ -6,10 +6,9 @@ import 'package:crypto/crypto.dart';
 /// SNS 로그인 한 번의 확인 값(PKCE). 시작할 때 challenge를 보내고,
 /// 끝나고 받은 code를 verifier와 함께 토큰으로 바꿉니다.
 class SocialChallenge {
-  SocialChallenge([Random? random])
+  SocialChallenge()
       : verifier = base64Url
-            .encode(List.generate(
-                32, (_) => (random ?? Random.secure()).nextInt(256)))
+            .encode(List.generate(32, (_) => Random.secure().nextInt(256)))
             .replaceAll('=', '');
 
   /// 원래 값(43자). 앱만 알고 있다가 코드를 바꿀 때 보냅니다.

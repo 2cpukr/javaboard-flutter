@@ -118,7 +118,6 @@ class BoardInfo {
     this.name = '',
     this.canWrite = false,
     this.canReply = false,
-    this.canComment = false,
     this.secretChoice = false,
     this.secretComments = false,
     this.reports = false,
@@ -146,7 +145,6 @@ class BoardInfo {
       name: (board['name'] as String?) ?? '',
       canWrite: postForm && permissions['write'] == true,
       canReply: postForm && permissions['reply'] == true,
-      canComment: permissions['comment'] == true,
       secretChoice: board['secretMode'] == 'OPTIONAL',
       secretComments:
           board['secretMode'] == 'OPTIONAL' && board['listScope'] == 'ALL',
@@ -213,7 +211,6 @@ class BoardInfo {
   /// 글쓰기 버튼을 보일지(권한이 있고 앱에서 쓸 수 있는 게시판).
   final bool canWrite;
   final bool canReply;
-  final bool canComment;
 
   /// 글쓴이가 비밀글을 고를 수 있는 게시판.
   final bool secretChoice;
