@@ -86,7 +86,7 @@ class _PointsScreenState extends State<PointsScreen> {
             dense: true,
             title: Text('${row['description'] ?? row['type'] ?? ''}'),
             subtitle: Text(
-                '${dayOnly(row['time'])}${row['board'] == null ? '' : ' · ${row['board']}'}'),
+                '${dayOnly(row['time'])}${row['board'] == null ? '' : '   ${row['board']}'}'),
             trailing: Text(
               '${delta > 0 ? '+' : ''}$delta',
               style: theme.textTheme.titleSmall?.copyWith(
@@ -142,7 +142,7 @@ class _PointPolicyScreenState extends State<PointPolicyScreen> {
                 for (final line in (section['lines'] as List?) ?? const [])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
-                    child: Text('· $line'),
+                    child: Text(line),
                   ),
                 for (final row in (section['rows'] as List?) ?? const [])
                   Padding(
@@ -152,7 +152,7 @@ class _PointPolicyScreenState extends State<PointPolicyScreen> {
                       children: [
                         Text('${(row as Map)['name'] ?? ''}',
                             style: theme.textTheme.titleSmall),
-                        Text(((row['items'] as List?) ?? const []).join(' · '),
+                        Text(((row['items'] as List?) ?? const []).join(', '),
                             style: theme.textTheme.bodySmall),
                       ],
                     ),

@@ -16,8 +16,10 @@ import '../poll/poll_form_screen.dart';
 import '../poll/poll_panel.dart';
 import '../report/report_dialog.dart';
 import '../widgets/confirm.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/open_failure.dart';
+import '../widgets/shown_values.dart';
 import '../widgets/toast.dart';
 import '../widgets/word_text.dart';
 import 'article_body.dart';
@@ -25,11 +27,13 @@ import 'article_list_screen.dart';
 import 'article_models.dart';
 import 'attachment_list.dart';
 import 'board_models.dart';
+import 'chosen_answer.dart';
 import 'comment_box.dart';
 import 'comment_row.dart';
 import 'feed_row.dart';
 import 'read_posts.dart';
 import 'relist.dart';
+import 'reward_mark.dart';
 import 'row_finder.dart';
 import 'skin_panel.dart';
 import 'vote_buttons.dart';
@@ -410,7 +414,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final article = ArticleDetail.from(json);
     var page = article.comments;
     final comments = [...page.items];
-    bool missing() => find != null && comments.every((c) => c.id != find);
+    // 채택된 답변은 질문 아래에도 보이므로 함께 찾습니다.
+    final chosen = SkinPanel.chosenId(article.skin);
+    bool missing() =>
+        [find, chosen].nonNulls.any((id) => comments.every((c) => c.id != id));
     while (
         mounted && page.hasMore && (page.current < _commentPage || missing())) {
       page = await _commentsOf(page.current + 1);
@@ -596,6 +603,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
                       padding: const EdgeInsets.all(16),
                       children: [
                         ..._header(context, article),
+                        if (_chosen case final chosen?)
+                          ChosenAnswer(chosen,
+                              onFind: () => _finder.show(chosen.id)),
                         if (article.files.isNotEmpty) ...[
                           AttachmentList(
                               files: article.files,
@@ -667,17 +677,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               name: article.author.name,
                               parts: article.authorBio!),
                         const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text('댓글 ${article.comments.count}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurfaceVariant)),
-                        ),
+                        _commentsTitle(context, article.comments.count),
                         for (final c in _comments) _comment(context, c),
                         if (_loadingComments)
                           const Padding(
@@ -710,23 +710,70 @@ class _ArticleScreenState extends State<ArticleScreen> {
     );
   }
 
+  /// 채택된 답변(질문 아래에 한 번 더 보임). 없으면 null.
+  Comment? get _chosen {
+    final id = SkinPanel.chosenId(_article?.skin ?? const {});
+    return id == null
+        ? null
+        : _comments
+            .where((c) => c.id == id && !c.deleted && !c.hidden)
+            .firstOrNull;
+  }
+
+  /// "댓글 6"과, 지난번에 읽은 뒤 달린 것이 있으면 "새 댓글 2"(누르면 그 가운데 첫 댓글로).
+  Widget _commentsTitle(BuildContext context, int count) {
+    final style = Theme.of(context)
+        .textTheme
+        .bodyMedium
+        ?.copyWith(color: faintTextColor(context));
+    final fresh = _comments.where(_isNew).toList();
+    return SizedBox(
+      height: 40,
+      child: Row(children: [
+        Text('댓글 $count', style: style),
+        if (fresh.isNotEmpty)
+          InkWell(
+            onTap: () => _finder.show(fresh.first.id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              child: Text('새 댓글 ${fresh.length}',
+                  style: ArticleTile.metaStyle(context)
+                      ?.copyWith(color: faintTextColor(context))),
+            ),
+          ),
+      ]),
+    );
+  }
+
   List<Widget> _header(BuildContext context, ArticleDetail article) {
     final theme = Theme.of(context);
     final small = ArticleTile.metaStyle(context);
+    final faint = small?.copyWith(color: faintTextColor(context));
+    final reward = SkinPanel.reward(article.skin);
     final signedIn = widget.session.signedIn;
     return [
-      WordText(
-        article.title,
-        lead: !article.secret
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Icon(Icons.lock_outline,
-                    size: 20, semanticLabel: '비밀글', color: small?.color),
-              ),
-        style: theme.textTheme.titleLarge
-            ?.copyWith(fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
-      ),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: WordText(
+            article.title,
+            lead: !article.secret
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Icon(Icons.lock_outline,
+                        size: 20, semanticLabel: '비밀글', color: small?.color),
+                  ),
+            style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
+          ),
+        ),
+        if (reward > 0)
+          Padding(
+            padding: const EdgeInsets.only(left: 12, top: 6),
+            child: RewardLine(commas(reward),
+                done: SkinPanel.chosenId(article.skin) != null),
+          ),
+      ]),
       if (!signedIn) const SizedBox(height: 8),
       // 한 줄에 다 안 들어가면(작은 폰, 큰 글자) 다음 줄로 내립니다.
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -740,10 +787,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
             roomy: true,
             style: small),
         Text(
-            '${signedIn ? '' : '  '}${article.writtenAt}'
-            '${article.edited ? ' (수정됨)' : ''}  ',
-            style: small),
-        Text('조회 ${article.views}', style: small),
+            [
+              '${signedIn ? '' : '  '}${article.writtenAt}',
+              '조회 ${article.views}',
+              if (article.edited) '수정됨',
+            ].join('   '),
+            style: faint),
       ]),
       Divider(
           height: signedIn ? 14 : 28,
@@ -762,8 +811,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final skin = _article?.skin ?? const <String, dynamic>{};
     // 답글 아이콘 말고는 ⋮ 메뉴 하나에(작은 화면에 글자 버튼이 늘어서지 않게).
     final menu = <(String, String, VoidCallback)>[
-      if (!c.mine && !c.hidden && !c.deleted && SkinPanel.canChoose(skin))
-        ('choose', '채택', () => _choose(c)),
       if (c.mine && !c.hidden) ...[
         ('edit', '수정', () => _editComment(c)),
         ('delete', '삭제', () => _deleteComment(c)),
@@ -786,6 +833,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
       besideIcon: _board?.namesBesideIcons ?? false,
       isNew: _isNew(c),
       chosen: SkinPanel.chosenId(skin) == c.id,
+      onChoose: !c.mine && !c.hidden && !c.deleted && SkinPanel.canChoose(skin)
+          ? () => _choose(c)
+          : null,
       onReply: canReply ? () => _writeComment(replyTo: c) : null,
       menu: menu,
     );

@@ -326,7 +326,7 @@ void main() {
 
     expect(find.text('오늘 1명 출석'), findsOneWidget);
     expect(find.text('12월 21일 출석 1명'), findsOneWidget);
-    expect(find.text('412점 · 7일'), findsOneWidget);
+    expect(find.text('412점   7일'), findsOneWidget);
     // 순위 아래에 순서 설명은 두지 않습니다(웹과 같음).
     expect(find.textContaining('순서입니다'), findsNothing);
     // 덕담을 쓰기 전에 글자 한도가 보입니다.
@@ -336,8 +336,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(log,
         contains(startsWith('POST /api/v1/attendance {"greeting":"반갑습니다"')));
-    expect(find.text('오늘 출석했습니다'), findsOneWidget);
-    expect(find.text('+37점'), findsOneWidget);
+    expect(find.textContaining('37점', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('오늘 출석했습니다')), findsOneWidget);
     expect(find.text('출석하기'), findsNothing);
 
     await tester.tap(find.text('20'));

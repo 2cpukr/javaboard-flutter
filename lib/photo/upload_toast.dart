@@ -62,11 +62,11 @@ class UploadToast {
     _progress.dispose();
   }
 
-  /// "파일 올리는 중 45% · 5.4MB / 12.0MB"
+  /// "파일 올리는 중 45% (5.4MB / 12.0MB)"
   static String label(int sent, int total) {
     if (total <= 0) return '파일 올리는 중';
     final percent = (sent * 100 / total).round().clamp(0, 100);
-    return '파일 올리는 중 $percent% · ${_mb(sent)} / ${_mb(total)}';
+    return '파일 올리는 중 $percent% (${_mb(sent)} / ${_mb(total)})';
   }
 
   static String _mb(int bytes) =>

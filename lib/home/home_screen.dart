@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../attendance/attendance_screen.dart';
+import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../board/article_list_screen.dart';
 import '../board/article_models.dart';
@@ -224,12 +225,14 @@ class _Shortcuts extends StatelessWidget {
               '미니 게임',
               (_) => GamesScreen(session: session)
             ),
+          (
+            Icons.leaderboard_outlined,
+            '회원순위',
+            (_) => session.remembered
+                ? RankingsScreen(session: session)
+                : LoginScreen(session: session)
+          ),
           if (session.remembered) ...[
-            (
-              Icons.leaderboard_outlined,
-              '회원순위',
-              (_) => RankingsScreen(session: session)
-            ),
             (
               Icons.bookmark_border,
               '스크랩',
@@ -343,7 +346,10 @@ class _Waiting extends StatelessWidget {
 /// 인기·최근 탭의 글 목록. 당겨서 새로 고침.
 class _Feed extends StatelessWidget {
   const _Feed(this.session, this.rows, this.onReload,
-      {this.tail = const SizedBox(height: _gap)});
+      {this.tail = const SizedBox(height: _gap), this.skip = 0});
+
+  /// 앞에서 아직 보이지 않을 글의 수.
+  final int skip;
 
   /// 마지막 글이 글쓰기 버튼에 가리지 않을 빈 자리.
   static const _gap = 88.0;
@@ -369,9 +375,9 @@ class _Feed extends StatelessWidget {
                 // 탭을 옮겼다 돌아와도 보던 자리에. 새로 받으면 맨 위부터.
                 key: PageStorageKey(identityHashCode(rows)),
                 padding: EdgeInsets.zero,
-                itemCount: rows.length + 1,
-                itemBuilder: (context, i) => i < rows.length
-                    ? FeedRow.fromHome(session, rows[i])
+                itemCount: rows.length - skip + 1,
+                itemBuilder: (context, i) => i < rows.length - skip
+                    ? FeedRow.fromHome(session, rows[skip + i])
                     : tail),
       );
 }
@@ -408,11 +414,28 @@ class _RecentFeedState extends State<_RecentFeed> {
     super.dispose();
   }
 
-  /// 위에 새 글이 들어오면 그만큼 내려 보던 글이 그 자리에 있게 합니다. 맨 위를 보던 중이면 새 글이 보입니다.
+  /// 높이를 재는 중이라 아직 목록에 넣지 않은 새 글의 수.
+  int _incoming = 0;
+  final _incomingRows = GlobalKey();
+
+  /// 위에 새 글이 들어오면 그 높이를 잰 뒤 그만큼 내려 보던 글이 그 자리에 있게 합니다(줄마다 높이가 다름).
+  /// 맨 위를 보던 중이면 새 글이 보입니다.
   void _changed() {
-    setState(() {});
-    final by = widget.posts.added * ArticleTile.height(context);
-    if (by == 0) return;
+    final added = widget.posts.added;
+    final reading =
+        PrimaryScrollController.of(context).positions.any((p) => p.pixels > 0);
+    setState(() {
+      if (added > 0 && reading) _incoming += added;
+    });
+    if (_incoming > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _addIncoming());
+    }
+  }
+
+  void _addIncoming() {
+    if (!mounted || _incoming == 0) return;
+    final by = _incomingRows.currentContext?.size?.height ?? 0;
+    setState(() => _incoming = 0);
     for (final list in PrimaryScrollController.of(context).positions) {
       if (list.pixels > 0) list.jumpTo(list.pixels + by);
     }
@@ -434,14 +457,27 @@ class _RecentFeedState extends State<_RecentFeed> {
     final posts = widget.posts;
     return NotificationListener<Notification>(
       onNotification: _nearEnd,
-      child: _Feed(widget.session, posts.rows, widget.onReload,
-          tail: posts.failed
-              ? OpenFailure('글을 더 불러오지 못했습니다.', onRetry: posts.retry)
-              : SizedBox(
-                  height: _Feed._gap,
-                  child: posts.loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : null)),
+      child: Stack(children: [
+        if (_incoming > 0)
+          Offstage(
+            child: SingleChildScrollView(
+              primary: false,
+              child: Column(key: _incomingRows, children: [
+                for (final row in posts.rows.take(_incoming))
+                  FeedRow.fromHome(widget.session, row),
+              ]),
+            ),
+          ),
+        _Feed(widget.session, posts.rows, widget.onReload,
+            skip: _incoming,
+            tail: posts.failed
+                ? OpenFailure('글을 더 불러오지 못했습니다.', onRetry: posts.retry)
+                : SizedBox(
+                    height: _Feed._gap,
+                    child: posts.loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : null)),
+      ]),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../member/member_name.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/linked_text.dart';
 import 'article_models.dart';
 import 'board_models.dart';
@@ -21,6 +22,7 @@ class CommentRow extends StatelessWidget {
     required this.besideIcon,
     required this.isNew,
     required this.chosen,
+    required this.onChoose,
     required this.onReply,
     required this.menu,
   });
@@ -43,6 +45,9 @@ class CommentRow extends StatelessWidget {
 
   /// 질문답변에서 채택된 답변인지.
   final bool chosen;
+
+  /// 이 댓글을 답변으로 채택하기. 채택할 수 없으면 null.
+  final VoidCallback? onChoose;
 
   /// 답글을 쓸 수 없으면 null.
   final VoidCallback? onReply;
@@ -79,48 +84,53 @@ class CommentRow extends StatelessWidget {
                   child: Icon(Icons.lock_outline,
                       size: 14, semanticLabel: '비밀 댓글', color: small?.color),
                 ),
+              // 이름과 그 표시는 왼쪽, 시각은 오른쪽 버튼 바로 앞(글이 먼저 읽히게).
               // 긴 이름이나 큰 글자로 한 줄에 다 안 들어가면 시각을 다음 줄로 내립니다.
               Expanded(
                 child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      MemberName(c.author,
-                          writerMark: c.byWriter,
-                          api: session.api,
-                          signedIn: session.signedIn,
-                          session: session,
-                          board: board,
-                          about: about,
-                          besideIcon: besideIcon,
-                          roomy: true,
-                          style: small?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: colors.onSurface)),
-                      Text.rich(
-                          TextSpan(children: [
-                            TextSpan(
-                                text:
-                                    '${roomy ? '' : '  '}${c.writtenAt}${c.edited ? ' (수정됨)' : ''}'),
-                            if (isNew)
-                              const WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(left: 4),
-                                    child: NewMark('N', label: '새 댓글'),
-                                  )),
-                          ]),
-                          style: small),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        Flexible(
+                          child: MemberName(c.author,
+                              writerMark: c.byWriter,
+                              api: session.api,
+                              signedIn: session.signedIn,
+                              session: session,
+                              board: board,
+                              about: about,
+                              besideIcon: besideIcon,
+                              roomy: true,
+                              style: small?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.onSurface)),
+                        ),
+                        if (isNew) const NewMark('N', label: '새 댓글'),
+                        if (chosen)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text('채택된 답변',
+                                style: small?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                      ]),
+                      Text('${c.edited ? '수정됨  ' : ''}${c.writtenAt}',
+                          style:
+                              small?.copyWith(color: faintTextColor(context))),
                     ]),
               ),
-              if (chosen)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: const Icon(Icons.check_circle, size: 16),
-                    label: const Text('채택'),
-                    backgroundColor: colors.primaryContainer,
-                  ),
+              if (onChoose != null)
+                TextButton(
+                  onPressed: onChoose,
+                  style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  child: Text('채택',
+                      style: small?.copyWith(
+                          color: colors.primary, fontWeight: FontWeight.w600)),
                 ),
               if (onReply != null)
                 _CommentIcon(

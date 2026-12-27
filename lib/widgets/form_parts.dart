@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import 'confirm.dart';
 import 'error_bar.dart';
+import 'faint_color.dart';
 import 'required_mark.dart';
 
 /// 투표·나눔 만들기처럼 위에 보내기 버튼이 있는 긴 입력 화면. 쓰던 것이 있으면 나갈 때 묻고,
@@ -104,15 +105,25 @@ class TitleField extends StatelessWidget {
 
   final TextEditingController controller;
 
-  /// 칸 오른쪽 끝에 둘 것(설명 단추).
+  /// 칸 오른쪽 끝에 둘 것(비밀글 고르기, 설명 단추).
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
         maxLength: 200,
+        style: Theme.of(context).textTheme.titleMedium,
         decoration: InputDecoration(
-            label: const RequiredLabel('제목'),
+            hint: Semantics(
+                label: '제목 (필수)',
+                excludeSemantics: true,
+                child: Text('제목',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(color: faintTextColor(context)))),
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
             counterText: '',
             suffixIcon: trailing),
         textInputAction: TextInputAction.next,

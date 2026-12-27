@@ -94,21 +94,20 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     final ladder = _ladder;
     return PanelBox(
       icon: ladder == null ? Icons.card_giftcard : Icons.stairs_outlined,
-      title:
-          ladder == null ? '나눔 · ${_giveaway['methodLabel'] ?? ''}' : '사다리 타기',
+      title: ladder == null ? '나눔 ${_giveaway['methodLabel'] ?? ''}' : '사다리 타기',
       state: '${_giveaway['stateLabel'] ?? ''}',
       children: [
         const SizedBox(height: 4),
         Text(
-            '${_giveaway['winners'] ?? 0}명 · 신청 ${_giveaway['applicants'] ?? 0}명'
-            '${_giveaway['endsAt'] == null ? '' : ' · 마감 ${_giveaway['endsAt']}'}',
+            '${_giveaway['winners'] ?? 0}명   신청 ${_giveaway['applicants'] ?? 0}명'
+            '${_giveaway['endsAt'] == null ? '' : '   마감 ${_giveaway['endsAt']}'}',
             style: small),
         if (_cost > 0) Text('당첨 시 $_cost점 차감, 미당첨 시 $_loserFee점', style: small),
         for (final condition in (_giveaway['conditions'] as List?) ?? const [])
-          Text('· $condition', style: small),
+          Text('$condition', style: small),
         if (ladder != null) ...[
           const SizedBox(height: 4),
-          Text('결과: ${ladder.results.join(' · ')}'),
+          Text('결과: ${ladder.results.join(', ')}'),
           if (ladder.drawn) LadderBoard(ladder, key: ObjectKey(ladder)),
         ] else if (winners.isNotEmpty)
           Padding(

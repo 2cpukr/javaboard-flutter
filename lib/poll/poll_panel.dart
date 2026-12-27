@@ -107,9 +107,9 @@ class _PollPanelState extends State<PollPanel> {
       state: '${_poll['stateLabel'] ?? ''}',
       children: [
         Text(
-          '${_poll['endsAt'] == null ? '' : '마감 ${_poll['endsAt']} · '}'
+          '${_poll['endsAt'] == null ? '' : '마감 ${_poll['endsAt']}   '}'
           '참여 ${_poll['voters'] ?? 0}명'
-          '${max > 1 ? ' · $max개까지 고를 수 있음' : ''}',
+          '${max > 1 ? '   $max개까지 고를 수 있음' : ''}',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 4),

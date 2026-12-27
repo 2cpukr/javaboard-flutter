@@ -55,7 +55,7 @@ void main() {
     expect(find.text('알림'), findsOneWidget);
     expect(find.widgetWithText(Badge, '1'), findsOneWidget);
     expect(unread, [1]);
-    expect(find.text('철수 · 댓글 · 12-20 10:00 · 내 글 제목'), findsOneWidget);
+    expect(find.text('철수   댓글   12-20 10:00   내 글 제목'), findsOneWidget);
 
     answers['GET /api/v1/notifications'] = pageWith([comment(5, read: true)]);
     await tester.tap(find.text('남긴 말 5'));

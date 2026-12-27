@@ -4,7 +4,7 @@ import '../api/api_client.dart';
 import '../widgets/confirm.dart';
 import '../widgets/toast.dart';
 
-/// 게시판 스킨이 글에 두는 상태와 버튼: 질문답변의 걸린 포인트·채택, 중고장터 거래 상태, 구인 마감.
+/// 게시판 스킨이 글에 두는 상태와 버튼: 중고장터 거래 상태, 구인 마감. 질문답변의 건 포인트와 채택은 글 보기가 제목과 댓글에 보입니다.
 /// 바꾸면 [onChanged]로 글을 다시 불러옵니다.
 class SkinPanel extends StatelessWidget {
   const SkinPanel({
@@ -49,6 +49,10 @@ class SkinPanel extends StatelessWidget {
         question['chosenId'] == null;
   }
 
+  /// 질문에 건 포인트. 없으면 0.
+  static int reward(Map<String, dynamic> skin) =>
+      ((skin['question'] as Map?)?['reward'] as num?)?.toInt() ?? 0;
+
   static int? chosenId(Map<String, dynamic> skin) =>
       ((skin['question'] as Map?)?['chosenId'] as num?)?.toInt();
 
@@ -71,27 +75,9 @@ class SkinPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final question = skin['question'] as Map?;
     final trade = skin['trade'] as Map?;
     final job = skin['job'] as Map?;
     final children = <Widget>[];
-    if (question != null) {
-      final reward = (question['reward'] as num?)?.toInt() ?? 0;
-      final chosen = question['chosenId'] != null;
-      children.add(Row(children: [
-        Icon(chosen ? Icons.check_circle : Icons.help_outline,
-            color: chosen ? theme.colorScheme.primary : theme.hintColor),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(chosen
-              ? '답변을 채택한 질문입니다.'
-              : question['asker'] == true
-                  ? '마음에 드는 답변의 "채택"을 눌러 주세요.'
-                  : '아직 답변을 채택하지 않았습니다.'),
-        ),
-        if (reward > 0) _Badge('$reward점', strong: true),
-      ]));
-    }
     if (trade != null) {
       final status = '${trade['status']}';
       final closed = status == 'SOLD' || status == 'UNSOLD';

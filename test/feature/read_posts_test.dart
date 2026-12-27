@@ -91,10 +91,13 @@ void main() {
         findsNothing);
     expect(tester.widget<Text>(find.text('N')).style!.fontSize, lessThan(10));
     expect(session.reads[7], (comments: 4, last: 4));
+    // 댓글 수 옆에도 몇 개인지 있고, 내 댓글은 세지 않습니다.
+    expect(find.text('새 댓글 1'), findsOneWidget);
 
     await tester.fling(find.text('본문'), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text('N'), findsNothing);
+    expect(find.textContaining('새 댓글'), findsNothing);
   });
 
   testWidgets('처음 여는 글의 댓글에는 N이 없다', (tester) async {
