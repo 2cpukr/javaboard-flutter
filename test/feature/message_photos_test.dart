@@ -14,7 +14,7 @@ import '../support/photos.dart';
 /// 쪽지에 붙인 사진: 고르기, 보내기, 보기.
 void main() {
   Finder button(String label) => find.ancestor(
-      of: find.text(label), matching: find.bySubtype<OutlinedButton>());
+      of: find.byTooltip(label), matching: find.byType(IconButton));
 
   Future<List<String>> open(WidgetTester tester,
       {int max = 3, int picked = 1, Object? answer}) async {
@@ -31,6 +31,7 @@ void main() {
               'GET /api/v1/messages/compose': {
                 'recipients': ['철수'],
                 'maxRecipients': 10,
+                'notice': '안내 글',
                 'photoMax': max,
                 'photoMaxBytes': 10 * 1024 * 1024,
               },
@@ -58,12 +59,28 @@ void main() {
     expect(find.byType(ChosenFile), findsNWidgets(3));
     expect(find.text('사진은 3장까지 붙일 수 있습니다.'), findsOneWidget);
     expect(tester.getRect(button('사진')).left, place.left);
-    expect(tester.widget<OutlinedButton>(button('사진')).enabled, isFalse);
+    expect(tester.widget<IconButton>(button('사진')).onPressed, isNull);
 
     await tester.tap(find.byTooltip('첨부 빼기').first);
     await tester.pumpAndSettle();
     expect(find.byType(ChosenFile), findsNWidgets(2));
-    expect(tester.widget<OutlinedButton>(button('사진')).enabled, isTrue);
+    expect(tester.widget<IconButton>(button('사진')).onPressed, isNotNull);
+  });
+
+  testWidgets('내용 아래에 버튼 한 줄, 고른 사진, 안내 글 순서로 있다', (tester) async {
+    await open(tester);
+    await tester.tap(button('사진'));
+    await tester.pumpAndSettle();
+    Rect at(Finder finder) => tester.getRect(finder);
+    final send = at(find.widgetWithText(FilledButton, '보내기'));
+    final cancel = at(find.widgetWithText(OutlinedButton, '취소'));
+    expect(send.top, greaterThan(at(find.byType(TextField).at(2)).bottom));
+    expect(cancel.center.dy, send.center.dy);
+    expect(at(button('사진')).center.dy, send.center.dy);
+    expect(at(button('사진 찍기')).right, lessThan(cancel.left));
+    expect(at(find.byType(ChosenFile)).top, greaterThanOrEqualTo(send.bottom));
+    expect(at(find.text('안내 글')).top,
+        greaterThanOrEqualTo(at(find.byType(ChosenFile)).bottom));
   });
 
   testWidgets('사진과 함께 보내면 쪽지와 사진이 한 요청으로 간다', (tester) async {
