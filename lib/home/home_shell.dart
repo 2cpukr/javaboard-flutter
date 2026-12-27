@@ -38,7 +38,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  late final HomeData _data = HomeData(widget.session);
+  late final HomeData _data = HomeData(widget.session, onRenewed: _homeRenewed);
   late int _tab = widget.initialTab;
 
   /// 한 번 연 탭만 만듭니다(열지 않은 쪽지·내 정보는 서버에 묻지 않음).
@@ -84,6 +84,13 @@ class _HomeShellState extends State<HomeShell> {
       bell.dispose();
     }
     super.dispose();
+  }
+
+  /// 앱을 켤 때 먼저 보인 지난번 글이 새 글로 바뀌었거나, 새 글을 받지 못했습니다.
+  void _homeRenewed({required bool reached}) {
+    if (!mounted) return;
+    setState(() {});
+    if (!reached) toast(context, '새 글을 받지 못해 지난번 글을 보여 드립니다.');
   }
 
   /// 로그인하거나 로그아웃하면 볼 수 있는 게시판과 글이 달라져 첫 화면과 게시판을 다시 받습니다.

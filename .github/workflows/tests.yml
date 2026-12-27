@@ -117,6 +117,7 @@ jobs:
             android/app/src/debug/AndroidManifest.xml
           grep -q usesCleartextTraffic android/app/src/debug/AndroidManifest.xml
           flutter pub get --enforce-lockfile
+          dart run javaboard_app:start_screen
           flutter build apk --debug --target integration_test/app_test.dart
       - name: 가상 폰을 빠르게(KVM)
         run: |

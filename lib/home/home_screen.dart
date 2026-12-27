@@ -113,7 +113,7 @@ class HomeScreen extends StatelessWidget {
                         SiteBanners(
                             session: session,
                             slot: 'HOME_TOP',
-                            reload: data.reloaded,
+                            banners: data.banners,
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4)),
                       ]),
                 ),
@@ -224,7 +224,7 @@ class _Shortcuts extends StatelessWidget {
               '미니 게임',
               (_) => GamesScreen(session: session)
             ),
-          if (session.signedIn) ...[
+          if (session.remembered) ...[
             (
               Icons.leaderboard_outlined,
               '회원순위',

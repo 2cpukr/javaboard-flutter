@@ -95,7 +95,7 @@ class Session extends ChangeNotifier {
     final res = await api.post(path, {...body, 'deviceName': _device}, headers)
         as Map<String, dynamic>;
     await api.tokens.save(res['tokens'] as Map<String, dynamic>);
-    api.forgetPhotos();
+    await api.forgetLogin();
     _member = res['member'] as Map<String, dynamic>;
     notifyListeners();
   }
@@ -103,15 +103,16 @@ class Session extends ChangeNotifier {
   /// 탈퇴 등으로 이 기기의 로그인을 지웁니다(서버에는 묻지 않음).
   Future<void> forget() async {
     await api.tokens.clear();
-    api.forgetPhotos();
+    await api.forgetLogin();
     _signedOut();
   }
 
   /// 로그인이 끝난 화면으로. 서버에서 끊긴 때(다른 기기에서 비밀번호를 바꿈, 로그인 유지 기간이
   /// 지남 등)에도 앱을 다시 켜지 않고 바로 바뀝니다.
   void _signedOut() {
-    if (_member == null) return;
+    if (!remembered) return;
     _member = null;
+    _remembered = false;
     notifyListeners();
   }
 
@@ -196,11 +197,33 @@ class Session extends ChangeNotifier {
       if (json is Map<String, dynamic>) {
         _appInfo = json;
         notifyListeners();
+        await api.keptSite.keep(_appName, json);
       }
     } catch (_) {
       _failed = true;
     }
   }
+
+  static const _appName = 'app';
+
+  /// 서버의 답을 기다리는 동안 쓸 지난번 앱 설정과, 저장된 로그인이 있는지를 기기에서 읽습니다. 점검·업데이트 안내는
+  /// 이미 끝났을 수 있어 이번 답으로만 보입니다.
+  Future<void> _recall() async {
+    final info = await api.keptSite.read(_appName);
+    if (_appInfo == null && info != null) {
+      _appInfo = info
+        ..remove('maintenance')
+        ..remove('updateRequired')
+        ..remove('updateAvailable');
+    }
+    _remembered = await api.tokens.refreshToken() != null;
+    _recalled = null;
+    notifyListeners();
+  }
+
+  /// [_recall]이 끝나는 때. 이미 끝났으면 기다리지 않습니다.
+  Future<void> get recalled async => await _recalled;
+  Future<void>? _recalled;
 
   Future<void>? _started;
   bool _restoring = false;
@@ -211,6 +234,7 @@ class Session extends ChangeNotifier {
   Future<void> start() {
     _failed = false;
     _restoring = true;
+    _recalled = _recall()..ignore();
     return _started = Future.wait([loadAppInfo(), restore()]);
   }
 
@@ -224,6 +248,11 @@ class Session extends ChangeNotifier {
   Future<void> restartIfFailed() => _failed ? start() : started;
 
   bool get signedIn => _member != null;
+
+  /// 로그인했거나, 저장된 로그인이 있어 확인하는 중(또는 서버에 닿지 못해 확인하지 못함). 서버가 거절하면 false.
+  bool get remembered => signedIn || _remembered;
+  bool _remembered = false;
+
   String get nickname => (_member?['nickname'] as String?) ?? '';
 
   /// 이메일 인증을 마쳐야 글·댓글·쪽지를 쓸 수 있는 회원이면 그 이메일과, 그때까지 인증하지 않으면 가입이

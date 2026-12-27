@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'package:javaboard_app/widgets/code_colors.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/fake_server.dart';
+import '../support/one_phone.dart';
 
 /// 성능은 시간 대신 "서버에 몇 번 묻는지"와 "한 번에 몇 줄을 그리는지"를 잽니다
 /// (시간은 돌리는 컴퓨터에 따라 달라 가끔 실패함).
@@ -35,6 +37,35 @@ void main() {
       'GET /api/v1/notifications/unread-count',
       'GET /api/v1/popups?home=true',
     ]);
+  });
+
+  testWidgets('첫 화면: 앱 설정이나 배너의 답이 늦어도 글은 1초 안에 보인다', (tester) async {
+    for (final slow in ['/api/v1/app', '/api/v1/banners']) {
+      final phone = OnePhone(tester);
+      final answer = Completer<void>();
+      await phone.open(
+          FakeServer()
+            ..wait =
+                (req) => req.url.path == slow ? answer.future : Future.value(),
+          settle: false);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text('글 제목 1'), findsOneWidget, reason: slow);
+      answer.complete();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('다시 켜기: 지난번 글을 먼저 보여도 서버에는 한 번씩만 묻는다', (tester) async {
+    final phone = OnePhone(tester);
+    await phone.logIn();
+    await phone.open(FakeServer());
+    final server = FakeServer();
+    await phone.open(server);
+    for (final path in ['app', 'home', 'boards', 'banners?slot=HOME_TOP']) {
+      expect(server.asked.where((a) => a == 'GET /api/v1/$path'), hasLength(1),
+          reason: path);
+    }
   });
 
   testWidgets('최근 탭: 끝까지 내려도 쪽마다 한 번씩만 묻고, 화면 근처의 줄만 그린다', (tester) async {
