@@ -197,6 +197,7 @@ void main() {
       'ticket': 'ticket',
       'verifier': sent.first.$2['verifier'],
       'password': 'right',
+      'deviceName': 'Android',
     });
     expectSignedIn();
   });

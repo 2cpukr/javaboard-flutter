@@ -17,6 +17,7 @@ class PagedList<T> extends StatefulWidget {
     this.header,
     this.footer,
     this.edited,
+    this.lines = true,
   });
 
   /// [page](1부터)를 불러옵니다.
@@ -29,6 +30,9 @@ class PagedList<T> extends StatefulWidget {
 
   /// 끝까지 불러온 목록의 맨 아래에 두는 것(보관 기간 안내 등).
   final Widget? footer;
+
+  /// 줄 사이에 선을 긋는지.
+  final bool lines;
 
   /// 글이나 댓글 목록이면: 이 앱에서 고친 글의 제목과 댓글을 그 줄에서 바꿉니다.
   final JustEdited? edited;
@@ -152,8 +156,9 @@ class PagedListState<T> extends State<PagedList<T>> {
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: _items.length + 1 + offset,
-          separatorBuilder: (_, i) =>
-              i < offset ? const SizedBox.shrink() : const Divider(height: 1),
+          separatorBuilder: (_, i) => i < offset || !widget.lines
+              ? const SizedBox.shrink()
+              : const Divider(height: 1),
           itemBuilder: (context, i) {
             if (i < offset) return header!;
             final index = i - offset;
