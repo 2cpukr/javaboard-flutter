@@ -81,6 +81,7 @@ class BoardInfo {
     this.secretChoice = false,
     this.secretComments = false,
     this.secretCommentsShared = false,
+    this.secretPostsShared = false,
     this.reports = false,
     this.skin = '',
     this.fields = const [],
@@ -111,6 +112,7 @@ class BoardInfo {
       secretComments:
           board['secretMode'] == 'OPTIONAL' && board['listScope'] == 'ALL',
       secretCommentsShared: board['secretCommentsShared'] == true,
+      secretPostsShared: board['secretPostsShared'] == true,
       reports: board['reports'] == true,
       skin: (json['skin'] as String?) ?? '',
       fields:
@@ -198,6 +200,9 @@ class BoardInfo {
     ];
     return '나와 ${[...others, '관리자'].join(', ')}만 봅니다';
   }
+
+  /// 글쓴이가 비밀글로 바꾼 글을 그 글에 댓글을 단 회원도 계속 보는 게시판.
+  final bool secretPostsShared;
 
   /// 신고를 쓰는 게시판.
   final bool reports;

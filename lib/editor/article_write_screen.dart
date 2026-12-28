@@ -503,6 +503,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             attached: _kept.length + _files.length,
             maxFiles: widget.board.maxFiles,
             secret: widget.board.secretChoice ? _secret : null,
+            secretReaders: !widget.board.secretPostsShared
+                ? null
+                : _editing != null
+                    ? _editing!.secretReaders
+                    : '나와 관리자만 봅니다',
             onSecret: _busy ? null : (v) => setState(() => _secret = v),
             length: rich ? pane?.length : _content.text.length,
             maxLength: widget.session.maxContentLength,
