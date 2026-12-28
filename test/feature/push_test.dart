@@ -188,6 +188,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('알림 설정'));
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(SwitchListTile, '푸시 알림'), findsOneWidget);
     await tester.tap(find.text('사이트 소식'));
     await tester.pumpAndSettle();
     expect(sent.last, 'PUT /api/v1/me/push/groups/SITE_NEWS {"enabled":false}');
