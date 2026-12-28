@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -408,20 +409,36 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  /// 댓글을 한꺼번에 묻는 쪽 수.
+  static const _pagesAtOnce = 6;
+
   /// [_load]가 받는 일. 받지 못하면 까닭을 던지고 보던 글은 그대로 둡니다.
   Future<void> _renew({int? find}) async {
     final json = await widget.session.api.get(_path) as Map<String, dynamic>;
     final article = ArticleDetail.from(json);
     var page = article.comments;
     final comments = [...page.items];
+    final ids = {for (final c in comments) c.id};
     // 채택된 답변은 질문 아래에도 보이므로 함께 찾습니다.
     final chosen = SkinPanel.chosenId(article.skin);
-    bool missing() =>
-        [find, chosen].nonNulls.any((id) => comments.every((c) => c.id != id));
+    bool missing() => [find, chosen].nonNulls.any((id) => !ids.contains(id));
+    // 보던 글에 막 쓴 댓글은 대개 맨 끝이라 처음부터 여러 쪽을 함께 묻고, 처음 여는 글(알림에서 온 댓글)은
+    // 앞쪽일 수 있어 한 쪽부터 두 배씩 늘려 묻습니다.
+    var ahead = _article == null ? 1 : _pagesAtOnce;
     while (
         mounted && page.hasMore && (page.current < _commentPage || missing())) {
-      page = await _commentsOf(page.current + 1);
-      comments.addAll(page.items);
+      final from = page.current;
+      final seen = _commentPage - from;
+      final count = min(missing() ? max(ahead, seen) : seen,
+          min(page.total - from, _pagesAtOnce));
+      ahead *= 2;
+      for (final next in await Future.wait(
+          [for (var i = 1; i <= count; i++) _commentsOf(from + i)])) {
+        // 그사이 댓글이 지워져 쪽이 줄었으면 서버가 마지막 쪽을 다시 줍니다.
+        comments.addAll(next.items.where((c) => ids.add(c.id)));
+        page = next;
+      }
+      if (page.current <= from) break;
     }
     if (!mounted) return;
     setState(() {

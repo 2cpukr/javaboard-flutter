@@ -166,7 +166,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (widget.write && !_wrote) {
       _wrote = true;
       if (info.canWrite) {
-        await _write();
+        await _openOnce(_write);
       } else {
         toast(context, '이 게시판에는 글을 쓸 수 없습니다.');
       }
@@ -220,12 +220,21 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     }
   }
 
-  bool _openingLine = false;
+  bool _opening = false;
+
+  /// 서버에 물어본 뒤에 여는 화면을 엽니다. 그동안 또 누른 것은 넘겨, 같은 화면이 두 개 열리지 않습니다.
+  Future<void> _openOnce(Future<void> Function() open) async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await open();
+    } finally {
+      _opening = false;
+    }
+  }
 
   /// 내 한 줄을 고칩니다. PC에서 그사이 고친 것을 되돌리지 않게 지금 글을 다시 받아 엽니다.
   Future<void> _editLine(ArticleRow row) async {
-    if (_openingLine) return;
-    _openingLine = true;
     final TextEditingController input;
     try {
       final now = ArticleDetail.from(await widget.session.api
@@ -235,8 +244,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     } catch (e) {
       if (mounted) toast(context, '$e');
       return;
-    } finally {
-      _openingLine = false;
     }
     if (!mounted) return;
     final text = await showDialog<String>(
@@ -414,8 +421,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               trailing: oneLine && row.mine
                   ? PopupMenuButton<String>(
                       tooltip: '내 글',
-                      onSelected: (v) =>
-                          v == 'edit' ? _editLine(row) : _deleteLine(row),
+                      onSelected: (v) => v == 'edit'
+                          ? _openOnce(() => _editLine(row))
+                          : _deleteLine(row),
                       itemBuilder: (_) => const [
                         PopupMenuItem(value: 'edit', child: Text('수정')),
                         PopupMenuItem(value: 'delete', child: Text('삭제')),
@@ -554,12 +562,12 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               widget.author == null
           ? FloatingActionButton(
               tooltip: '글쓰기',
-              onPressed: _write,
+              onPressed: () => _openOnce(_write),
               child: const Icon(Icons.edit),
             )
           : widget.session.signedIn && _info.canAsk && widget.author == null
               ? FloatingActionButton.extended(
-                  onPressed: _ask,
+                  onPressed: () => _openOnce(_ask),
                   icon: const Icon(Icons.edit),
                   label: const Text('문의'),
                 )

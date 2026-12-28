@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
@@ -40,6 +42,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   /// 지운 알림의 번호. 지우는 동안 다시 받은 목록에 섞여 와도 다시 보이지 않게 합니다.
   final _deleted = <int>{};
 
+  /// 여는 중인 알림의 번호(가장 나중에 누른 것).
+  int? _opening;
+
+  /// 하나를 지우면 아래 알림이 그 자리로 올라옵니다. 빠르게 두 번 눌러 그 알림까지 지우거나 열지 않게
+  /// 잠깐은 누른 것을 넘깁니다.
+  Timer? _moved;
+  bool get _justMoved => _moved?.isActive ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +59,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void dispose() {
     widget.visits?.removeListener(_renew);
+    _moved?.cancel();
     super.dispose();
   }
 
@@ -80,18 +91,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _open(AppNotification n) async {
+    if (_justMoved || _opening == n.id) return;
+    _opening = n.id;
     try {
       final to = await widget.session.api
           .post('/api/v1/notifications/${n.id}/open') as Map<String, dynamic>;
-      if (!mounted) return;
+      // 기다리는 사이 다른 알림을 눌렀으면 그것만 엽니다.
+      if (!mounted || _opening != n.id) return;
       await openDestination(context, widget.session, to);
     } catch (e) {
       if (mounted) toast(context, '$e');
+    } finally {
+      if (_opening == n.id) _opening = null;
     }
     if (mounted) _renew();
   }
 
   Future<void> _delete(AppNotification n) async {
+    if (_justMoved) return;
+    _moved = Timer(const Duration(milliseconds: 500), () {});
     _deleted.add(n.id);
     for (final list in _lists) {
       list.currentState?.remove(n);
