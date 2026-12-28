@@ -1,7 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 
+import 'firebase_start.dart';
 import 'push_config.dart';
 
 /// 폰에 온 푸시 하나: 제목, 내용, 서버가 넣은 값(`notificationId` 등).
@@ -48,23 +48,8 @@ class FirebasePush implements PushDevice {
 
   /// 이 플랫폼의 값이 없으면 null(푸시 없음).
   static FirebasePush? of(PushConfig config) {
-    if (kIsWeb) return null;
-    if (defaultTargetPlatform == TargetPlatform.android && config.android) {
-      return FirebasePush._(FirebaseOptions(
-          apiKey: config.androidApiKey,
-          appId: config.androidAppId,
-          messagingSenderId: config.senderId,
-          projectId: config.projectId));
-    }
-    if (defaultTargetPlatform == TargetPlatform.iOS && config.ios) {
-      return FirebasePush._(FirebaseOptions(
-          apiKey: config.iosApiKey,
-          appId: config.iosAppId,
-          messagingSenderId: config.senderId,
-          projectId: config.projectId,
-          iosBundleId: config.iosBundleId.isEmpty ? null : config.iosBundleId));
-    }
-    return null;
+    final options = firebaseOptions(config);
+    return options == null ? null : FirebasePush._(options);
   }
 
   final FirebaseOptions _options;
@@ -72,7 +57,7 @@ class FirebasePush implements PushDevice {
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
 
   @override
-  Future<void> start() => Firebase.initializeApp(options: _options);
+  Future<void> start() => startFirebase(_options);
 
   @override
   Future<bool> askPermission() async {

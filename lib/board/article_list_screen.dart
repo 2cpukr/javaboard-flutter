@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../analytics/screen_analytics.dart';
 import '../api/request_key.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
@@ -314,6 +315,16 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (mounted && widget.session.signedIn) await _refresh();
   }
 
+  bool _counted = false;
+
+  /// 게시판을 연 것을 한 번 셉니다. 한 회원의 글만 모은 목록은 세지 않습니다.
+  void _count() {
+    if (_counted || widget.author != null) return;
+    _counted = true;
+    widget.session.screens?.show(CountedScreen.list,
+        widget.board.name.isEmpty ? '글 목록' : widget.board.name);
+  }
+
   Future<void> _more() async {
     if (_loading || _page >= _totalPages) return;
     final turn = _turn;
@@ -355,6 +366,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         _stoppedAt = stoppedAt(json);
         _error = null;
       });
+      _count();
     } catch (e) {
       if (current()) setState(() => _error = e);
     } finally {

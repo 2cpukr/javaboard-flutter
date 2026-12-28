@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'analytics/screen_analytics.dart';
 import 'auth/session.dart';
 import 'notification/push_config.dart';
 import 'widgets/toast.dart';
@@ -40,6 +41,7 @@ class JavaboardConfig {
     this.apiBaseUrl = defaultApiBaseUrl,
     this.menus = const [],
     this.push = const PushConfig(),
+    this.analytics,
   });
 
   /// 앱 이름(첫 화면 제목, 작업 전환 화면 이름).
@@ -56,6 +58,9 @@ class JavaboardConfig {
 
   /// 푸시 알림(Firebase) 값. 기본은 빌드할 때 넣은 값이고, 없으면 푸시 없이 동작합니다.
   final PushConfig push;
+
+  /// 바깥 통계(구글 애널리틱스 등). 없으면 아무것도 보내지 않습니다. 넣어도 관리자가 웹의 사이트 설정에서 켜야 보냅니다.
+  final ScreenAnalytics? analytics;
 
   /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로이고, 짧은 알림(SnackBar)은 웹의 알림과 같은 상자입니다
   /// (테마가 따로 정했으면 그 값을 씀).

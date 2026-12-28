@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../analytics/screen_analytics.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../board/board_list_screen.dart';
@@ -64,6 +65,7 @@ class _HomeShellState extends State<HomeShell> {
     widget.session.addListener(_sessionChanged);
     widget.session.edited.addListener(_edited);
     _sessionChanged();
+    if (_tab == 0) _countHome();
     _life = AppLifecycleListener(onShow: _visit);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
@@ -216,7 +218,10 @@ class _HomeShellState extends State<HomeShell> {
     return inUse;
   }
 
+  void _countHome() => widget.session.screens?.show(CountedScreen.home, '첫 화면');
+
   void _select(int tab) {
+    if (tab == 0 && _tab != 0) _countHome();
     setState(() {
       _tab = tab;
       _opened.add(tab);

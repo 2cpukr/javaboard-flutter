@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../analytics/screen_analytics.dart';
 import '../api/request_key.dart';
 import '../auth/email_awaited.dart';
 import '../auth/login_screen.dart';
@@ -452,6 +453,18 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _error = null;
       _markRead(article.comments.count);
     });
+    _count(article);
+  }
+
+  bool _counted = false;
+
+  /// 글을 연 것을 한 번 셉니다. 서버가 보낼 이름을 주지 않는 글(비밀글 등)은 세지 않습니다.
+  void _count(ArticleDetail article) {
+    if (_counted) return;
+    _counted = true;
+    if (article.analyticsTitle case final title?) {
+      widget.session.screens?.show(CountedScreen.post, title);
+    }
   }
 
   Future<CommentPage> _commentsOf(int page) async => CommentPage.from(

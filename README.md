@@ -133,12 +133,13 @@ SNS 로그인을 쓰려면 브라우저가 앱으로 돌아올 주소(`javaboard
 - 미니 게임: 첫 화면 게임 버튼, 게임 목록, 달팽이 경주(등수마다 받는 배수는 소수도 됨, 서버 javaboard 0.5.82부터)
 
 - 푸시 알림: 아래 "푸시 알림 켜기"대로 만든 앱에서만. 로그인하면 폰에 권한을 묻고 등록하고, 누르면 그 글이나 쪽지를 엶. 앱을 보고 있을 때 온 것은 화면 아래에 잠깐 알림. 내 정보의 "알림 설정"에서 켜고 끄고, 알려 줄 종류(글과 댓글, 쪽지, 참여한 일, 사이트 소식, 게시판을 관리하면 게시판 관리)를 고름(회원의 모든 기기와 웹에 같음, 종류는 서버 javaboard 0.6.41부터). 로그아웃하면 이 폰의 토큰을 버림
+- 구글 애널리틱스(사이트 앱이 넣었을 때만, 기본 앱에는 구글 패키지가 없음): 첫 화면, 글 목록, 글 보기만 보내고 비밀글·내 문의·내 정보·쪽지·알림·검색은 보내지 않음. 서버의 답(`analytics.app_enabled`)이 오기 전에는 아무것도 보내지 않고, 꺼져 있으면 모아 둔 것도 버림(`lib/analytics/screen_analytics.dart`, 서버 javaboard 0.6.42부터)
 
 ## 푸시 알림 켜기
 
 푸시는 구글 Firebase를 거쳐 갑니다. 아래 값을 넣지 않고 만든 앱은 푸시 없이 그대로 동작합니다.
 
-1. [Firebase 콘솔](https://console.firebase.google.com/)에서 프로젝트를 만듭니다(구글 애널리틱스는 끕니다).
+1. [Firebase 콘솔](https://console.firebase.google.com/)에서 프로젝트를 만듭니다(구글 애널리틱스는 끕니다. 사이트 앱이 아래 "구글 애널리틱스"를 쓸 때만 켭니다).
 2. 프로젝트에 Android 앱을 더합니다. 패키지 이름은 만든 안드로이드 폴더의 `android/app/build.gradle.kts`에 있는 `applicationId`입니다. `google-services.json`을 받습니다.
 3. 아이폰 앱도 낼 때는 iOS 앱을 더해 `GoogleService-Info.plist`를 받고, 애플 개발자 계정에서 만든 APNs 키(`.p8`)를 Firebase 프로젝트 설정 > 클라우드 메시징에 올립니다. Xcode에서는 Runner에 Push Notifications를 더하고 최소 버전을 iOS 15로 합니다.
 4. 이 폴더에 `push.json`(git 제외)을 만들고 받은 파일의 값을 옮깁니다. 안드로이드만 내면 `IOS` 칸은 빼도 됩니다.
@@ -191,7 +192,11 @@ Future<void> main() => runJavaboard(JavaboardConfig(
     ));
 ```
 
-`JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면), 푸시 알림 값(`push`, 기본은 빌드 때 넣은 값). 켜는 동안의 화면 색은 사이트 앱 `pubspec.yaml`의 `start_screen_color`에 적습니다(테마의 바탕색과 같게, 없으면 흰색). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
+`JavaboardConfig`로 바꿀 수 있는 것: 앱 이름(`appName`), 테마(`theme`), 서버 주소(`apiBaseUrl`, 기본은 빌드 때 넣은 `API_BASE_URL`), 첫 화면 앱 바 메뉴(`menus`, 누르면 사이트 화면), 푸시 알림 값(`push`, 기본은 빌드 때 넣은 값), 연 화면을 보낼 곳(`analytics`, 기본 없음).
+
+구글 애널리틱스를 쓰려면 사이트 앱이 `firebase_analytics`를 더하고 `ScreenAnalytics`를 만들어 `analytics`에 넣습니다. 코어에는 구글 패키지를 넣지 않습니다(쓰지 않는 앱까지 광고 ID 권한이 붙으므로). 무엇을 언제 보낼지는 코어가 정하고 사이트 앱은 전하기만 합니다. Firebase는 푸시와 함께 쓰므로 `startFirebase`로 켭니다. 예시: 2cpu-flutter의 `lib/google_analytics.dart`와 `tool/google_analytics.dart`.
+
+ 켜는 동안의 화면 색은 사이트 앱 `pubspec.yaml`의 `start_screen_color`에 적습니다(테마의 바탕색과 같게, 없으면 흰색). 사이트 화면은 `session.api`로 같은 서버 API를 씁니다. 바꿀 곳이 더 필요하면 코어를 고치지 말고 이 설정에 확장 지점을 더합니다. 공개된 것은 `lib/javaboard_app.dart`에 모아 둡니다.
 
 ## 출시 준비하기 (안드로이드 서명)
 
@@ -304,6 +309,7 @@ flutter test integration_test
 | `lib/poll/`, `lib/giveaway/` | 투표, 나눔·사다리 |
 | `lib/message/` | 쪽지 |
 | `lib/notification/` | 알림, 푸시 알림(Firebase) |
+| `lib/analytics/` | 연 화면을 사이트 앱의 애널리틱스로 |
 | `lib/point/` | 포인트 내역·선물, 회원순위 |
 | `lib/attendance/`, `lib/minigame/`, `lib/report/` | 출석체크, 미니 게임, 신고 |
 

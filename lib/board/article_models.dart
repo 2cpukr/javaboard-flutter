@@ -270,6 +270,7 @@ class ArticleDetail {
     this.extras = const [],
     this.manage = false,
     this.notice,
+    this.analyticsTitle,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -317,6 +318,7 @@ class ArticleDetail {
           .cast<Map<String, dynamic>>(),
       manage: (json['permissions'] as Map?)?['manage'] == true,
       notice: PostNotice.from(json['postNotice']),
+      analyticsTitle: json['analyticsTitle'] as String?,
     );
   }
 
@@ -378,6 +380,9 @@ class ArticleDetail {
 
   /// 게시판 안내문. 없으면 null.
   final PostNotice? notice;
+
+  /// 바깥 통계로 보낼 이름(글 제목이나 게시판 이름). 이 글을 보내면 안 되면(비밀글, 내 문의) null.
+  final String? analyticsTitle;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../analytics/screen_analytics.dart';
 import '../api/api_client.dart';
 import '../board/favorite_boards.dart';
 import '../board/hidden_notices.dart';
@@ -31,11 +32,19 @@ class Session extends ChangeNotifier {
   /// 푸시 알림. 푸시 없이 만든 앱이면 null.
   PushAlerts? push;
 
+  /// 연 화면을 바깥 통계로 보냅니다. 통계를 넣지 않은 앱이면 null.
+  ScreenCounts? screens;
+
   Map<String, dynamic>? _member;
 
   Map<String, dynamic>? _appInfo;
 
   Map<String, dynamic>? get member => _member;
+
+  /// 관리자가 앱의 통계를 켰는지(GET /api/v1/app의 analytics). 앱을 켠 뒤 서버의 답을 받기 전에는 null이고,
+  /// 지난번 앱 설정([_recall])의 값은 쓰지 않습니다.
+  bool? get analytics => _analytics;
+  bool? _analytics;
 
   /// 비밀번호 칸에 눈 아이콘(보기)을 둘지: 관리자 설정(GET /api/v1/app의 passwordReveal).
   /// 값이 없거나 불러오지 못하면 켜짐.
@@ -197,6 +206,7 @@ class Session extends ChangeNotifier {
       final json = await api.get('/api/v1/app');
       if (json is Map<String, dynamic>) {
         _appInfo = json;
+        _analytics = json['analytics'] == true;
         notifyListeners();
         await api.keptSite.keep(_appName, json);
       }
