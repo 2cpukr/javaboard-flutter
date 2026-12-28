@@ -610,6 +610,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           replyTo: _replyTo,
                           editing: _editing,
                           secretChoice: _board?.secretComments ?? false,
+                          secretReplies: _board?.secretCommentsShared ?? false,
+                          secretReaders: _editing != null
+                              ? null
+                              : _board?.secretReaders(
+                                  ownPost: article.mine, to: _replyTo),
                           photos: _board?.commentPhotos ?? false,
                           videos: _board?.commentVideos ?? false,
                           maxLength: widget.session.maxCommentLength,
