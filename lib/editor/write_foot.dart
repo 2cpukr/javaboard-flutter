@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../board/feed_row.dart';
 import '../widgets/faint_color.dart';
+import '../widgets/note_button.dart';
 import '../widgets/shown_values.dart';
 
 /// 글쓰기 화면의 맨 아래 한 줄: 붙이는 버튼([tools]: 그림, 이름, 하는 일. 하는 일이 없으면 못 누름), 붙인 파일 수,
@@ -15,6 +16,7 @@ class WriteFoot extends StatelessWidget {
     this.maxFiles,
     this.secret,
     this.onSecret,
+    this.secretReaders,
     this.length,
     required this.maxLength,
   });
@@ -30,6 +32,9 @@ class WriteFoot extends StatelessWidget {
   /// 비밀글인지. 고를 수 없는 게시판이면 null.
   final bool? secret;
   final ValueChanged<bool>? onSecret;
+
+  /// 비밀글로 하면 볼 사람(물음표로 보임). 알릴 것이 없으면 null.
+  final String? secretReaders;
 
   /// 본문의 글자 수(모르면 null)와 한도(없으면 0).
   final int? length;
@@ -75,6 +80,9 @@ class WriteFoot extends StatelessWidget {
                   ]),
                 ),
               ),
+            if (secret != null)
+              if (secretReaders case final readers?)
+                NoteButton(about: '비밀글', note: '비밀글로 하면 $readers.'),
             Expanded(
               child: maxLength == 0 || length == null
                   ? const SizedBox.shrink()

@@ -267,6 +267,9 @@ class ArticleDetail {
     this.manage = false,
     this.notice,
     this.analyticsTitle,
+    this.editRefusal,
+    this.secretAsk,
+    this.secretReaders,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -274,6 +277,7 @@ class ArticleDetail {
     final html = article['contentHtml'] as String?;
     final permissions = (json['permissions'] as Map?) ?? const {};
     final attachments = (json['attachments'] as Map?) ?? const {};
+    final own = (json['own'] as Map?) ?? const {};
     return ArticleDetail(
       id: (article['id'] as num).toInt(),
       title: (article['title'] as String?) ?? '',
@@ -315,6 +319,9 @@ class ArticleDetail {
       manage: (json['permissions'] as Map?)?['manage'] == true,
       notice: PostNotice.from(json['postNotice']),
       analyticsTitle: json['analyticsTitle'] as String?,
+      editRefusal: own['editRefusal'] as String?,
+      secretAsk: own['secretAsk'] as String?,
+      secretReaders: own['secretReaders'] as String?,
     );
   }
 
@@ -379,6 +386,15 @@ class ArticleDetail {
 
   /// 바깥 통계로 보낼 이름(글 제목이나 게시판 이름). 이 글을 보내면 안 되면(비밀글, 내 문의) null.
   final String? analyticsTitle;
+
+  /// 내 글을 지금 수정할 수 없는 까닭(댓글이 달리면 수정을 막는 게시판). 수정할 수 있으면 null.
+  final String? editRefusal;
+
+  /// 수정할 수 없는 내 글을 비밀글로 바꾸거나 해제하기 전에 물을 말. 바꿀 수 없으면 null.
+  final String? secretAsk;
+
+  /// 고칠 때 비밀글로 하면 볼 사람(댓글 단 회원도 보는 게시판만, 아니면 null).
+  final String? secretReaders;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

@@ -236,7 +236,28 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   Future<void> _editArticle() async {
-    if (await _renewed()) await _write(editing: _article);
+    if (_article?.editRefusal == null && !await _renewed()) return;
+    final refusal = _article?.editRefusal;
+    if (refusal != null) {
+      _toast(refusal);
+    } else {
+      await _write(editing: _article);
+    }
+  }
+
+  /// 수정할 수 없는 내 글을 비밀글로 바꾸거나 해제합니다.
+  Future<void> _turnSecret(ArticleDetail article) async {
+    if (!await confirm(context, article.secretAsk!,
+        action: article.secret ? '비밀글 해제' : '비밀글로')) {
+      return;
+    }
+    try {
+      await widget.session.api
+          .put('$_path/secret', {'secret': !article.secret});
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
   }
 
   Future<void> _editComment(Comment old) async {
@@ -572,6 +593,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               onSelected: (value) => switch (value) {
                 'reply' => _write(replyTo: article.id),
                 'edit' => _editArticle(),
+                'secret' => _turnSecret(article),
                 'poll' => _makePoll(),
                 'giveaway' => _makeGiveaway(),
                 'report' => showReportDialog(
@@ -583,6 +605,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   const PopupMenuItem(value: 'reply', child: Text('답글')),
                 if (article.mine) ...[
                   const PopupMenuItem(value: 'edit', child: Text('수정')),
+                  if (article.secretAsk != null)
+                    PopupMenuItem(
+                        value: 'secret',
+                        child: Text(article.secret ? '비밀글 해제' : '비밀글로')),
                   if (article.poll == null && (_board?.polls ?? false))
                     const PopupMenuItem(value: 'poll', child: Text('투표')),
                   if (article.giveaway == null && (_board?.giveaways ?? false))
