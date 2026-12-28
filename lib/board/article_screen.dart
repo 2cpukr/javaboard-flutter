@@ -268,7 +268,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _make(() => GiveawayFormScreen.open(context, widget.session.api, _path));
 
   Future<void> _deleteArticle() async {
-    if (!await confirm(context, '이 글을 삭제할까요?')) return;
+    if (!await confirm(context,
+        SkinPanel.asked('이 글을 삭제할까요?', _article?.skin['deletionNote']))) {
+      return;
+    }
     try {
       await widget.session.api.delete(_path);
       widget.session.edited.posted();
@@ -480,7 +483,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
 
   /// 질문답변: 이 댓글을 답변으로 채택합니다(한 번만).
   Future<void> _choose(Comment c) async {
-    if (!await confirm(context, '이 답변을 채택할까요? 채택은 한 번만 할 수 있습니다.',
+    final question = _article?.skin['question'] as Map?;
+    if (!await confirm(
+        context,
+        SkinPanel.asked(
+            '이 답변을 채택할까요? 채택은 한 번만 할 수 있습니다.', question?['chooseNote']),
         action: '채택')) {
       return;
     }
@@ -783,7 +790,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final theme = Theme.of(context);
     final small = ArticleTile.metaStyle(context);
     final faint = small?.copyWith(color: faintTextColor(context));
-    final reward = SkinPanel.reward(article.skin);
+    final over = SkinPanel.overReward(article.skin);
+    final reward = over > 0 ? over : SkinPanel.reward(article.skin);
     final signedIn = widget.session.signedIn;
     return [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -805,7 +813,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
           Padding(
             padding: const EdgeInsets.only(left: 12, top: 6),
             child: RewardLine(commas(reward),
-                done: SkinPanel.chosenId(article.skin) != null),
+                note: SkinPanel.rewardNote(article.skin),
+                done: over > 0 || SkinPanel.chosenId(article.skin) != null),
           ),
       ]),
       if (!signedIn) const SizedBox(height: 8),

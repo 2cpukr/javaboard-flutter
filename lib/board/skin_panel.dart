@@ -53,6 +53,18 @@ class SkinPanel extends StatelessWidget {
   static int reward(Map<String, dynamic> skin) =>
       ((skin['question'] as Map?)?['reward'] as num?)?.toInt() ?? 0;
 
+  /// 채택 포인트를 주는 기간이 지나 이제 아무도 받지 못하는 포인트. 없으면 0.
+  static int overReward(Map<String, dynamic> skin) =>
+      ((skin['question'] as Map?)?['overReward'] as num?)?.toInt() ?? 0;
+
+  /// 채택 포인트 뒤의 말: "2027-12-28까지", "기간 지남".
+  static String? rewardNote(Map<String, dynamic> skin) =>
+      (skin['question'] as Map?)?['note'] as String?;
+
+  /// 묻는 말 [question] 뒤에 서버가 알리라고 한 말([note])을 붙입니다.
+  static String asked(String question, Object? note) =>
+      note == null ? question : '$question $note';
+
   static int? chosenId(Map<String, dynamic> skin) =>
       ((skin['question'] as Map?)?['chosenId'] as num?)?.toInt();
 
