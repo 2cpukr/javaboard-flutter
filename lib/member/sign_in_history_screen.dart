@@ -78,7 +78,6 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
         appBar: AppBar(title: const Text('로그인 기록')),
         body: PagedList<Map<String, dynamic>>(
           emptyText: '기록이 없습니다.',
-          lines: false,
           header: _header(context),
           load: _load,
           itemBuilder: _row,

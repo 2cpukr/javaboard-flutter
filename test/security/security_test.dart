@@ -190,6 +190,8 @@ void main() {
         tester,
         ArticleListScreen(
             session: session, board: const BoardItem('free', '자유게시판')));
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
     asked.clear();
     await tester.tap(find.byTooltip('공지 숨기기'));
     await tester.pumpAndSettle();

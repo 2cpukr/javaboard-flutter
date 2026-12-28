@@ -9,7 +9,7 @@ import 'package:javaboard_app/widgets/slashed_icon.dart';
 
 import '../support/fake_server.dart';
 
-/// 글 목록 제목 줄의 "공지 숨기기" 아이콘.
+/// 글 목록에서 검색을 열면 나오는 "공지 숨기기" 아이콘.
 void main() {
   final toggle = find.byTooltip('공지 숨기기');
 
@@ -34,12 +34,18 @@ void main() {
         'totalPages': 1,
       };
 
-  Future<void> openWith(WidgetTester tester, Session session) => show(
-      tester,
-      ArticleListScreen(
-          key: UniqueKey(),
-          session: session,
-          board: const BoardItem('free', '자유게시판')));
+  /// 글 목록을 열고, 아이콘이 있는 검색 줄까지 엽니다.
+  Future<void> openWith(WidgetTester tester, Session session) async {
+    await show(
+        tester,
+        ArticleListScreen(
+            key: UniqueKey(),
+            session: session,
+            board: const BoardItem('free', '자유게시판')));
+    expect(toggle, findsNothing);
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> open(WidgetTester tester, Map<String, Object?> list) async =>
       openWith(tester,
@@ -120,8 +126,6 @@ void main() {
     expect(toggle, findsOneWidget);
     final answer = Completer<void>();
     server.wait = (_) => answer.future;
-    await tester.tap(find.byTooltip('검색'));
-    await tester.pump();
     await tester.enterText(find.byType(TextField), '메모리');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();

@@ -11,7 +11,7 @@ import 'read_posts.dart';
 
 /// 글 목록 한 줄(첫 화면·게시판 목록이 함께 씀): 위는 제목(두 줄까지)과 댓글 수, 아래 줄은 [meta].
 /// 줄 사이에 선이 없고, 높이는 제목 길이만큼입니다(사용자 결정 2026-12-27, 휴대폰 웹과 같음).
-/// 공지는 옅은 바탕에 정보(i) 아이콘, 답글은 들여 쓰고 ↳. 회원 레벨은 보이지 않습니다.
+/// 답글은 들여 쓰고 ↳, 공지는 [NoticeRow]. 회원 레벨은 보이지 않습니다.
 class ArticleTile extends StatelessWidget {
   const ArticleTile({
     super.key,
@@ -20,7 +20,6 @@ class ArticleTile extends StatelessWidget {
     this.onTap,
     this.comments = 0,
     this.secret = false,
-    this.notice = false,
     this.depth = 0,
     this.trailing,
     this.whole = false,
@@ -45,7 +44,6 @@ class ArticleTile extends StatelessWidget {
   /// 읽은 글이면 그 기록(제목이 흐려지고 새 댓글 수가 보임).
   final ReadPost? read;
   final bool secret;
-  final bool notice;
   final int depth;
 
   /// 글 전체가 제목인 줄(한줄 게시판): 네 줄까지 보이고, 높이는 글 길이만큼입니다.
@@ -54,7 +52,7 @@ class ArticleTile extends StatelessWidget {
   /// 줄 끝에 붙는 것(내 한줄 글 메뉴).
   final Widget? trailing;
 
-  /// 눈에 띄어야 하는 줄(공지, 찾아온 댓글, 순위의 내 줄)의 옅은 바탕.
+  /// 눈에 띄어야 하는 줄(찾아온 댓글, 순위의 내 줄)의 옅은 바탕.
   static Color faintTone(BuildContext context) =>
       Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.35);
 
@@ -81,7 +79,6 @@ class ArticleTile extends StatelessWidget {
               comments: comments,
               read: read,
               reply: depth > 0,
-              notice: notice,
               secret: secret,
               category: category),
           SizedBox(
@@ -96,7 +93,7 @@ class ArticleTile extends StatelessWidget {
           ),
         ]);
     return Material(
-      color: notice ? faintTone(context) : Colors.transparent,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -112,6 +109,36 @@ class ArticleTile extends StatelessWidget {
   }
 }
 
+/// 공지 한 줄: 흐린 "공지"와 제목.
+class NoticeRow extends StatelessWidget {
+  const NoticeRow(this.title, {super.key, required this.onTap});
+
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('공지', style: ArticleTile.metaStyle(context)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: PostHeading.textStyle(context)),
+                ),
+              ]),
+        ),
+      );
+}
+
 /// 목록의 글 제목(글 한 줄, 갤러리 카드): 앞에 아이콘과 분류, 뒤에 댓글 수. 제목은 [lines]줄까지.
 class PostHeading extends StatelessWidget {
   const PostHeading(
@@ -121,7 +148,6 @@ class PostHeading extends StatelessWidget {
     this.comments = 0,
     this.read,
     this.reply = false,
-    this.notice = false,
     this.secret = false,
     this.category,
   });
@@ -131,7 +157,6 @@ class PostHeading extends StatelessWidget {
   final int comments;
   final ReadPost? read;
   final bool reply;
-  final bool notice;
   final bool secret;
   final String? category;
 
@@ -167,13 +192,6 @@ class PostHeading extends StatelessWidget {
         onFirstLine(
             Icon(Icons.subdirectory_arrow_right,
                 size: 16, semanticLabel: '답글', color: muted),
-            right: 6),
-      if (notice)
-        onFirstLine(
-            Icon(Icons.info_outline,
-                size: 18,
-                semanticLabel: '공지',
-                color: theme.colorScheme.primary),
             right: 6),
       if (secret)
         onFirstLine(
@@ -361,35 +379,5 @@ class FeedRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ));
-  }
-}
-
-/// 목록·글 보기 아래 줄의 수 하나: 작은 아이콘과 수(추천은 엄지). 읽어 주는 기능에는 "추천 3"처럼.
-class MetaCount extends StatelessWidget {
-  const MetaCount(this.icon, this.label, this.count, {super.key});
-
-  /// 추천 수.
-  const MetaCount.recommends(int count, {Key? key})
-      : this(Icons.thumb_up_outlined, '추천', count, key: key);
-
-  final IconData icon;
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = DefaultTextStyle.of(context).style;
-    return Semantics(
-      label: '$label $count',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: (style.fontSize ?? 12) + 1, color: style.color),
-          const SizedBox(width: 2),
-          Text('$count'),
-        ]),
-      ),
-    );
   }
 }

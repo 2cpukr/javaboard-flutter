@@ -203,7 +203,7 @@ void main() {
   });
 
   testWidgets('비밀번호가 없는 계정이면 이유를 알리고, 다른 이메일로 새로 가입할 수 있다', (tester) async {
-    const refusal = '이 계정은 비밀번호가 없습니다. 연동된 SNS로 로그인한 뒤 내 정보에서 연동하세요.';
+    const refusal = '이 계정은 비밀번호가 없습니다. 연동된 SNS로 로그인한 뒤 마이페이지에서 연동하세요.';
     await openLogin(tester, {
       'signup': json({
         ...newcomer,

@@ -74,6 +74,11 @@ void main() {
                 'totalPages': 1,
               },
             }, asked: asked)));
+    Future<void> search() async {
+      await tester.tap(find.byTooltip('검색'));
+      await tester.pumpAndSettle();
+    }
+
     final photos = find.byTooltip('사진 글만');
     bool on() => tester
         .widget<IconButton>(
@@ -81,9 +86,12 @@ void main() {
         .isSelected!;
 
     await open({});
+    await search();
     expect(photos, findsNothing);
 
     await open({'photoFilter': true});
+    expect(photos, findsNothing, reason: '검색을 열어야 보임');
+    await search();
     expect(find.byType(ChoiceChip), findsNothing, reason: '분류가 없으면 단추 줄도 없음');
     expect(on(), isFalse);
     await tester.tap(photos);
@@ -100,6 +108,7 @@ void main() {
         {'id': 4, 'name': '리눅스'},
       ],
     });
+    await search();
     await tester.tap(find.widgetWithText(ChoiceChip, '리눅스'));
     await tester.pumpAndSettle();
     await tester.tap(photos);
@@ -168,7 +177,7 @@ void main() {
                     'content': '이름과 연락처를 받습니다.',
                   }),
                   sent: sent)));
-      await tester.tap(find.text('문의'));
+      await tester.tap(find.byTooltip('문의'));
       await tester.pumpAndSettle();
       expect(find.text('me@example.com'), findsOneWidget, reason: '처음 값');
       await tester.enterText(find.byType(TextField).first, '견적 문의');
@@ -206,7 +215,7 @@ void main() {
           tester,
           ArticleListScreen(
               board: free, session: await sessionWith(answers())));
-      await tester.tap(find.text('문의'));
+      await tester.tap(find.byTooltip('문의'));
       await tester.pumpAndSettle();
       expect(find.text('지금은 문의를 받을 수 없습니다.'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '문의'), findsNothing);
@@ -224,11 +233,11 @@ void main() {
               }, login: false)));
       expect(find.text('로그인'), findsOneWidget);
       expect(find.textContaining('로그인 없이 문의'), findsOneWidget);
-      expect(find.text('문의'), findsNothing);
+      expect(find.byTooltip('문의'), findsNothing);
     });
   });
 
-  group('내 정보', () {
+  group('마이페이지', () {
     final profile = {
       'GET /api/v1/me/profile': {
         'profile': {'nickname': '나'}

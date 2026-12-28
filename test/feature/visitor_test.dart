@@ -64,9 +64,10 @@ void main() {
     expect(find.byType(CommentBox), findsOneWidget);
   });
 
-  testWidgets('첫 화면의 회원순위는 방문자에게도 보이고, 누르면 로그인 화면이 열린다', (tester) async {
+  testWidgets('게시판 탭의 회원순위는 방문자에게도 보이고, 누르면 로그인 화면이 열린다', (tester) async {
     phone(tester);
-    await show(tester, HomeShell(session: await sessionWith({}, login: false)));
+    await show(tester,
+        HomeShell(session: await sessionWith({}, login: false), initialTab: 1));
     await tester.tap(find.byTooltip('회원순위'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);

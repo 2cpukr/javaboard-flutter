@@ -57,7 +57,7 @@ final mainScreens = <String, Widget Function(Session)>{
       session: s,
       social: _social({
         'username': null,
-        'refusal': '이 계정은 비밀번호가 없습니다. 연동된 SNS로 로그인한 뒤 내 정보에서 연동하세요.'
+        'refusal': '이 계정은 비밀번호가 없습니다. 연동된 SNS로 로그인한 뒤 마이페이지에서 연동하세요.'
       })),
   '쪽지함': (s) => MessagesScreen(session: s),
   '쪽지 읽기': (s) => MessageScreen(session: s, id: 1),
@@ -65,8 +65,8 @@ final mainScreens = <String, Widget Function(Session)>{
   '쪽지 답장': (s) =>
       MessageWriteScreen(session: s, to: FakeServer.longNickname, replyTo: 1),
   '알림': (s) => NotificationsScreen(session: s),
-  '내 정보': (s) => MyProfileScreen(session: s),
-  '이메일 인증이 남은 내 정보': (s) => MyProfileScreen(
+  '마이페이지': (s) => MyProfileScreen(session: s),
+  '이메일 인증이 남은 마이페이지': (s) => MyProfileScreen(
       session: s
         ..updateMember({
           'emailVerification': {

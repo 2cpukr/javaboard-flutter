@@ -296,7 +296,6 @@ class FakeServer {
         return json({
           'recent': [for (var i = 1; i <= 10; i++) _homeRow(i)],
           'popular': [for (var i = 1; i <= 5; i++) _homeRow(i)],
-          'newest': [_homeRow(1)],
         });
       case '/api/v1/recent':
         final page = int.parse(req.url.queryParameters['page']!);

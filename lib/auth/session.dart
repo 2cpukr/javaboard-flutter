@@ -5,6 +5,7 @@ import '../api/api_client.dart';
 import '../board/favorite_boards.dart';
 import '../board/hidden_notices.dart';
 import '../board/just_edited.dart';
+import '../home/shell_bar.dart';
 import '../board/read_posts.dart';
 import '../notification/push_alerts.dart';
 import 'signup_models.dart';
@@ -29,6 +30,9 @@ class Session extends ChangeNotifier {
   /// 이 앱에서 고친 글과 댓글을 받아 둔 목록들에 알립니다.
   final edited = JustEdited();
 
+  /// 아래 메뉴의 지금 탭과 안 읽은 수.
+  final tabs = ShellTabs();
+
   /// 푸시 알림. 푸시 없이 만든 앱이면 null.
   PushAlerts? push;
 
@@ -50,10 +54,10 @@ class Session extends ChangeNotifier {
   /// 값이 없거나 불러오지 못하면 켜짐.
   bool get passwordReveal => _appInfo?['passwordReveal'] != false;
 
-  /// 켜진 미니 게임이 있는지(GET /api/v1/app의 miniGames). 있으면 첫 화면에 게임 버튼.
+  /// 켜진 미니 게임이 있는지(GET /api/v1/app의 miniGames). 있으면 게시판 탭에 게임 버튼.
   bool get miniGames => _appInfo?['miniGames'] == true;
 
-  /// 출석체크가 켜졌는지(GET /api/v1/app의 attendance). 켜졌으면 첫 화면에 출석체크 버튼.
+  /// 출석체크가 켜졌는지(GET /api/v1/app의 attendance). 켜졌으면 게시판 탭에 출석체크 버튼.
   bool get attendance => _appInfo?['attendance'] == true;
 
   /// 포인트 선물하기가 켜졌는지(GET /api/v1/app의 pointGift). 켜졌으면 이름 메뉴와

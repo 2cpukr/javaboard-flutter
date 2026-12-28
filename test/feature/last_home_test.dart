@@ -16,8 +16,7 @@ void main() {
   FakeServer late(Future<void> until, {String title = '새 글'}) =>
       FakeServer(title: title)..wait = (_) => until;
 
-  testWidgets('새 답을 기다리는 동안 지난번 글과 바로가기를 보이고, 답이 오면 그 자리에서 바꾼다',
-      (tester) async {
+  testWidgets('새 답을 기다리는 동안 지난번 글을 보이고, 답이 오면 그 자리에서 바꾼다', (tester) async {
     final phone = OnePhone(tester);
     await phone.logIn();
     await phone.open(FakeServer(title: '지난 글'));
@@ -27,8 +26,6 @@ void main() {
     await phone.open(late(answer.future), settle: false);
     expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
     expect(find.text('지난 글 1'), findsOneWidget);
-    expect(find.byTooltip('출석체크'), findsOneWidget);
-    expect(find.byTooltip('스크랩'), findsOneWidget);
     final before = tester.getTopLeft(find.text('지난 글 1'));
 
     answer.complete();
@@ -42,7 +39,6 @@ void main() {
     final phone = OnePhone(tester);
     Object home(List<int> ids) => {
           'popular': const [],
-          'newest': const [],
           'recent': [
             for (final id in ids)
               {
@@ -78,7 +74,6 @@ void main() {
     });
     expect(find.text('지난 글 1'), findsOneWidget);
     expect(find.text('새 글을 받지 못해 지난번 글을 보여 드립니다.'), findsOneWidget);
-    expect(find.byTooltip('스크랩'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
     offline = false;
