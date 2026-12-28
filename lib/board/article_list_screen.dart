@@ -213,6 +213,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (text.isEmpty) return;
     try {
       await widget.session.api.postOnce(_once, _lines, {'text': text});
+      widget.session.edited.posted();
       _line.clear();
       unawaited(_askLineWait());
       if (mounted) await _refresh();
@@ -276,6 +277,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     try {
       await widget.session.api
           .delete('/api/v1/boards/${widget.board.code}/articles/${row.id}');
+      widget.session.edited.posted();
       if (mounted) await _refresh();
     } catch (e) {
       if (mounted) toast(context, '$e');

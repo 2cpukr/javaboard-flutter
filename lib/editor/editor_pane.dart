@@ -5,84 +5,26 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../board/board_models.dart';
-import '../board/post_notice.dart';
 import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
 import '../photo/photo_turn.dart';
 import '../photo/upload_toast.dart';
-import '../widgets/confirm.dart';
-import '../widgets/form_parts.dart';
 import '../widgets/toast.dart';
+import 'editor_text.dart';
 import 'editor_web.dart';
 
-/// 편집기로 쓴 본문: 서버에 보낼 문서, 그 글자, 앱에서 미리 보일 HTML.
-class EditorText {
-  const EditorText({required this.doc, required this.text, required this.html});
-
-  /// 일반 글자를 줄마다 한 문단인 문서로 바꿉니다.
-  factory EditorText.plain(String text) {
-    final lines = text.trim().isEmpty ? const [''] : text.split('\n');
-    const escape = HtmlEscape(HtmlEscapeMode.element);
-    return EditorText(
-      doc: jsonEncode({
-        'type': 'doc',
-        'content': [
-          for (final line in lines)
-            {
-              'type': 'paragraph',
-              if (line.isNotEmpty)
-                'content': [
-                  {'type': 'text', 'text': line}
-                ],
-            },
-        ],
-      }),
-      text: text,
-      html: [for (final line in lines) '<p>${escape.convert(line)}</p>'].join(),
-    );
-  }
-
-  final String doc;
-  final String text;
-  final String html;
-
-  /// 서식 없는 문단뿐인지(글자만 남겨도 잃는 것이 없음).
-  bool get plain {
-    bool simple(Object? node) =>
-        node is Map &&
-        const {'doc', 'paragraph', 'text', 'hardBreak'}
-            .contains(node['type']) &&
-        ((node['marks'] as List?) ?? const []).isEmpty &&
-        (node['attrs'] as Map?)?['textAlign'] == null &&
-        ((node['content'] as List?) ?? const []).every(simple);
-    return simple(jsonDecode(doc));
-  }
-
-  /// 간단히 쓰기로 바꿀 때 남는 글자(사진·동영상 자리는 뺌, 사진 설명은 남김).
-  String get lettersOnly => text
-      .split('\n')
-      .where((line) => line != '[이미지]' && line != '[동영상]')
-      .map((line) => line.startsWith('[이미지] ') ? line.substring(6) : line)
-      .join('\n')
-      .trim();
-}
-
-/// 웹과 같은 편집기를 화면 가득 엽니다(서버의 `/app/editor`를 웹뷰로). 제목은 편집기 위에서 함께 씁니다.
-/// 사진은 앱이 고르고 올려서 넘겨주므로 로그인 토큰은 편집기 화면에 들어가지 않습니다. "완료"를 누르면
-/// [EditorText]를 돌려줍니다.
-class EditorScreen extends StatefulWidget {
-  const EditorScreen({
+/// 글쓰기 화면의 본문 자리에 여는 웹과 같은 편집기(서버의 `/app/editor`를 웹뷰로). 사진은 앱이 고르고 올려서
+/// 넘겨주므로 로그인 토큰은 편집기 화면에 들어가지 않습니다. 쓴 것은 글쓰기 화면이 [EditorPaneState.value]로 묻습니다.
+class EditorPane extends StatefulWidget {
+  const EditorPane({
     super.key,
     required this.api,
     required this.form,
     required this.doc,
-    required this.heading,
-    required this.title,
-    this.notice,
+    required this.onChanged,
+    required this.onPlain,
     this.web = WebViewEditor.new,
     this.pick,
-    this.onUntouched,
   });
 
   final ApiClient api;
@@ -93,14 +35,11 @@ class EditorScreen extends StatefulWidget {
   /// 시작할 문서(편집기 JSON).
   final String doc;
 
-  /// 화면 이름(글쓰기, 글 수정 …).
-  final String heading;
+  /// 열렸거나, 사진을 올리기 시작했거나 끝냈거나, 글자 수가 바뀌었을 때.
+  final VoidCallback onChanged;
 
-  /// 글쓰기 화면의 제목 칸과 같은 글자.
-  final TextEditingController title;
-
-  /// 제목 위에 보일 게시판 안내문.
-  final PostNotice? notice;
+  /// 편집기를 열지 못했을 때 "간단히 쓰기"를 누르면.
+  final VoidCallback onPlain;
 
   final EditorWebMaker web;
 
@@ -110,18 +49,18 @@ class EditorScreen extends StatefulWidget {
   /// 이만큼 기다려도 편집기가 열리지 않으면 알립니다.
   static const openWithin = Duration(seconds: 20);
 
+  /// 편집기가 이만큼 답하지 않으면 쓴 것을 받지 못한 것입니다.
+  static const answerWithin = Duration(seconds: 10);
+
   static Uri pageOf(ApiClient api) => Uri.parse(api.resolve('/app/editor'));
 
-  /// 열린 편집기에서 아무것도 고치지 않고 나갈 때(열지 못했거나 고친 것을 버리면 부르지 않음).
-  final VoidCallback? onUntouched;
-
   @override
-  State<EditorScreen> createState() => _EditorScreenState();
+  State<EditorPane> createState() => EditorPaneState();
 }
 
-class _EditorScreenState extends State<EditorScreen> {
+class EditorPaneState extends State<EditorPane> {
   late final EditorWeb _web = widget.web(
-      EditorScreen.pageOf(widget.api),
+      EditorPane.pageOf(widget.api),
       EditorWebEvents(
           onMessage: _hear,
           onFailed: _fail,
@@ -130,15 +69,26 @@ class _EditorScreenState extends State<EditorScreen> {
           },
           onAsk: _ask));
   Timer? _waiting;
+
+  /// 편집기가 열려 쓸 수 있는지.
+  bool get opened => _opened;
   bool _opened = false;
   bool _failed = false;
+
+  /// 본문 사진을 올리는 중인지. 다 올라가야 글을 보낼 수 있습니다.
+  bool get uploading => _uploading;
   bool _uploading = false;
+
+  /// 지금 본문의 글자 수. 알려 주지 않는 옛 서버면 null.
+  int? get length => _length;
+  int? _length;
   Completer<EditorText>? _answer;
 
   /// 사진 번호마다: 같은 사진의 방향별 번호(0은 처음 사진)와 이 번호의 방향.
   final _turns = <int, (Map<int, int>, int)>{};
 
   /// 편집기가 연 문서. 이것과 같으면 고친 것이 없습니다.
+  String get start => _start;
   late String _start = widget.doc;
 
   String get _uploadUrl => '${widget.form['uploadUrl'] ?? ''}';
@@ -155,7 +105,7 @@ class _EditorScreenState extends State<EditorScreen> {
     super.dispose();
   }
 
-  void _wait() => _waiting = Timer(EditorScreen.openWithin, _fail);
+  void _wait() => _waiting = Timer(EditorPane.openWithin, _fail);
 
   void _fail() {
     if (mounted && !_opened) setState(() => _failed = true);
@@ -166,6 +116,12 @@ class _EditorScreenState extends State<EditorScreen> {
     _waiting?.cancel();
     _wait();
     _web.reload();
+  }
+
+  /// 값을 바꾸고 글쓰기 화면에도 알립니다.
+  void _tell(VoidCallback change) {
+    setState(change);
+    widget.onChanged();
   }
 
   void _hear(Map<String, dynamic> message) {
@@ -184,13 +140,15 @@ class _EditorScreenState extends State<EditorScreen> {
         ]);
       case 'opened':
         _waiting?.cancel();
-        setState(() {
+        _tell(() {
           _opened = true;
           _start = message['doc'] as String? ?? widget.doc;
           _failed = false;
         });
+      case 'length':
+        _tell(() => _length = (message['length'] as num?)?.toInt());
       case 'pickImages':
-        _addPhotos();
+        addPhotos();
       case 'turnImage':
         if (message case {'id': final num id, 'quarters': final num quarters}) {
           _turnPhoto(id.toInt(), quarters.toInt());
@@ -202,10 +160,8 @@ class _EditorScreenState extends State<EditorScreen> {
       case 'value':
         final answer = _answer;
         _answer = null;
-        answer?.complete(EditorText(
-            doc: '${message['doc']}',
-            text: '${message['text']}',
-            html: '${message['html']}'));
+        answer?.complete(
+            EditorText(doc: '${message['doc']}', text: '${message['text']}'));
     }
   }
 
@@ -243,25 +199,9 @@ class _EditorScreenState extends State<EditorScreen> {
     }
   }
 
-  Future<void> _addPhotos() async {
-    if (_uploading) return;
-    final camera = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('사진 고르기'),
-              onTap: () => Navigator.of(context).pop(false)),
-          ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('사진 찍기'),
-              onTap: () => Navigator.of(context).pop(true)),
-        ]),
-      ),
-    );
-    if (camera == null || !mounted) return;
+  /// 사진을 고르거나([camera]면) 찍어 커서 자리에 넣습니다.
+  Future<void> addPhotos({bool camera = false}) async {
+    if (!_opened || _uploading) return;
     final List<UploadFile> photos;
     try {
       photos = await (widget.pick ?? pickPhotos)(camera: camera);
@@ -271,7 +211,7 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     if (photos.isEmpty || !mounted) return;
     final max = (widget.form['imageMaxBytes'] as num).toInt();
-    setState(() => _uploading = true);
+    _tell(() => _uploading = true);
     final progress = UploadToast.show(context);
     try {
       for (final picked in photos) {
@@ -292,7 +232,7 @@ class _EditorScreenState extends State<EditorScreen> {
       if (mounted) toast(context, '$e');
     } finally {
       progress.close();
-      if (mounted) setState(() => _uploading = false);
+      if (mounted) _tell(() => _uploading = false);
     }
   }
 
@@ -300,7 +240,7 @@ class _EditorScreenState extends State<EditorScreen> {
   /// 늘 처음 사진에서 돌리고, 한 번 올린 방향은 다시 올리지 않습니다.
   Future<void> _turnPhoto(int id, int quarters) async {
     if (_uploading) return;
-    setState(() => _uploading = true);
+    _tell(() => _uploading = true);
     UploadToast? progress;
     try {
       final (ids, at) = _turns[id] ?? (<int, int>{0: id}, 0);
@@ -329,7 +269,7 @@ class _EditorScreenState extends State<EditorScreen> {
       if (mounted) toast(context, '$e');
     } finally {
       progress?.close();
-      if (mounted) setState(() => _uploading = false);
+      if (mounted) _tell(() => _uploading = false);
     }
   }
 
@@ -359,30 +299,14 @@ class _EditorScreenState extends State<EditorScreen> {
     return answer;
   }
 
-  Future<EditorText> _value() {
+  /// 지금까지 쓴 본문을 편집기에 묻습니다. 답이 없으면 까닭을 던집니다.
+  Future<EditorText> value() {
     final answer = _answer ??= Completer<EditorText>();
     _web.call('send');
-    return answer.future;
-  }
-
-  Future<void> _done() async {
-    final text = await _value();
-    if (mounted) Navigator.of(context).pop(text.doc == _start ? null : text);
-  }
-
-  /// 뒤로 가면 쓰던 것을 지킵니다: 바뀐 것이 있으면 버릴지 묻습니다.
-  Future<void> _leave() async {
-    if (_opened) {
-      final now = await _value();
-      if (!mounted) return;
-      if (now.doc == _start) {
-        widget.onUntouched?.call();
-      } else if (!await confirm(context, '이 화면에서 고친 내용을 버릴까요?',
-          action: '버리기', keep: '계속 쓰기')) {
-        return;
-      }
-    }
-    if (mounted) Navigator.of(context).pop();
+    return answer.future.timeout(EditorPane.answerWithin, onTimeout: () {
+      if (_answer == answer) _answer = null;
+      throw ApiException(0, '본문을 받지 못했습니다. 다시 눌러 주세요.');
+    });
   }
 
   Widget _failure(BuildContext context) => ColoredBox(
@@ -392,51 +316,17 @@ class _EditorScreenState extends State<EditorScreen> {
             const Text('편집기를 열지 못했습니다.'),
             const SizedBox(height: 12),
             FilledButton(onPressed: _retry, child: const Text('다시 열기')),
+            TextButton(onPressed: widget.onPlain, child: const Text('간단히 쓰기')),
           ]),
         ),
       );
 
   @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _leave();
-        },
-        child: Scaffold(
-          appBar: AppBar(title: Text(widget.heading), actions: [
-            IconButton(
-              tooltip: '사진 넣기',
-              icon: const Icon(Icons.image_outlined),
-              onPressed: _opened && !_uploading ? _addPhotos : null,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(
-                  onPressed: _opened && !_uploading ? _done : null,
-                  child: Text(_uploading ? '올리는 중…' : '완료')),
-            ),
-          ]),
-          body: SafeArea(
-            top: false,
-            child: Column(children: [
-              // 편집기는 자기 안에서만 내려가 띠가 늘 떠 있으니, 자판이 올라와도 쓸 자리가 남게 짧게 둡니다.
-              if (widget.notice case final notice?)
-                PostNoticeBand(notice, lines: 3),
-              TitleField(widget.title),
-              Divider(
-                  height: 1,
-                  color: Theme.of(context).colorScheme.outlineVariant),
-              Expanded(
-                child: Stack(children: [
-                  Positioned.fill(child: _web.view),
-                  if (_failed)
-                    Positioned.fill(child: _failure(context))
-                  else if (!_opened)
-                    const Center(child: CircularProgressIndicator()),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(child: _web.view),
+        if (_failed)
+          Positioned.fill(child: _failure(context))
+        else if (!_opened)
+          const Center(child: CircularProgressIndicator()),
+      ]);
 }

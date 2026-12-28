@@ -55,8 +55,7 @@ class RowFinder extends ChangeNotifier {
   Future<void> _seek(GlobalKey key) async {
     _seeking = true;
     var down = true;
-    while (
-        _key == key && scroll.hasClients && key.currentContext?.size == null) {
+    while (_key == key && scroll.hasClients && !_placed(key)) {
       final at = scroll.position;
       down = down && at.extentAfter > 0;
       if (!down && at.extentBefore == 0) break;
@@ -67,17 +66,24 @@ class RowFinder extends ChangeNotifier {
     if (_key != key) return;
     _seeking = false;
     final row = key.currentContext;
-    if (row == null || !row.mounted) return;
+    if (row == null || !row.mounted || !_placed(key)) return;
     // 한 화면보다 긴 줄은 처음부터 보입니다.
     final tall = row.size!.height > scroll.position.viewportDimension;
     await Scrollable.ensureVisible(row, alignment: tall ? 0 : 0.3);
     _place = scroll.offset;
   }
 
+  /// 목록에 자리를 잡은 줄인지. 만들기만 하고 자리를 정하지 않은 줄에 크기를 물으면 오류가 납니다.
+  static bool _placed(GlobalKey key) =>
+      switch (key.currentContext?.findRenderObject()) {
+        final RenderBox row => row.hasSize,
+        _ => false,
+      };
+
   bool get _inView {
     final row = _key.currentContext?.findRenderObject();
     final viewport = RenderAbstractViewport.maybeOf(row);
-    if (row is! RenderBox || viewport == null) return false;
+    if (row is! RenderBox || !row.hasSize || viewport == null) return false;
     final top = row.localToGlobal(Offset.zero, ancestor: viewport).dy;
     final view = scroll.position.viewportDimension;
     return top >= 0 && top + min(row.size.height, view / 2) <= view;

@@ -182,6 +182,31 @@ void main() {
     expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
   });
 
+  testWidgets('새 글을 올리고 돌아오면 10분이 안 됐어도 첫 화면에 바로 보인다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final answers = posts(100);
+    final session = await sessionWith(answers, asked: asked);
+    await show(tester, HomeShell(session: session));
+    asked.clear();
+    await tester.tap(find.text('글 100'));
+    await tester.pumpAndSettle();
+    answers.addAll(posts(101));
+    session.edited.posted();
+    await tester.pumpAndSettle();
+    expect(asked, isNot(contains('/api/v1/home')), reason: '보이지 않는 동안은 묻지 않음');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('글 101'), findsOneWidget);
+    expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+
+    // 한 번 받았으면 다음에는 다시 묻지 않습니다.
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
+    expect(find.text('글 101'), findsOneWidget);
+    expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+  });
+
   testWidgets('첫 화면을 내려 보다 돌아오면 새 글이 위에 더해지고 보던 글은 그 자리에 있다', (tester) async {
     final (answers, _) = await openHome(tester);
     for (var i = 0; i < 4; i++) {

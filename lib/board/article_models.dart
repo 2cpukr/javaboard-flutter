@@ -58,9 +58,11 @@ class ArticleRow {
 
   /// 글의 분류([BoardInfo.categories]의 번호).
   final int? categoryId;
-  final int comments;
   final int depth;
   final bool notice;
+
+  /// 이 앱에서 글을 열면 그때의 수로 바뀝니다.
+  int comments;
 
   /// 다른 게시판의 글(전체·그룹 공지)이면 그 게시판 코드.
   final String? boardCode;

@@ -94,6 +94,7 @@ class BoardInfo {
     this.photoFilter = false,
     this.openState,
     this.canAsk = false,
+    this.maxFiles,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -130,9 +131,13 @@ class BoardInfo {
               key: '${json['openState']['key']}',
               label: '${json['openState']['label']}'
             ),
+      maxFiles: (json['maxFiles'] as num?)?.toInt(),
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
     );
   }
+
+  /// 글 하나에 붙일 수 있는 파일 수. 0이면 첨부를 쓰지 않는 게시판, 알려 주지 않는 옛 서버면 null.
+  final int? maxFiles;
 
   /// 게시판 이름. 불러오지 못했으면 빈 문자열.
   final String name;

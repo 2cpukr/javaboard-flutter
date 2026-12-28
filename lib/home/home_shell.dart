@@ -191,6 +191,20 @@ class _HomeShellState extends State<HomeShell> {
   Future<void> _visit() async {
     _renew();
     if (widget.session.emailAwaited != null) widget.session.renewEmailAwaited();
+    await _renewPosts();
+  }
+
+  /// 글을 올리거나 지우고 이 화면으로 돌아오면 첫 화면의 글을 바로 새로 받습니다.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if ((ModalRoute.isCurrentOf(context) ?? true) && _data.outdated) {
+      _renewPosts();
+    }
+  }
+
+  /// 받아 둔 첫 화면 글이 오래됐으면 새로 받습니다.
+  Future<void> _renewPosts() async {
     if (_tab < 2 && await _data.renew() && mounted) setState(() {});
   }
 

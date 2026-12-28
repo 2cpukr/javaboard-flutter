@@ -99,13 +99,13 @@ class FormProblem extends ApiException {
   FormProblem(String message) : super(0, message);
 }
 
-/// 글 제목 칸(글쓰기 화면과 편집기 화면이 함께 씀).
+/// 글쓰기 화면의 제목 칸.
 class TitleField extends StatelessWidget {
   const TitleField(this.controller, {super.key, this.trailing});
 
   final TextEditingController controller;
 
-  /// 칸 오른쪽 끝에 둘 것(비밀글 고르기, 설명 단추).
+  /// 칸 오른쪽 끝에 둘 것(설명 단추).
   final Widget? trailing;
 
   @override

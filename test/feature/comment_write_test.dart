@@ -125,6 +125,39 @@ void main() {
     expect(find.byType(ArticleScreen), findsNothing);
   });
 
+  testWidgets('답글을 누르면 자판이 올라와도 답할 댓글이 댓글 칸 위에 보인다', (tester) async {
+    await open(tester, comments: 30);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    await tester.pumpAndSettle();
+    final reply = find.byTooltip('답글');
+    await tester.scrollUntilVisible(find.text('댓글 내용 20'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    // 화면에 보이는 가장 아래 댓글.
+    final last = reply
+        .evaluate()
+        .where((e) =>
+            tester.getBottomLeft(find.byWidget(e.widget)).dy <
+            tester.getTopLeft(box).dy)
+        .last;
+    await tester.tap(find.byWidget(last.widget));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    final to = tester
+        .widgetList<Text>(find.textContaining('님에게 답글'))
+        .single
+        .data!
+        .replaceAll(RegExp(r'\D'), '');
+    final about = find.text('댓글 내용 $to').hitTestable();
+    expect(about, findsOneWidget);
+    expect(tester.getBottomLeft(about).dy,
+        lessThan(tester.getTopLeft(find.text('회원$to님에게 답글')).dy));
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('댓글을 비밀 댓글로만 고쳐 저장하면, 뒤로 갈 때 묻지 않는다', (tester) async {
     await open(tester,
         answers: {'PUT /api/v1/boards/free/articles/7/comments/4': null});
