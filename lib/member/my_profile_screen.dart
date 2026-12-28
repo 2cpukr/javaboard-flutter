@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../auth/email_awaited.dart';
 import '../auth/session.dart';
-import '../notification/push_switch.dart';
+import '../notification/notification_settings_screen.dart';
 import '../point/points_screen.dart';
 import '../point/rankings_screen.dart';
 import '../report/my_reports_screen.dart';
@@ -24,7 +24,7 @@ class MyProfileScreen extends StatefulWidget {
 
   final Session session;
 
-  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 받지 못한 것이 있으면 다시 받고, 푸시 스위치는 늘 다시 봅니다.
+  /// 이 탭을 다시 열거나 앱으로 돌아오면 울립니다. 받지 못한 것이 있으면 다시 받고, 푸시를 켰는지는 늘 다시 봅니다.
   final Listenable? visits;
 
   @override
@@ -176,7 +176,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                       _load();
                     },
                   ),
-                if (session.push case final push?) PushSwitch(push: push),
+                if (session.push case final push?)
+                  NotificationSettingsTile(api: _api, push: push),
                 Wrap(alignment: WrapAlignment.center, children: [
                   for (final (label, url) in [
                     ('이용약관', session.termsUrl),

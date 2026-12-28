@@ -31,6 +31,7 @@ const _savers = {
   'member/consents_screen.dart': '열 때의 값도 보내, 서버가 바꾼 항목만 저장함',
   'member/username_screen.dart': '한 번만 바꿀 수 있음',
   'poll/poll_form_screen.dart': '받은 표시(shown)도 보내, 그사이 바뀌었으면 서버가 거절함',
+  'notification/notification_settings_screen.dart': '누른 종류 하나만 보냄',
   'notification/push_alerts.dart': '누른 스위치 하나만 보냄',
 };
 
