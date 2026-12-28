@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/skin_panel.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -84,6 +85,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         sent, ['POST /api/v1/boards/qna/articles/12/answer {"commentId":5}']);
+  });
+
+  testWidgets('질문답변: 기간이 지난 질문은 채택하기 전에 포인트가 없다고 알리고, 지우기 전에 돌려받는 점수를 알린다',
+      (tester) async {
+    phone(tester, size: const Size(800, 4000));
+    final sent = <String>[];
+    final session = await _session(
+        sent,
+        (_) => _article({
+              'question': {
+                'reward': 0,
+                'overReward': 300,
+                'note': '기간 지남',
+                'chooseNote': '포인트는 지급되지 않습니다.',
+                'chosenId': null,
+                'asker': true
+              },
+            }, comments: [
+              {
+                'id': 5,
+                'author': '남',
+                'writtenAt': '12-21',
+                'content': '답변입니다',
+                'canReply': true
+              }
+            ]));
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'qna', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.text('300P 기간 지남'), findsOneWidget);
+    await tester.tap(find.text('채택'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('포인트는 지급되지 않습니다.'), findsOneWidget);
+    expect(sent, isEmpty);
+    expect(SkinPanel.asked('이 글을 삭제할까요?', '채택 포인트 300점 중 270점을 돌려받습니다.'),
+        '이 글을 삭제할까요? 채택 포인트 300점 중 270점을 돌려받습니다.');
+    expect(SkinPanel.asked('이 글을 삭제할까요?', null), '이 글을 삭제할까요?');
   });
 
   testWidgets('질문답변: 채택된 답변을 질문 아래에도 보이고, 댓글은 제자리에 표시와 함께 있다', (tester) async {

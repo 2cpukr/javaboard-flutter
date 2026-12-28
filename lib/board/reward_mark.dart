@@ -42,16 +42,17 @@ class RewardMark extends StatelessWidget {
   }
 }
 
-/// 글 보기의 제목 오른쪽 끝: "채택 되면 10P". 채택한 뒤에는 흐리게.
+/// 글 보기의 제목 오른쪽 끝: "채택 되면 10P". 뒤에 [note]("12일 남음"). 채택했거나 기간이 지났으면([done]) 흐리게.
 class RewardLine extends StatelessWidget {
-  const RewardLine(this.reward, {super.key, this.done = false});
+  const RewardLine(this.reward, {super.key, this.note, this.done = false});
 
   final String reward;
+  final String? note;
   final bool done;
 
   @override
   Widget build(BuildContext context) => Text(
-        done ? '${reward}P' : '채택 되면 ${reward}P',
+        [if (!done) '채택 되면', '${reward}P', if (note != null) note!].join(' '),
         style: ArticleTile.metaStyle(context)?.copyWith(
             color: done ? faintTextColor(context) : rewardColor(context)),
       );
