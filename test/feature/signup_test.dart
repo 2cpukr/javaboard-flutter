@@ -196,6 +196,8 @@ void main() {
     await submit(tester);
     expect(find.text('만 14세 이상만 가입할 수 있습니다.'), findsOneWidget);
     await tester.tap(find.textContaining('만 14세 이상입니다'));
+    await tester.pumpAndSettle();
+    expect(find.text('만 14세 이상만 가입할 수 있습니다.'), findsNothing);
     await submit(tester);
     expect(find.text('이용약관에 동의해 주세요.'), findsOneWidget);
     expect(sent, isEmpty);

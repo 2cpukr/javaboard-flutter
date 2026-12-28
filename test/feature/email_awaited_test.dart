@@ -9,7 +9,7 @@ import 'package:javaboard_app/member/account_screen.dart';
 
 import '../support/fake_server.dart';
 
-/// 이메일 인증을 켠 사이트: 인증할 때까지 무엇이 남았는지 내 정보와 댓글 자리에서 알립니다.
+/// 이메일 인증을 켠 사이트: 인증할 때까지 무엇이 남았는지 마이페이지와 댓글 자리에서 알립니다.
 void main() {
   const title = '이메일 인증이 남았습니다';
   const line = '이메일 인증을 마치면 댓글을 쓸 수 있습니다.';
@@ -30,7 +30,7 @@ void main() {
 
   const verified = {'nickname': '나', 'emailVerification': null};
 
-  testWidgets('내 정보: 맨 위에 어느 메일을 언제까지 인증하는지 보이고, 인증하고 탭을 열면 없어진다',
+  testWidgets('마이페이지: 맨 위에 어느 메일을 언제까지 인증하는지 보이고, 인증하고 탭을 열면 없어진다',
       (tester) async {
     phone(tester);
     final answers = <String, Object?>{};
@@ -45,13 +45,13 @@ void main() {
     answers['GET /api/v1/me'] = verified;
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 정보'));
+    await tester.tap(find.byTooltip('마이페이지'));
     await tester.pumpAndSettle();
     expect(find.text('계정 정보'), findsOneWidget);
     expect(find.text(title), findsNothing);
   });
 
-  testWidgets('내 정보: 가입이 취소되지 않는 회원에게는 날짜를, 인증한 회원에게는 카드를 보이지 않는다',
+  testWidgets('마이페이지: 가입이 취소되지 않는 회원에게는 날짜를, 인증한 회원에게는 카드를 보이지 않는다',
       (tester) async {
     phone(tester);
     for (final (state, card) in [

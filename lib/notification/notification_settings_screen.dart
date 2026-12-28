@@ -25,7 +25,7 @@ class _Kind {
   bool on;
 }
 
-/// 내 정보에서 알림 설정으로 가는 줄. 서버가 푸시를 보내지 않으면 보이지 않습니다.
+/// 마이페이지에서 알림 설정으로 가는 줄. 서버가 푸시를 보내지 않으면 보이지 않습니다.
 class NotificationSettingsTile extends StatelessWidget {
   const NotificationSettingsTile(
       {super.key, required this.api, required this.push});

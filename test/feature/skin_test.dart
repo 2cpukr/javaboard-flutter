@@ -8,7 +8,6 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/skin_panel.dart';
-import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/upload_toast.dart';
@@ -530,9 +529,9 @@ void main() {
         home: ArticleListScreen(
             session: session, board: const BoardItem('free', '게시판'))));
     await tester.pumpAndSettle();
-    expect(find.textContaining('조회 456'), findsOneWidget);
-    expect(find.widgetWithText(MetaCount, '9'), findsOneWidget);
-    expect(find.textContaining('조회 3'), findsOneWidget);
+    // 조회와 추천은 글을 열면 보입니다.
+    expect(find.textContaining('456'), findsNothing);
+    expect(find.text('9'), findsNothing);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
 

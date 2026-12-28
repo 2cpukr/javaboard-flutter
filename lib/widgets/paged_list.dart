@@ -7,7 +7,7 @@ import 'open_failure.dart';
 typedef PageData<T> = ({List<T> items, int page, int totalPages});
 
 /// 아래로 스크롤하면 다음 페이지를 불러오는 목록. 당기면 새로 고칩니다.
-/// 쪽지함·내 글·포인트 내역처럼 "새것부터, 더 불러오기" 화면이 함께 씁니다.
+/// 줄 사이에 선은 없습니다. 쪽지함·내 글·포인트 내역처럼 "새것부터, 더 불러오기" 화면이 함께 씁니다.
 class PagedList<T> extends StatefulWidget {
   const PagedList({
     super.key,
@@ -17,7 +17,6 @@ class PagedList<T> extends StatefulWidget {
     this.header,
     this.footer,
     this.edited,
-    this.lines = true,
   });
 
   /// [page](1부터)를 불러옵니다.
@@ -30,9 +29,6 @@ class PagedList<T> extends StatefulWidget {
 
   /// 끝까지 불러온 목록의 맨 아래에 두는 것(보관 기간 안내 등).
   final Widget? footer;
-
-  /// 줄 사이에 선을 긋는지.
-  final bool lines;
 
   /// 글이나 댓글 목록이면: 이 앱에서 고친 글의 제목과 댓글을 그 줄에서 바꿉니다.
   final JustEdited? edited;
@@ -153,12 +149,9 @@ class PagedListState<T> extends State<PagedList<T>> {
           if (n.metrics.extentAfter < 400) _more();
           return false;
         },
-        child: ListView.separated(
+        child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: _items.length + 1 + offset,
-          separatorBuilder: (_, i) => i < offset || !widget.lines
-              ? const SizedBox.shrink()
-              : const Divider(height: 1),
           itemBuilder: (context, i) {
             if (i < offset) return header!;
             final index = i - offset;

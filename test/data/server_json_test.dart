@@ -80,22 +80,10 @@ void main() {
     expect(hidden.account, (username: null, refusal: '연동할 수 없습니다.'));
   });
 
-  test('첫 화면 글: 게시판마다의 새 글이 없어도 읽는다', () {
+  test('첫 화면 글: 빈 답도 읽는다', () {
     final api = ApiClient(baseUrl: 'http://server');
     final old = HomePosts(api, {'recent': null});
-    expect([...old.recent.rows, ...old.popular, ...old.newest.keys], isEmpty);
-    final home = HomePosts(api, {
-      'newest': [
-        {
-          'boardCode': 'free',
-          'boardName': '자유',
-          'article': {'id': 3}
-        }
-      ]
-    });
-    expect(home.newest, {
-      'free': {'id': 3}
-    });
+    expect([...old.recent.rows, ...old.popular], isEmpty);
   });
 
   test('한글과 그림 글자(이모지)가 깨지지 않고 오간다', () async {

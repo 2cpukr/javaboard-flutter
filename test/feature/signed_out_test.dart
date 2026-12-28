@@ -47,7 +47,7 @@ void main() {
     expect(session.signedIn, isTrue);
   });
 
-  testWidgets('끊기면 열려 있던 내 정보가 로그인 안내로 바뀐다', (tester) async {
+  testWidgets('끊기면 열려 있던 마이페이지가 로그인 안내로 바뀐다', (tester) async {
     late Session session;
     late void Function() cut;
     await tester.runAsync(() async => (session, cut) = await _session());

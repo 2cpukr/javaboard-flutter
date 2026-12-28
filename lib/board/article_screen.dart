@@ -40,6 +40,7 @@ import 'row_finder.dart';
 import 'skin_panel.dart';
 import 'vote_buttons.dart';
 import 'write_wait.dart';
+import 'written_at.dart';
 
 /// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
 /// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
@@ -273,6 +274,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
     try {
       await widget.session.api.delete(_path);
+      widget.session.edited.posted();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) _toast('$e');
@@ -318,6 +320,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _editing = editing;
     });
     _commentFocus.requestFocus();
+    // 올라오는 자판이 답하거나 고칠 댓글을 가리지 않게, 댓글 칸 위에 보입니다.
+    if (replyTo ?? editing case final about?) {
+      unawaited(_finder.show(about.id));
+    }
   }
 
   final _once = RequestKey();
@@ -456,6 +462,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _error = null;
       _markRead(article.comments.count);
     });
+    widget.session.edited.counted(article.id, article.comments.count);
     _count(article);
   }
 
@@ -524,7 +531,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
       );
 
   Widget _screen(BuildContext context) {
-    final theme = Theme.of(context);
     final article = _article;
     final board = _boardItem;
     return Scaffold(
@@ -537,9 +543,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-                  child: Text(board.name,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant)),
+                  child: Text(board.name),
                 ),
               ),
         actions: [
@@ -827,7 +831,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
             style: small),
         Text(
             [
-              '${signedIn ? '' : '  '}${article.writtenAt}',
+              '${signedIn ? '' : '  '}${withoutThisYear(article.writtenAt)}',
               '조회 ${article.views}',
               if (article.edited) '수정됨',
             ].join('   '),

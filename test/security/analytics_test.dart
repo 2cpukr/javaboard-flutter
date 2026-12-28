@@ -57,11 +57,11 @@ void main() {
   Widget article(Session session) => ArticleScreen(
       session: session, boardCode: 'free', boardName: '자유게시판', articleId: 1);
 
-  testWidgets('첫 화면, 글 목록, 글 보기만 보내고 알림·쪽지·내 정보·검색한 말은 보내지 않는다',
+  testWidgets('첫 화면, 글 목록, 글 보기만 보내고 알림·쪽지·마이페이지·검색한 말은 보내지 않는다',
       (tester) async {
     final (session, fake) = await open();
     await show(tester, HomeShell(session: session));
-    for (final tab in ['게시판', '알림 (안 읽음 2)', '쪽지 (안 읽음 2)', '내 정보', '홈']) {
+    for (final tab in ['게시판', '알림 (안 읽음 2)', '쪽지 (안 읽음 2)', '마이페이지', '홈']) {
       await tester.tap(find.byTooltip(tab).last, warnIfMissed: false);
       await tester.pumpAndSettle();
     }

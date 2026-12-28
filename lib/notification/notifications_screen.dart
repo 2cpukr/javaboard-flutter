@@ -145,14 +145,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           appBar: AppBar(
             title: const Text('알림'),
             actions: [
-              PopupMenuButton<String>(
-                tooltip: '알림 메뉴',
-                onSelected: _all,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'read', child: Text('모두 읽음')),
-                  PopupMenuItem(value: 'delete', child: Text('전체 삭제')),
-                ],
-              ),
+              TextButton(
+                  onPressed: () => _all('read'), child: const Text('모두 읽음')),
+              TextButton(
+                  onPressed: () => _all('delete'), child: const Text('전체 삭제')),
             ],
             bottom: TabBar(tabs: [
               for (final (filter, label, _) in _tabs)

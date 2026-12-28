@@ -54,12 +54,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
     expect(find.text('글 제목 1'), findsOneWidget);
-    expect(find.byTooltip('출석체크'), findsOneWidget);
     expect(find.byTooltip('글쓰기'), findsOneWidget);
     for (final path in ['app', 'me', 'home', 'boards']) {
       expect(server.asked.where((a) => a == 'GET /api/v1/$path'), hasLength(1),
           reason: path);
     }
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('출석체크'), findsOneWidget);
   });
 
   testWidgets('저장된 로그인이 끝났으면 방문자로 다시 물어 글을 보인다', (tester) async {
@@ -94,6 +96,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('글 제목 1'), findsOneWidget);
     expect(session.signedIn, isTrue);
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('출석체크'), findsOneWidget);
   });
 

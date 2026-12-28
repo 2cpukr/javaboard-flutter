@@ -42,7 +42,7 @@ class RewardMark extends StatelessWidget {
   }
 }
 
-/// 글 보기의 제목 오른쪽 끝: "채택 되면 10P". 뒤에 [note]("12일 남음"). 채택했거나 기간이 지났으면([done]) 흐리게.
+/// 글 보기의 제목 오른쪽 끝: "채택 되면 10P". 뒤에 [note]("2027-12-28까지"). 채택했거나 기간이 지났으면([done]) 흐리게.
 class RewardLine extends StatelessWidget {
   const RewardLine(this.reward, {super.key, this.note, this.done = false});
 

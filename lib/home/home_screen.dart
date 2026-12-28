@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../attendance/attendance_screen.dart';
-import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../board/article_list_screen.dart';
 import '../board/article_models.dart';
@@ -10,16 +8,14 @@ import '../board/board_models.dart';
 import '../board/feed_row.dart';
 import '../board/search_screen.dart';
 import '../config.dart';
-import '../member/my_activity_screen.dart';
-import '../minigame/games_screen.dart';
-import '../point/rankings_screen.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/toast.dart';
 import '../widgets/word_text.dart';
+import '../widgets/write_icon.dart';
 import 'home_data.dart';
 import 'site_banners.dart';
 
-/// 첫 화면(홈 탭): 바로가기 아이콘, 배너, 인기·최근·내 게시판 탭으로 나눈 글 목록.
+/// 첫 화면(홈 탭): 배너, 인기·최근·내 게시판 탭으로 나눈 글 목록.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -65,17 +61,14 @@ class HomeScreen extends StatelessWidget {
             onPressed: () =>
                 _push(context, (_) => SearchScreen(session: session)),
           ),
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => session.signedIn
+                ? WriteIcon('글쓰기', onPressed: () => _write(context))
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(width: 4),
         ],
-      ),
-      floatingActionButton: ListenableBuilder(
-        listenable: session,
-        builder: (context, _) => session.signedIn
-            ? FloatingActionButton(
-                tooltip: '글쓰기',
-                onPressed: () => _write(context),
-                child: const Icon(Icons.edit),
-              )
-            : const SizedBox.shrink(),
       ),
       body: FutureBuilder<HomePosts?>(
         future: data.home,
@@ -110,7 +103,6 @@ class HomeScreen extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Shortcuts(session: session),
                         SiteBanners(
                             session: session,
                             slot: 'HOME_TOP',
@@ -201,75 +193,6 @@ class _GroupLabel extends StatelessWidget {
   }
 }
 
-/// 바로가기: 아이콘만, 길게 누르면 이름. 켜진 기능만 보입니다.
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts({required this.session});
-
-  final Session session;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: session,
-      builder: (context, _) {
-        final items = <(IconData, String, WidgetBuilder)>[
-          if (session.attendance)
-            (
-              Icons.event_available,
-              '출석체크',
-              (_) => AttendanceScreen(session: session)
-            ),
-          if (session.miniGames)
-            (
-              Icons.sports_esports_outlined,
-              '미니 게임',
-              (_) => GamesScreen(session: session)
-            ),
-          (
-            Icons.leaderboard_outlined,
-            '회원순위',
-            (_) => session.remembered
-                ? RankingsScreen(session: session)
-                : LoginScreen(session: session)
-          ),
-          if (session.remembered) ...[
-            (
-              Icons.bookmark_border,
-              '스크랩',
-              (_) => MyActivityScreen(session: session, initial: 2)
-            ),
-          ],
-        ];
-        if (items.isEmpty) return const SizedBox(height: 4);
-        final colors = Theme.of(context).colorScheme;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: Row(children: [
-            for (final (icon, label, open) in items)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: IconButton.filledTonal(
-                  tooltip: label,
-                  iconSize: 24,
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size(46, 46),
-                    backgroundColor: colors.secondaryContainer,
-                    foregroundColor: colors.primary,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  icon: Icon(icon),
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: open)),
-                ),
-              ),
-          ]),
-        );
-      },
-    );
-  }
-}
-
 class _TabsHeader extends SliverPersistentHeaderDelegate {
   _TabsHeader(this.tabs, this.background);
 
@@ -291,7 +214,7 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
       old.tabs != tabs || old.background != background;
 }
 
-/// 글이 오기 전: 바로가기·탭·글 두 줄이 들어올 자리에 회색 줄.
+/// 글이 오기 전: 탭과 글 두 줄이 들어올 자리에 회색 줄.
 class _Waiting extends StatelessWidget {
   const _Waiting();
 
@@ -314,13 +237,7 @@ class _Waiting extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 5, 16, 0),
         children: [
-          Row(children: [
-            for (var i = 0; i < 4; i++) ...[
-              block(46, 46, 14),
-              const SizedBox(width: 8),
-            ],
-          ]),
-          const SizedBox(height: 24),
+          const SizedBox(height: 11),
           Row(children: [
             block(40, 16),
             const SizedBox(width: 24),
@@ -351,8 +268,8 @@ class _Feed extends StatelessWidget {
   /// 앞에서 아직 보이지 않을 글의 수.
   final int skip;
 
-  /// 마지막 글이 글쓰기 버튼에 가리지 않을 빈 자리.
-  static const _gap = 88.0;
+  /// 마지막 글 아래의 빈 자리.
+  static const _gap = 24.0;
 
   final Session session;
   final List<Map<String, dynamic>> rows;

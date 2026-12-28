@@ -26,7 +26,7 @@ void main() {
     await tester.see(find.text('javaboard'));
 
     // 가입하면 바로 로그인됩니다.
-    await tester.tapOn(find.byTooltip('내 정보'));
+    await tester.tapOn(find.byTooltip('마이페이지'));
     await tester.tapOn(find.widgetWithText(FilledButton, '로그인'));
     await tester.tapOn(find.text('회원가입'));
     // 틀리게 쓴 것은 보내기 전에 앱이 서버의 규칙으로 알립니다.
@@ -62,7 +62,7 @@ void main() {
     // 앱을 새로 켜도 로그인이 남아 있습니다(토큰은 폰의 안전한 저장소에).
     await tester.pumpWidget(const SizedBox());
     await app.main();
-    await tester.tapOn(find.byTooltip('내 정보'));
+    await tester.tapOn(find.byTooltip('마이페이지'));
     await tester.tapOn(find.text('로그아웃'), scroll: true);
 
     // 비밀번호가 틀리면 못 들어가고, 맞으면 들어갑니다.
@@ -90,8 +90,8 @@ void main() {
     await tester.see(find.byTooltip('글쓰기'));
     await tester.gone(find.text(title));
 
-    // 웹편집기 게시판: 새 글을 쓰면 폰의 웹뷰에 서버의 편집기가 진짜로 열립니다(열려야 "완료"를
-    // 누를 수 있음). 웹뷰 안의 글자는 여기서 칠 수 없어, 나와서 간단히 씁니다.
+    // 웹편집기 게시판: 새 글을 쓰면 폰의 웹뷰에 서버의 편집기가 진짜로 열립니다(열려야 "글쓰기"를
+    // 누를 수 있음). 웹뷰 안의 글자는 여기서 칠 수 없어, 간단히 쓰기로 바꿔 씁니다.
     await tester.tapOn(find.byType(BackButton));
     await tester.tapOn(find.text('앱 편집기 게시판'));
     await tester.tapOn(find.byTooltip('글쓰기'));
@@ -99,11 +99,11 @@ void main() {
         w is FilledButton &&
         w.enabled &&
         w.child is Text &&
-        (w.child! as Text).data == '완료'));
-    // 편집기 위에서 쓴 제목은 나와서도 그대로입니다.
+        (w.child! as Text).data == '글쓰기'));
+    // 편집기로 쓰던 제목은 바꿔도 그대로입니다.
     await tester.type('제목', '$title 편집기');
-    await tester.tapOn(find.text('완료'));
-    await tester.tapOn(find.text('간단히'));
+    await tester.tapOn(find.byTooltip('글쓰기 메뉴'));
+    await tester.tapOn(find.text('간단히 쓰기'));
     await tester.type('내용', body);
     await tester.tapOn(find.widgetWithText(FilledButton, '글쓰기'));
     await tester.see(find.text(body, findRichText: true));

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/board/search_screen.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/home/home_shell.dart';
@@ -134,7 +135,7 @@ void main() {
     bool on(WidgetTester tester, Finder box) =>
         tester.widget<CheckboxListTile>(box).value!;
 
-    /// 내 정보 화면이 앞서 받아 둔 값(마케팅을 알림으로 받음)으로 엽니다.
+    /// 마이페이지 화면이 앞서 받아 둔 값(마케팅을 알림으로 받음)으로 엽니다.
     Future<void> open(WidgetTester tester) async {
       phone(tester);
       await show(
@@ -504,12 +505,10 @@ void main() {
           id: 3);
     });
 
-    testWidgets('첫 화면과 게시판 탭', (tester) async {
+    testWidgets('첫 화면', (tester) async {
       await rename(tester, (session) => HomeShell(session: session),
           '/api/v1/home', '글 제목 1',
           id: 1);
-      await tap(tester, find.byTooltip('게시판'));
-      expect(find.text('새 제목'), findsOneWidget);
     });
 
     testWidgets('내 글', (tester) async {
@@ -541,6 +540,23 @@ void main() {
           '/api/v1/search',
           '찾은 글',
           id: 7);
+    });
+
+    testWidgets('첫 화면의 댓글 수', (tester) async {
+      phone(tester);
+      await show(tester, HomeShell(session: await signIn()));
+      final row = find.ancestor(
+          of: find.text('글 제목 1'), matching: find.byType(ArticleTile));
+      Finder count(int n) =>
+          find.descendant(of: row, matching: find.text('$n'));
+      expect(count(12), findsOneWidget);
+      asked.clear();
+      await tap(tester, find.text('글 제목 1').first);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(count(12), findsNothing);
+      expect(count(3), findsOneWidget);
+      expect(asked, isNot(contains('/api/v1/home')));
     });
 
     testWidgets('내 댓글', (tester) async {

@@ -18,8 +18,6 @@ class ArticleRow {
     this.mine = false,
     this.badge,
     this.picture,
-    this.views = 0,
-    this.recommends = 0,
     this.secret = false,
     this.categoryId,
   });
@@ -39,8 +37,6 @@ class ArticleRow {
         notice: notice,
         boardCode: boardCode,
         mine: json['mine'] == true,
-        views: (json['views'] as num?)?.toInt() ?? 0,
-        recommends: (json['recommends'] as num?)?.toInt() ?? 0,
         secret: json['secret'] == true,
         categoryId: (json['categoryId'] as num?)?.toInt(),
         badge: badges is Map
@@ -58,9 +54,11 @@ class ArticleRow {
 
   /// 글의 분류([BoardInfo.categories]의 번호).
   final int? categoryId;
-  final int comments;
   final int depth;
   final bool notice;
+
+  /// 이 앱에서 글을 열면 그때의 수로 바뀝니다.
+  int comments;
 
   /// 다른 게시판의 글(전체·그룹 공지)이면 그 게시판 코드.
   final String? boardCode;
@@ -74,9 +72,7 @@ class ArticleRow {
   /// 갤러리 게시판: 글의 첫 사진 주소. 사진이 없거나 볼 수 없으면 null.
   final String? picture;
 
-  /// 조회수, 추천수(0이면 목록에 보이지 않음), 비밀글.
-  final int views;
-  final int recommends;
+  /// 비밀글.
   bool secret;
 }
 

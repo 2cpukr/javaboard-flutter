@@ -61,14 +61,16 @@ void main() {
         for (final tile in find.byType(ArticleTile).evaluate())
           tile.size!.height.round()
       };
-      expect(find.byType(ArticleTile), findsNWidgets(12));
+      expect(find.byType(ArticleTile), findsNWidgets(9));
+      expect(find.byType(NoticeRow), findsNWidgets(3));
       // 한 줄 제목과 두 줄 제목, 두 가지뿐입니다(표시·분류·아이콘과 무관).
       expect(heights, hasLength(2));
       expect(heights, everyElement(greaterThanOrEqualTo(48)));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('게시판 탭: 글이 없는 게시판도 줄 높이가 같다(글자 $scale배)', (tester) async {
+    testWidgets('게시판 탭: 두 칸의 이름이 누르기 좋게 크고 넘치지 않는다(글자 $scale배)',
+        (tester) async {
       phone(tester, size: const Size(320, 2000), textScale: scale);
       final server = FakeServer(title: long);
       await show(
@@ -78,7 +80,6 @@ void main() {
               .ancestor(of: find.text(board), matching: find.byType(InkWell))
               .first)
           .height;
-      expect(find.textContaining('아주 긴 제목'), findsOneWidget);
       expect(height('자유게시판'), height('질문답변'));
       expect(height('질문답변'), greaterThanOrEqualTo(48));
       expect(tester.takeException(), isNull);
@@ -227,22 +228,29 @@ void main() {
     // 테스트 글꼴의 한글은 폰보다 넓어(글자 크기의 1배, 폰은 0.92배) 1.2배가 폰의 1.3배와 같습니다.
     phone(tester, size: const Size(360, 640), textScale: 1.2);
     final session = await sessionWith({
-      'GET /api/v1/boards/free': {'photoFilter': true},
+      'GET /api/v1/boards/free': {
+        'photoFilter': true,
+        'postForm': true,
+        'permissions': {'write': true},
+      },
     });
     await show(
         tester,
         ArticleListScreen(
             session: session, board: const BoardItem('free', '자유게시판')));
-    final icons = [
-      for (final name in ['사진 글만', '공지 숨기기', '내 게시판에 넣기', '검색'])
-        tester.getCenter(find.byTooltip(name)).dx
-    ];
-    expect(icons, [216, 256, 296, 336]);
-    expect(
+    List<double> icons(List<String> names) =>
+        [for (final name in names) tester.getCenter(find.byTooltip(name)).dx];
+    void whole() => expect(
         tester
             .renderObject<RenderParagraph>(find.text('자유게시판'))
             .didExceedMaxLines,
         isFalse);
+    expect(icons(['내 게시판에 넣기', '검색', '글쓰기']), [256, 296, 336]);
+    whole();
+    await tester.tap(find.byTooltip('검색'));
+    await tester.pumpAndSettle();
+    expect(icons(['사진 글만', '공지 숨기기']), [256, 296]);
+    whole();
   });
 
   testWidgets('글 목록의 분류 단추: 작은 폰의 큰 글자에서 넘치지 않고 옆으로 밀린다', (tester) async {
@@ -259,7 +267,6 @@ void main() {
         tester,
         ArticleListScreen(
             session: session, board: const BoardItem('free', '자유게시판')));
-    expect(find.byTooltip('사진 글만'), findsOneWidget);
     expect(find.text('분류 이름 6').hitTestable(), findsNothing);
     await tester.drag(find.byType(ChoiceChip).first, const Offset(-2000, 0));
     await tester.pumpAndSettle();

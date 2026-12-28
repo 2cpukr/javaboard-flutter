@@ -10,7 +10,7 @@ import 'slot_banners.dart';
 
 /// 첫 화면과 게시판 탭이 함께 쓰는 서버 값: 첫 화면 글과 게시판 목록.
 class HomeData {
-  HomeData(this.session, {this.onRenewed}) {
+  HomeData(this.session, {this.onRenewed}) : _posts = session.edited.posts {
     _start();
   }
 
@@ -90,8 +90,12 @@ class HomeData {
     return home;
   }
 
-  /// 받은 지 [keepFor]가 지난 첫 화면 글을 보던 자리 그대로 새것으로 바꿉니다. 받지 못하면 보던 글을 그대로 두고,
-  /// 처음부터 못 받았던 것이면 다시 불러옵니다. 화면을 다시 그려야 하면 true.
+  /// 받은 뒤에 이 앱에서 글을 올리거나 지웠는지. 오래되지 않았어도 새로 받습니다.
+  bool get outdated => session.edited.posts != _posts;
+  int _posts;
+
+  /// 받은 지 [keepFor]가 지났거나 [outdated]인 첫 화면 글을 보던 자리 그대로 새것으로 바꿉니다. 받지 못하면 보던 글을
+  /// 그대로 두고, 처음부터 못 받았던 것이면 다시 불러옵니다. 화면을 다시 그려야 하면 true.
   Future<bool> renew() async {
     final asked = home;
     final posts = await asked;
@@ -100,7 +104,7 @@ class HomeData {
       reload();
       return true;
     }
-    if (DateTime.now().difference(_at) < keepFor) return false;
+    if (!outdated && DateTime.now().difference(_at) < keepFor) return false;
     _renewing = true;
     final fresh = await _home();
     _renewing = false;
@@ -120,9 +124,11 @@ class HomeData {
     final api = session.api;
     final login = api.login;
     final owner = _owner();
+    final edits = session.edited.posts;
     try {
       final home = await _ask('/api/v1/home') as Map<String, dynamic>;
       _at = DateTime.now();
+      _posts = edits;
       final posts = HomePosts(api, home);
       final whose = await owner;
       if (api.login == login) {
@@ -171,11 +177,7 @@ class HomeData {
 class HomePosts {
   HomePosts(ApiClient api, Map<String, dynamic> json, {this.last = false})
       : popular = _rows(json['popular']),
-        recent = RecentPosts(api, _rows(json['recent'])),
-        newest = {
-          for (final row in _rows(json['newest']))
-            row['boardCode'] as String: row['article'] as Map<String, dynamic>
-        };
+        recent = RecentPosts(api, _rows(json['recent']));
 
   /// 앱을 껐다 켜기 전에 받은 것이면 true. 새 글이 오면 false가 됩니다.
   bool last;
@@ -183,14 +185,10 @@ class HomePosts {
   final List<Map<String, dynamic>> popular;
   RecentPosts recent;
 
-  /// 게시판 코드 → 그 게시판의 가장 새 글. 글이 없거나 내 글만 보이는 게시판은 없습니다.
-  final Map<String, Map<String, dynamic>> newest;
-
   /// 받아 둔 모든 글.
   Iterable<Map<String, dynamic>> get articles => [
         for (final row in popular.followedBy(recent.rows))
           row['article'] as Map<String, dynamic>,
-        ...newest.values,
       ];
 
   /// [fresh]의 글로 바꿉니다. 같은 목록에 담아 보던 자리가 그대로입니다. 그사이 올라온 글이 많아 보던 글과 이어지지
@@ -199,9 +197,6 @@ class HomePosts {
     popular
       ..clear()
       ..addAll(fresh.popular);
-    newest
-      ..clear()
-      ..addAll(fresh.newest);
     // 지난번 글은 그사이 지워지거나 가려졌을 수 있어, 새로 온 글보다 오래된 것도 남기지 않습니다.
     if (!recent.renew(fresh.recent.rows, keepOlder: !last)) {
       recent = fresh.recent;

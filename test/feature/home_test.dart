@@ -102,7 +102,6 @@ Future<http.Response> _homeServer(http.Request req) async {
       return json({
         'recent': [for (var i = 1; i <= 6; i++) _homeRow(i, '최근 글 $i')],
         'popular': [_homeRow(9, '인기 있는 글')],
-        'newest': [_homeRow(6, '게시판의 새 글')],
       });
     case '/api/v1/boards':
       return json([
@@ -130,7 +129,7 @@ Future<http.Response> _homeServer(http.Request req) async {
 }
 
 void main() {
-  testWidgets('첫 화면: 바로가기 아이콘, 인기·최근 탭, 글을 누르면 그 게시판 글이 열린다', (tester) async {
+  testWidgets('첫 화면: 인기·최근 탭, 글을 누르면 그 게시판 글이 열린다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final log = <String>[];
     final session = await loggedSession(log, _homeServer,
@@ -138,9 +137,6 @@ void main() {
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
 
-    expect(find.byTooltip('출석체크'), findsOneWidget);
-    expect(find.byTooltip('미니 게임'), findsNothing);
-    expect(find.byTooltip('회원순위'), findsOneWidget);
     expect(find.text('인기 있는 글'), findsOneWidget);
     expect(find.text('최근 글 6'), findsNothing);
     await tester.tap(find.text('최근'));
@@ -153,14 +149,17 @@ void main() {
     expect(log, contains('GET /api/v1/boards/hw/articles/6'));
   });
 
-  testWidgets('게시판 탭: 게시판마다 새 글 하나, 목록에서 별을 누르면 내 게시판 탭에 모인다', (tester) async {
+  testWidgets('게시판 탭: 바로가기와 두 칸의 게시판 이름, 목록에서 별을 누르면 내 게시판 탭에 모인다',
+      (tester) async {
     phone(tester, size: const Size(800, 4000));
     final store = MemoryValue();
     FavoriteBoards.store = store;
     final log = <String>[];
-    final session = await loggedSession(log, _homeServer);
+    final session = await loggedSession(log, _homeServer,
+        info: {'attendance': true, 'miniGames': false});
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('회원순위'), findsNothing, reason: '첫 화면은 글만');
 
     await tester.tap(find.text('내 게시판'));
     await tester.pumpAndSettle();
@@ -168,8 +167,12 @@ void main() {
 
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
-    expect(find.text('게시판의 새 글'), findsOneWidget);
-    expect(find.text('자유게시판'), findsOneWidget);
+    expect(find.byTooltip('출석체크'), findsOneWidget);
+    expect(find.byTooltip('미니 게임'), findsNothing);
+    expect(find.byTooltip('회원순위'), findsOneWidget);
+    // 한 줄에 게시판 둘.
+    expect(tester.getTopLeft(find.text('자유게시판')).dy,
+        tester.getTopLeft(find.text('하드웨어')).dy);
     expect(find.byTooltip('내 게시판에 넣기'), findsNothing);
     // 별은 게시판 목록 화면 위에서 누릅니다.
     await tester.tap(find.text('하드웨어'));
@@ -191,7 +194,7 @@ void main() {
         lessThan(tester.getTopLeft(find.text('즐겨찾기 글 7')).dy));
   });
 
-  testWidgets('로그인하지 않으면 알림·쪽지·내 정보 탭은 로그인 안내', (tester) async {
+  testWidgets('로그인하지 않으면 알림·쪽지·마이페이지 탭은 로그인 안내', (tester) async {
     final log = <String>[];
     final session = await loggedSession(log, _homeServer, login: false);
     await tester.pumpWidget(JavaboardApp(session: session));

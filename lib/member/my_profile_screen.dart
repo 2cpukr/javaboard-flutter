@@ -18,7 +18,7 @@ import 'member_models.dart';
 import 'my_activity_screen.dart';
 import 'sign_in_history_screen.dart';
 
-/// 내 정보: 닉네임과 내 화면들로 가는 메뉴 한 화면. 고치는 칸과 긴 목록은 저마다 제 화면에 둡니다.
+/// 마이페이지: 닉네임과 내 화면들로 가는 메뉴 한 화면. 고치는 칸과 긴 목록은 저마다 제 화면에 둡니다.
 class MyProfileScreen extends StatefulWidget {
   const MyProfileScreen({super.key, required this.session, this.visits});
 
@@ -95,7 +95,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
     final profile = _profile;
     final nickname = (profile?['nickname'] as String?) ?? '';
     return Scaffold(
-      appBar: AppBar(title: const Text('내 정보'), actions: [
+      appBar: AppBar(title: const Text('마이페이지'), actions: [
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: TextButton(onPressed: _logout, child: const Text('로그아웃')),

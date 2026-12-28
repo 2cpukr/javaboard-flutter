@@ -6,7 +6,7 @@ import '../widgets/toast.dart';
 import 'consent_tiles.dart';
 import 'member_models.dart';
 
-/// 내 정보 > 선택 동의: 관리자가 켠 선택 동의(마케팅 수신 등)를 바꾸고,
+/// 마이페이지 > 선택 동의: 관리자가 켠 선택 동의(마케팅 수신 등)를 바꾸고,
 /// 마케팅은 받을 방법도 고릅니다(PUT /api/v1/me/consents). 웹에서 그사이 철회한 동의가 되살아나지 않게,
 /// 열 때와 앱으로 돌아올 때 지금 값을 다시 받고 이 화면에서 바꾼 항목만 저장합니다.
 class ConsentsScreen extends StatefulWidget {

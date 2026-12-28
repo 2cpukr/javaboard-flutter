@@ -117,7 +117,6 @@ void main() {
   Map<String, Object?> posts(int newest) => {
         'GET /api/v1/home': {
           'recent': [for (var id = newest; id > newest - 10; id--) post(id)],
-          'newest': [post(newest)],
         },
         'GET /api/v1/recent': (http.Request req) {
           final page = int.parse(req.url.queryParameters['page']!);
@@ -166,19 +165,40 @@ void main() {
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
     expect(asked, isNot(contains('/api/v1/home')));
-    expect(find.text('글 100'), findsOneWidget);
 
     HomeData.keepFor = Duration.zero;
     await leaveApp(tester);
     await comeBack(tester);
-    // 게시판 탭의 가장 새 글과 홈의 글을 한 번에 받습니다.
     expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
     expect(asked, isNot(contains('/api/v1/boards')));
-    expect(find.text('글 103'), findsOneWidget);
     HomeData.keepFor = const Duration(minutes: 1);
     await tester.tap(find.byTooltip('홈'));
     await tester.pumpAndSettle();
     expect(titles(tester).take(4), ['글 103', '글 102', '글 101', '글 100']);
+    expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+  });
+
+  testWidgets('새 글을 올리고 돌아오면 10분이 안 됐어도 첫 화면에 바로 보인다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final answers = posts(100);
+    final session = await sessionWith(answers, asked: asked);
+    await show(tester, HomeShell(session: session));
+    asked.clear();
+    await tester.tap(find.text('글 100'));
+    await tester.pumpAndSettle();
+    answers.addAll(posts(101));
+    session.edited.posted();
+    await tester.pumpAndSettle();
+    expect(asked, isNot(contains('/api/v1/home')), reason: '보이지 않는 동안은 묻지 않음');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('글 101'), findsOneWidget);
+    expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+
+    // 한 번 받았으면 다음에는 다시 묻지 않습니다.
+    await tester.tap(find.byTooltip('게시판'));
+    await tester.pumpAndSettle();
     expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
   });
 
