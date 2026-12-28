@@ -270,6 +270,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     if (!await confirm(context, '이 글을 삭제할까요?')) return;
     try {
       await widget.session.api.delete(_path);
+      widget.session.edited.posted();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) _toast('$e');
@@ -315,6 +316,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _editing = editing;
     });
     _commentFocus.requestFocus();
+    // 올라오는 자판이 답하거나 고칠 댓글을 가리지 않게, 댓글 칸 위에 보입니다.
+    if (replyTo ?? editing case final about?) {
+      unawaited(_finder.show(about.id));
+    }
   }
 
   final _once = RequestKey();
@@ -453,6 +458,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _error = null;
       _markRead(article.comments.count);
     });
+    widget.session.edited.counted(article.id, article.comments.count);
     _count(article);
   }
 

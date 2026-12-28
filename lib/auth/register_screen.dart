@@ -369,7 +369,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   SignupAgreementCard(
                     agreement: agreement,
                     api: widget.session.api,
-                    onChanged: () => setState(() {}),
+                    // 동의를 고치면 앞서 알린 이유는 지웁니다. 남은 것이 있으면 가입하기를 누를 때 다시 알립니다.
+                    onChanged: () => setState(() => _error = null),
                   ),
                   if (_error case final error? when error.isNotEmpty)
                     ErrorText(error),
