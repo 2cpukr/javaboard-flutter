@@ -124,6 +124,7 @@ void main() {
     // 볼 수 없는 비밀 댓글은 위로 옮겨 보이지 않습니다.
     await open({'hidden': true, 'content': ''});
     expect(find.text('댓글에서 보기'), findsNothing);
+    expect(find.text('비밀글입니다.'), findsOneWidget);
   });
 
   testWidgets('글쓰기: 스킨의 칸 뒤에 단위, 설명은 물음표를 눌러야 보인다. 서버가 안 주면 없다',
