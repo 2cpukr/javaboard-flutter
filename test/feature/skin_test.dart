@@ -306,13 +306,47 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, '완료'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('되돌릴 수 없습니다'), findsOneWidget);
+    expect(find.textContaining('비밀글이 되어'), findsOneWidget);
+    expect(find.textContaining('돌려받'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '완료'));
     await tester.pumpAndSettle();
     expect(sent, [
       'PUT /api/v1/boards/market/articles/12/market-status {"status":"HOLD"}',
       'PUT /api/v1/boards/market/articles/12/market-status {"status":"SOLD"}',
     ]);
+  });
+
+  testWidgets('장터: 끝난 글은 판매중으로 되돌리고, 다시 올려서 닫힌 글은 되돌리지 못한다', (tester) async {
+    phone(tester, size: const Size(800, 4000));
+    final sent = <String>[];
+    var trade = <String, Object?>{
+      'status': 'SOLD',
+      'seller': true,
+      'reopens': true
+    };
+    final session = await _session(sent, (_) => _article({'trade': trade}));
+    Future<void> open() async {
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'market',
+              articleId: 12)));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.tap(find.text('판매중으로 되돌리기'));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      'PUT /api/v1/boards/market/articles/12/market-status {"status":"SELLING"}',
+    ]);
+
+    trade = {'status': 'RELISTED', 'seller': true, 'reopens': false};
+    await open();
+    expect(find.text('다시 올림'), findsOneWidget);
+    expect(find.text('판매중으로 되돌리기'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, '보류'), findsNothing);
   });
 
   testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {
