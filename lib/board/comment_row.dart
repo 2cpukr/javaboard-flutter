@@ -82,7 +82,7 @@ class CommentRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: Icon(Icons.lock_outline,
-                      size: 14, semanticLabel: '비밀 댓글', color: small?.color),
+                      size: 14, semanticLabel: '비밀글', color: small?.color),
                 ),
               // 이름과 그 표시는 왼쪽, 시각은 오른쪽 버튼 바로 앞(글이 먼저 읽히게).
               // 긴 이름이나 큰 글자로 한 줄에 다 안 들어가면 시각을 다음 줄로 내립니다.
@@ -156,7 +156,7 @@ class CommentRow extends StatelessWidget {
             ]),
           if (!roomy) const SizedBox(height: 4),
           if (c.deleted || c.hidden)
-            Text(c.deleted ? '삭제된 댓글입니다.' : '비밀 댓글입니다.',
+            Text(c.deleted ? '삭제된 댓글입니다.' : '비밀글입니다.',
                 style: theme.textTheme.bodyMedium
                     ?.copyWith(color: theme.disabledColor))
           else
