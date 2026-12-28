@@ -268,8 +268,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       _make(() => GiveawayFormScreen.open(context, widget.session.api, _path));
 
   Future<void> _deleteArticle() async {
-    if (!await confirm(context,
-        SkinPanel.asked('이 글을 삭제할까요?', _article?.skin['deletionNote']))) {
+    if (!await confirm(context, '이 글을 삭제할까요?')) {
       return;
     }
     try {
