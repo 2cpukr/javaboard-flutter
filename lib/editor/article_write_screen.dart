@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -231,10 +233,17 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (text != null && mounted) setState(() => _rich = text);
   }
 
-  static Future<List<UploadFile>> _pick() async => [
+  static Future<List<UploadFile>> _pick() async {
+    try {
+      return [
         for (final file in await FilePicker.pickFiles())
           UploadFile(file.name, await file.readAsBytes()),
       ];
+    } finally {
+      // 폰이 앱의 임시 폴더에 만든 사본. 읽었으니 지웁니다.
+      unawaited(FilePicker.clearTemporaryFiles().catchError((_) {}));
+    }
+  }
 
   Future<void> _pickFiles() async {
     final files = await (widget.pickFiles ?? _pick)();

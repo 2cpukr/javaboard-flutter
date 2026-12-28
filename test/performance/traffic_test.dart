@@ -166,4 +166,59 @@ void main() {
     final place = tester.getSize(find.byType(AuthImage).first);
     expect(place.width / place.height, closeTo(0.75, 0.01));
   });
+
+  /// 글을 열고, 댓글 쪽을 물을 때마다 그때 함께 묻고 있는 수를 [together]에 남깁니다.
+  Future<FakeServer> openPost(WidgetTester tester, List<int> together,
+      {int? commentId}) async {
+    phone(tester);
+    final server = FakeServer(comments: 1000, commentsPerPage: 50);
+    final session = await server.session();
+    var now = 0;
+    server.wait = (req) async {
+      if (!req.url.path.endsWith('/comments') || req.method != 'GET') return;
+      together.add(++now);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      now--;
+    };
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleScreen(
+            session: session,
+            boardCode: 'free',
+            articleId: 7,
+            commentId: commentId)));
+    await tester.pumpAndSettle();
+    return server;
+  }
+
+  testWidgets('댓글이 1,000개인 글에 댓글을 쓰면 뒤쪽 쪽을 여섯씩 함께 받아 빨리 보인다', (tester) async {
+    final together = <int>[];
+    final server = await openPost(tester, together);
+    server.asked.clear();
+    await tester.enterText(find.byType(TextField), '잘 읽었습니다');
+    await tester.pump();
+    await tester.tap(find.byTooltip('댓글'));
+    await tester.pump();
+    // 스무 쪽(2~21)을 네 번에 나눠 받습니다. 차례로 받으면 4초.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('댓글 내용 1001').hitTestable(), findsOneWidget);
+    expect(together.where((n) => n == 1), hasLength(4));
+    expect(together.reduce((a, b) => a > b ? a : b), 6);
+    // 쪽마다 한 번만 묻습니다.
+    final pages = [
+      for (final a in server.asked)
+        if (a.contains('?page=')) a.split('=').last
+    ];
+    expect(pages, [for (var page = 2; page <= 21; page++) '$page']);
+  });
+
+  testWidgets('알림에서 온 댓글이 앞쪽에 있으면 뒤쪽 쪽은 받지 않는다', (tester) async {
+    final server = await openPost(tester, [], commentId: 120);
+    expect(find.text('댓글 내용 120').hitTestable(), findsOneWidget);
+    expect(server.asked.where((a) => a.contains('?page=')), [
+      for (final page in [2, 3, 4]) endsWith('/comments?page=$page')
+    ]);
+  });
 }
