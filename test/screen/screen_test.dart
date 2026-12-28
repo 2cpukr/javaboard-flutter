@@ -103,8 +103,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('댓글의 이름 줄: 연월일까지 든 시각은 이름 옆에, 자리가 모자라면 아랫줄에 다 보인다',
-      (tester) async {
+  testWidgets('댓글의 이름 줄: 시각은 이름 옆에, 자리가 모자라면 아랫줄에 다 보인다', (tester) async {
     phone(tester, size: const Size(320, 900), textScale: 1);
     Map<String, Object?> comment(int id, String author) => {
           'id': id,
@@ -134,11 +133,11 @@ void main() {
     });
     await show(tester,
         ArticleScreen(session: session, boardCode: 'free', articleId: 7));
-    final short = tester.getRect(find.textContaining('2026-12-26 10:01'));
+    final short = tester.getRect(find.textContaining('12-26 10:01'));
     final name = tester.getRect(find.text('영희'));
     expect(short.left, greaterThan(name.right));
     expect(short.center.dy, closeTo(name.center.dy, 4));
-    final long = tester.getRect(find.textContaining('2026-12-26 10:02'));
+    final long = tester.getRect(find.textContaining('12-26 10:02'));
     expect(
         long.top,
         greaterThanOrEqualTo(

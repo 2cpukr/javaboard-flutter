@@ -161,7 +161,7 @@ void main() {
     expect(sent.where((s) => s.contains('phone-3')), isEmpty);
   });
 
-  testWidgets('내 정보에서 끄고 켠다. 서버가 못 보내면 칸이 없다', (tester) async {
+  testWidgets('마이페이지에서 끄고 켠다. 서버가 못 보내면 칸이 없다', (tester) async {
     final session = (await tester.runAsync(open))!;
     Widget page(Session session) =>
         MaterialApp(home: Scaffold(body: PushSwitch(push: session.push!)));
@@ -214,7 +214,7 @@ void main() {
     expect(find.text('알려 줄 종류'), findsNothing);
   });
 
-  testWidgets('웹이나 다른 폰에서 켜고 끈 것은, 앱으로 돌아오거나 내 정보를 다시 열면 스위치에 보인다',
+  testWidgets('웹이나 다른 폰에서 켜고 끈 것은, 앱으로 돌아오거나 마이페이지를 다시 열면 스위치에 보인다',
       (tester) async {
     final session = (await tester.runAsync(open))!;
     await tester.pumpWidget(
@@ -232,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     enabled = true;
     sent.clear();
-    await tester.tap(find.byTooltip('내 정보'));
+    await tester.tap(find.byTooltip('마이페이지'));
     await tester.pumpAndSettle();
     expect(on(), isTrue);
     // 다른 곳에서 켰으면 이 폰도 받게 등록합니다.

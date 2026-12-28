@@ -71,9 +71,9 @@ void main() {
     phone(tester);
     final server = FakeServer();
     await show(tester, HomeShell(session: await server.session()));
+    server.asked.clear();
     await tester.tap(find.text('최근'));
     await tester.pumpAndSettle();
-    server.asked.clear();
     for (var i = 0; i < 15; i++) {
       await tester.fling(find.byType(ListView), const Offset(0, -2000), 5000);
       await tester.pumpAndSettle();

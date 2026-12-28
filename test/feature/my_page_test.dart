@@ -16,9 +16,9 @@ import 'package:javaboard_app/report/my_reports_screen.dart';
 
 import '../support/fake_server.dart';
 
-/// 내 정보와 거기서 여는 화면들: 한 화면 메뉴, 접어 둔 검색, 순위 탭, 짧은 시각.
+/// 마이페이지와 거기서 여는 화면들: 한 화면 메뉴, 접어 둔 검색, 순위 탭, 짧은 시각.
 void main() {
-  testWidgets('내 정보: 메뉴가 모두 스크롤 없이 한 화면에 보인다', (tester) async {
+  testWidgets('마이페이지: 메뉴가 모두 스크롤 없이 한 화면에 보인다', (tester) async {
     phone(tester);
     final session = await sessionWith({
       'GET /api/v1/app': {
@@ -48,7 +48,7 @@ void main() {
     }
   });
 
-  testWidgets('내 정보: 받지 못했으면 탭을 다시 열 때 받고, 받은 메뉴는 끊겨도 그대로 둔다', (tester) async {
+  testWidgets('마이페이지: 받지 못했으면 탭을 다시 열 때 받고, 받은 메뉴는 끊겨도 그대로 둔다', (tester) async {
     phone(tester);
     const path = 'GET /api/v1/me/profile';
     final answers = <String, Object?>{
@@ -62,7 +62,7 @@ void main() {
     final broken = answers.remove(path);
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 정보'));
+    await tester.tap(find.byTooltip('마이페이지'));
     await tester.pumpAndSettle();
     expect(find.text('잠시 뒤에'), findsNothing);
 

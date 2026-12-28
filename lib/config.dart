@@ -53,7 +53,7 @@ class JavaboardConfig {
   /// 서버 주소. 기본은 빌드할 때 넣은 API_BASE_URL.
   final String apiBaseUrl;
 
-  /// 첫 화면 앱 바에서 내 정보·로그인 버튼 앞에 더할 메뉴.
+  /// 첫 화면 제목 줄에서 검색 앞에 더할 메뉴.
   final List<JavaboardMenu> menus;
 
   /// 푸시 알림(Firebase) 값. 기본은 빌드할 때 넣은 값이고, 없으면 푸시 없이 동작합니다.
@@ -62,7 +62,7 @@ class JavaboardConfig {
   /// 바깥 통계(구글 애널리틱스 등). 없으면 아무것도 보내지 않습니다. 넣어도 관리자가 웹의 사이트 설정에서 켜야 보냅니다.
   final ScreenAnalytics? analytics;
 
-  /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로이고, 짧은 알림(SnackBar)은 웹의 알림과 같은 상자입니다
+  /// 앱이 쓰는 테마. 목록을 내려도 맨 위 줄의 색은 그대로이고, 화면 이름은 대표 색의 굵은 글자이고, 짧은 알림(SnackBar)은 웹의 알림과 같은 상자입니다
   /// (테마가 따로 정했으면 그 값을 씀).
   ThemeData get themeOrDefault {
     final theme = this.theme ??
@@ -73,7 +73,12 @@ class JavaboardConfig {
         appBarTheme: top.copyWith(
             backgroundColor: top.backgroundColor ?? theme.colorScheme.surface,
             surfaceTintColor: top.surfaceTintColor ?? Colors.transparent,
-            scrolledUnderElevation: top.scrolledUnderElevation ?? 0),
+            scrolledUnderElevation: top.scrolledUnderElevation ?? 0,
+            titleTextStyle: top.titleTextStyle ??
+                (theme.textTheme.titleMedium ?? const TextStyle()).copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary)),
         snackBarTheme: note.copyWith(
             behavior: note.behavior ?? SnackBarBehavior.floating,
             backgroundColor: note.backgroundColor ?? noticeColor,

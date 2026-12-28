@@ -37,12 +37,14 @@ Future<Session> _session(Future<http.Response> Function(http.Request) handler,
 }
 
 void main() {
-  testWidgets('켜진 게임이 있을 때만 첫 화면에 게임 버튼', (tester) async {
+  testWidgets('켜진 게임이 있을 때만 게시판 탭에 게임 버튼', (tester) async {
     for (final on in [false, true]) {
       final session = await _session((req) async =>
           req.url.path == '/api/v1/app' ? json({'miniGames': on}) : json([]));
       await session.loadAppInfo();
       await tester.pumpWidget(JavaboardApp(key: UniqueKey(), session: session));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('게시판'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('미니 게임'), on ? findsOneWidget : findsNothing);
     }

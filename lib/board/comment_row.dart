@@ -9,6 +9,7 @@ import 'board_models.dart';
 import 'comment_media.dart';
 import 'feed_row.dart';
 import 'read_mark.dart';
+import 'written_at.dart';
 
 /// 글 보기의 댓글 한 줄: 이름과 시각, 답글 아이콘과 ⋮ 메뉴, 내용, 사진이나 동영상.
 class CommentRow extends StatelessWidget {
@@ -64,12 +65,11 @@ class CommentRow extends StatelessWidget {
     // 로그인하면 이름 줄이 누르기 좋게 48로 높아져, 위아래 여백을 그만큼 줄입니다.
     final roomy = session.signedIn && !c.deleted;
     return Container(
-      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 3 : 10, 0, 10),
+      padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 0 : 8, 0, 8),
       decoration: BoxDecoration(
         border: Border(
-          top: BorderSide(color: colors.surfaceContainerHigh),
           left: c.reply
-              ? BorderSide(color: colors.outlineVariant, width: 2)
+              ? BorderSide(color: colors.outlineVariant)
               : BorderSide.none,
         ),
       ),
@@ -116,7 +116,8 @@ class CommentRow extends StatelessWidget {
                                     fontWeight: FontWeight.w600)),
                           ),
                       ]),
-                      Text('${c.edited ? '수정됨  ' : ''}${c.writtenAt}',
+                      Text(
+                          '${c.edited ? '수정됨  ' : ''}${withoutThisYear(c.writtenAt)}',
                           style:
                               small?.copyWith(color: faintTextColor(context))),
                     ]),

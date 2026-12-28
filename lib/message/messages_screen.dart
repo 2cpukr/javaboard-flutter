@@ -8,6 +8,7 @@ import '../widgets/paged_list.dart';
 import '../widgets/search_row.dart';
 import '../widgets/toast.dart';
 import '../widgets/word_text.dart';
+import '../widgets/write_icon.dart';
 import 'message_screen.dart';
 import 'message_tile.dart';
 import 'message_write_screen.dart';
@@ -258,6 +259,8 @@ class _MessagesScreenState extends State<MessagesScreen>
                     icon: const Icon(Icons.checklist),
                     onPressed: () => setState(() => _picked = {}),
                   ),
+                  WriteIcon('쪽지 쓰기', onPressed: _write),
+                  const SizedBox(width: 4),
                 ],
           bottom: PreferredSize(
             preferredSize:
@@ -283,14 +286,6 @@ class _MessagesScreenState extends State<MessagesScreen>
             ]),
           ),
         ),
-        // 고르는 중에는 쓰지 않으므로 줄을 가리지 않게 치웁니다.
-        floatingActionButton: picked != null
-            ? null
-            : FloatingActionButton(
-                tooltip: '쪽지 쓰기',
-                onPressed: _write,
-                child: const Icon(Icons.edit),
-              ),
         body: TabBarView(controller: _tabs, children: [
           for (final (i, (box, _, empty)) in _boxes.indexed)
             PagedList<Map<String, dynamic>>(

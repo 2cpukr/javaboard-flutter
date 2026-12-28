@@ -7,6 +7,7 @@ import '../api/request_key.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../editor/article_write_screen.dart';
+import '../home/shell_bar.dart';
 import '../home/site_banners.dart';
 import '../member/consent_tiles.dart';
 import '../member/member_models.dart';
@@ -19,6 +20,7 @@ import '../widgets/pick_chips.dart';
 import '../widgets/search_row.dart';
 import '../widgets/slashed_icon.dart';
 import '../widgets/toast.dart';
+import '../widgets/write_icon.dart';
 import 'article_models.dart';
 import 'article_screen.dart';
 import 'board_models.dart';
@@ -393,7 +395,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   Widget _tile(BuildContext context, ArticleRow row) {
     final api = widget.session.api;
     final small = ArticleTile.metaStyle(context);
-    final oneLine = _info.oneLine && row.boardCode == null;
+    if (row.notice) {
+      return NoticeRow(row.title, onTap: () => _open(row.id, row.boardCode));
+    }
+    final oneLine = _info.oneLine;
     return ReadBuilder(
         reads: widget.session.reads,
         post: row.id,
@@ -409,11 +414,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               },
               comments: row.comments,
               secret: row.secret,
-              notice: row.notice,
-              // 다른 게시판의 공지는 분류가 다릅니다.
-              category: row.boardCode == null
-                  ? _info.categoryName(row.categoryId)
-                  : null,
+              category: _info.categoryName(row.categoryId),
               depth: row.depth,
               meta: Row(children: [
                 Flexible(
@@ -426,11 +427,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         board: widget.board,
                         besideIcon: _info.namesBesideIcons,
                         style: small)),
-                Text(
-                    '  ${row.date}'
-                    '${_info.oneLine ? '' : '  조회 ${row.views}'}',
-                    style: small),
-                if (row.recommends > 0) MetaCount.recommends(row.recommends),
+                Text('  ${row.date}', style: small),
               ]),
               trailing: oneLine && row.mine
                   ? PopupMenuButton<String>(
@@ -444,8 +441,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       ],
                     )
                   : null,
-              // 한줄 게시판은 글 화면이 없습니다(다른 게시판의 공지는 엶).
-              onTap: oneLine ? null : () => _open(row.id, row.boardCode),
+              // 한줄 게시판은 글 화면이 없습니다.
+              onTap: oneLine ? null : () => _open(row.id),
             ));
   }
 
@@ -472,7 +469,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         ]),
       );
 
-  /// 제목 줄의 아이콘: 판매중만(중고장터), 사진 글만, 공지 숨기기, 내 게시판, 검색.
+  /// 제목 줄의 아이콘: 판매중만(중고장터), 사진 글만, 공지 숨기기, 내 게시판, 검색, 글쓰기(문의).
   List<Widget> _icons(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final hidden = widget.session.hiddenNotices;
@@ -487,7 +484,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           icon: const Icon(Icons.sell_outlined),
           onPressed: _toggleOpen,
         ),
-      if (_info.photoFilter && widget.author == null)
+      // 가끔 쓰는 것은 검색을 열었을 때만. 켜 둔 "사진 글만"은 끌 수 있게 늘 보입니다.
+      if (_info.photoFilter && widget.author == null && (_searching || _photos))
         IconButton(
           tooltip: '사진 글만',
           isSelected: _photos,
@@ -495,7 +493,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           icon: const Icon(Icons.photo_outlined),
           onPressed: _togglePhotos,
         ),
-      if (_notices.isNotEmpty)
+      if (_notices.isNotEmpty && _searching)
         IconButton(
           tooltip: '공지 숨기기',
           isSelected: noticesHidden,
@@ -505,28 +503,35 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
           onPressed: () => hidden.hide(_notices, hidden: !noticesHidden),
         ),
       if (widget.author == null) ...[
-        // 내 게시판에 넣고 빼는 별.
-        ListenableBuilder(
-          listenable: favorites,
-          builder: (context, _) {
-            final on = favorites.contains(widget.board.code);
-            return IconButton(
-              tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
-              icon: Icon(on ? Icons.star : Icons.star_border,
-                  color: on ? colors.primary : null),
-              onPressed: () async {
-                if (!await favorites.toggle(widget.board) && context.mounted) {
-                  toast(context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
-                }
-              },
-            );
-          },
-        ),
+        // 내 게시판에 넣고 빼는 별. 검색을 연 동안에는 위의 두 아이콘에 자리를 내줍니다(작은 폰에서도 이름이 보이게).
+        if (!_searching)
+          ListenableBuilder(
+            listenable: favorites,
+            builder: (context, _) {
+              final on = favorites.contains(widget.board.code);
+              return IconButton(
+                tooltip: on ? '내 게시판에서 빼기' : '내 게시판에 넣기',
+                icon: Icon(on ? Icons.star : Icons.star_border,
+                    color: on ? colors.primary : null),
+                onPressed: () async {
+                  if (!await favorites.toggle(widget.board) &&
+                      context.mounted) {
+                    toast(context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
+                  }
+                },
+              );
+            },
+          ),
         SearchToggle(
           open: _searching,
           onPressed: () =>
               _searching ? _closeSearch() : setState(() => _searching = true),
         ),
+        if (!_searching && widget.session.signedIn)
+          if (_info.canWrite && !_info.oneLine)
+            WriteIcon('글쓰기', onPressed: () => _openOnce(_write))
+          else if (_info.canAsk)
+            WriteIcon('문의', onPressed: () => _openOnce(_ask)),
       ],
     ];
   }
@@ -570,22 +575,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 ),
               ),
       ),
-      floatingActionButton: widget.session.signedIn &&
-              _info.canWrite &&
-              !_info.oneLine &&
-              widget.author == null
-          ? FloatingActionButton(
-              tooltip: '글쓰기',
-              onPressed: () => _openOnce(_write),
-              child: const Icon(Icons.edit),
-            )
-          : widget.session.signedIn && _info.canAsk && widget.author == null
-              ? FloatingActionButton.extended(
-                  onPressed: () => _openOnce(_ask),
-                  icon: const Icon(Icons.edit),
-                  label: const Text('문의'),
-                )
-              : null,
       bottomNavigationBar: widget.session.signedIn &&
               _info.canWriteLine &&
               widget.author == null
@@ -617,7 +606,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     ]),
                   ),
                 )
-          : null,
+          : ShellBar(session: widget.session),
       body: RefreshIndicator(
         onRefresh: () {
           _pulled.value++;

@@ -26,7 +26,8 @@ void main() {
     final session = await sessionWith({}, asked: asked);
     await show(tester, HomeShell(session: session));
     await openRecent(tester);
-    expect(asked.where((a) => a.contains('/recent')), isEmpty);
+    // 첫 화면에 온 글이 화면을 채우지 못하면 한 쪽만 이어 받습니다.
+    expect(asked.where((a) => a.contains('/recent')).length, lessThan(2));
 
     // 첫 화면에 온 글은 1~10, 이어 받은 첫 쪽은 1~20입니다.
     final titles = <String>[];
@@ -98,7 +99,7 @@ void main() {
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('내 정보'));
+    await tester.tap(find.byTooltip('마이페이지'));
     await tester.pumpAndSettle();
     expect(tab(), 4);
     expect(await tester.binding.handlePopRoute(), isTrue);
@@ -180,7 +181,7 @@ void main() {
     expect(find.text('회원 게시판'), findsNothing);
   });
 
-  testWidgets('내 정보에서 로그아웃하면 홈으로 가지 않고 그 자리에 로그인 안내가 나온다', (tester) async {
+  testWidgets('마이페이지에서 로그아웃하면 홈으로 가지 않고 그 자리에 로그인 안내가 나온다', (tester) async {
     phone(tester);
     await show(tester,
         HomeShell(session: await FakeServer().session(), initialTab: 4));

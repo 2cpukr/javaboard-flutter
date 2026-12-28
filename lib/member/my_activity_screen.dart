@@ -185,7 +185,6 @@ class _MyActivityScreenState extends State<MyActivityScreen>
               _ => null,
             },
             header: tab.$1 == 'articles' ? _filters : null,
-            lines: false,
             edited: widget.session.edited,
             emptyText:
                 tab.$1 == 'scraps' && _q.isNotEmpty ? '찾는 스크랩이 없습니다.' : tab.$3,
@@ -204,7 +203,7 @@ class _MyActivityScreenState extends State<MyActivityScreen>
   }
 }
 
-/// 한 줄: 글 제목과 작은 게시판 이름, 오른쪽에 날짜. 내 댓글은 그 아래에 들여 쓴 댓글.
+/// 한 줄: 다른 목록과 같은 두 줄(글 제목, 게시판과 날짜). 내 댓글은 그 아래에 들여 쓴 댓글.
 class _ActivityRow extends StatelessWidget {
   const _ActivityRow(
       {required this.session,
@@ -220,10 +219,9 @@ class _ActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final small = ArticleTile.metaStyle(context);
     final text = row['text'] as String?;
     final article = (row['articleId'] as num).toInt();
-    final comments = (row['comments'] as num?)?.toInt() ?? 0;
+    final state = row['state'] as Map<String, dynamic>?;
     return InkWell(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ArticleScreen(
@@ -233,90 +231,44 @@ class _ActivityRow extends StatelessWidget {
             articleId: article,
             commentId: (row['commentId'] as num?)?.toInt()),
       )),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, onUnscrap == null ? 16 : 4, 0),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(minHeight: text == null ? 44 : 36),
-            child: Row(children: [
-              if (row['state'] case final Map<String, dynamic> state)
-                Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _StateMark(state)),
-              Expanded(
-                  child: Row(children: [
-                Flexible(
-                  child: ReadBuilder(
-                    reads: session.reads,
-                    post: article,
-                    builder: (context, read) => Text('${row['title'] ?? ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: postTitleStyle(
-                            context, PostHeading.textStyle(context),
-                            read: read != null && text == null)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ReadBuilder(
+          reads: session.reads,
+          post: article,
+          builder: (context, read) => ArticleTile(
+            title: '${row['title'] ?? ''}',
+            // 내 댓글에서는 글 제목이 아니라 댓글을 보러 옵니다.
+            read: text == null ? read : null,
+            comments:
+                text == null ? (row['comments'] as num?)?.toInt() ?? 0 : 0,
+            meta: Text('${row['boardName'] ?? ''}  ${row['date'] ?? ''}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            mark: state == null ? null : SmallMark('${state['text']}'),
+            trailing: onUnscrap == null
+                ? null
+                : IconButton(
+                    tooltip: '삭제',
+                    icon: Icon(Icons.delete_outline,
+                        size: 20, color: faintColor(context)),
+                    onPressed: onUnscrap,
                   ),
-                ),
-                if (text == null)
-                  CommentCount(comments, style: theme.textTheme.bodySmall),
-                const SizedBox(width: 8),
-                Text('${row['boardName'] ?? ''}', style: small),
-              ])),
-              const SizedBox(width: 8),
-              Text('${row['date'] ?? ''}',
-                  style: small?.copyWith(color: faintTextColor(context))),
-              if (onUnscrap != null)
-                IconButton(
-                  tooltip: '삭제',
-                  icon: Icon(Icons.delete_outline,
-                      size: 20, color: faintColor(context)),
-                  onPressed: onUnscrap,
-                ),
-            ]),
           ),
-          if (text != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 16, bottom: 10),
-              child: Text(text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            ),
-          if (onRelist != null)
-            TextButton(onPressed: onRelist, child: const Text('다시 올리기')),
-        ]),
-      ),
-    );
-  }
-}
-
-/// 내 글의 거래 상태(판매중, 보류, 완료·미판매). 색은 웹과 같습니다.
-class _StateMark extends StatelessWidget {
-  const _StateMark(this.state);
-
-  final Map<String, dynamic> state;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    final (back, ink) = switch (state['tone']) {
-      'OPEN' when dark => (const Color(0xFF064E3B), const Color(0xFFA7F3D0)),
-      'OPEN' => (const Color(0xFFECFDF5), const Color(0xFF047857)),
-      'PAUSED' when dark => (const Color(0xFF78350F), const Color(0xFFFDE68A)),
-      'PAUSED' => (const Color(0xFFFFFBEB), const Color(0xFF92400E)),
-      _ => (colors.surfaceContainerHighest, colors.onSurfaceVariant),
-    };
-    return Container(
-      constraints: const BoxConstraints(minWidth: 52),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration:
-          BoxDecoration(color: back, borderRadius: BorderRadius.circular(4)),
-      child: Text('${state['text']}',
-          textAlign: TextAlign.center,
-          style:
-              TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink)),
+        ),
+        if (text != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 0, 16, 10),
+            child: Text(text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          ),
+        if (onRelist != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: TextButton(onPressed: onRelist, child: const Text('다시 올리기')),
+          ),
+      ]),
     );
   }
 }

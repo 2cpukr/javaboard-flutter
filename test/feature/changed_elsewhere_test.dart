@@ -135,7 +135,7 @@ void main() {
     bool on(WidgetTester tester, Finder box) =>
         tester.widget<CheckboxListTile>(box).value!;
 
-    /// 내 정보 화면이 앞서 받아 둔 값(마케팅을 알림으로 받음)으로 엽니다.
+    /// 마이페이지 화면이 앞서 받아 둔 값(마케팅을 알림으로 받음)으로 엽니다.
     Future<void> open(WidgetTester tester) async {
       phone(tester);
       await show(
@@ -505,12 +505,10 @@ void main() {
           id: 3);
     });
 
-    testWidgets('첫 화면과 게시판 탭', (tester) async {
+    testWidgets('첫 화면', (tester) async {
       await rename(tester, (session) => HomeShell(session: session),
           '/api/v1/home', '글 제목 1',
           id: 1);
-      await tap(tester, find.byTooltip('게시판'));
-      expect(find.text('새 제목'), findsOneWidget);
     });
 
     testWidgets('내 글', (tester) async {

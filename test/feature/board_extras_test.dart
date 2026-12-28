@@ -34,7 +34,7 @@ void main() {
                 'totalPages': 1,
               },
             })));
-    expect(find.byType(ArticleTile), findsOneWidget);
+    expect(find.byType(NoticeRow), findsOneWidget);
     expect(find.byType(GalleryCard), findsNWidgets(3));
     expect(tester.widget<AuthImage>(find.byType(AuthImage)).url,
         '/api/v1/boards/free/2/files/5/image?size=small',

@@ -177,11 +177,7 @@ class HomeData {
 class HomePosts {
   HomePosts(ApiClient api, Map<String, dynamic> json, {this.last = false})
       : popular = _rows(json['popular']),
-        recent = RecentPosts(api, _rows(json['recent'])),
-        newest = {
-          for (final row in _rows(json['newest']))
-            row['boardCode'] as String: row['article'] as Map<String, dynamic>
-        };
+        recent = RecentPosts(api, _rows(json['recent']));
 
   /// 앱을 껐다 켜기 전에 받은 것이면 true. 새 글이 오면 false가 됩니다.
   bool last;
@@ -189,14 +185,10 @@ class HomePosts {
   final List<Map<String, dynamic>> popular;
   RecentPosts recent;
 
-  /// 게시판 코드 → 그 게시판의 가장 새 글. 글이 없거나 내 글만 보이는 게시판은 없습니다.
-  final Map<String, Map<String, dynamic>> newest;
-
   /// 받아 둔 모든 글.
   Iterable<Map<String, dynamic>> get articles => [
         for (final row in popular.followedBy(recent.rows))
           row['article'] as Map<String, dynamic>,
-        ...newest.values,
       ];
 
   /// [fresh]의 글로 바꿉니다. 같은 목록에 담아 보던 자리가 그대로입니다. 그사이 올라온 글이 많아 보던 글과 이어지지
@@ -205,9 +197,6 @@ class HomePosts {
     popular
       ..clear()
       ..addAll(fresh.popular);
-    newest
-      ..clear()
-      ..addAll(fresh.newest);
     // 지난번 글은 그사이 지워지거나 가려졌을 수 있어, 새로 온 글보다 오래된 것도 남기지 않습니다.
     if (!recent.renew(fresh.recent.rows, keepOlder: !last)) {
       recent = fresh.recent;

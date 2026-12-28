@@ -213,7 +213,7 @@ void main() {
     expect(htmlToText('<p>안녕 &amp; <b>반가워</b></p><p>둘째</p>'), '안녕 & 반가워\n둘째');
   });
 
-  testWidgets('내 정보: 자기소개와 아이콘은 켠 것만 보이고, 둘 다 끄면(404) 메뉴도 없다', (tester) async {
+  testWidgets('마이페이지: 자기소개와 아이콘은 켠 것만 보이고, 둘 다 끄면(404) 메뉴도 없다', (tester) async {
     for (final (bio, icon) in [
       (true, true),
       (true, false),

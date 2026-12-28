@@ -26,7 +26,7 @@ void main() {
     await tester.see(find.text('javaboard'));
 
     // 가입하면 바로 로그인됩니다.
-    await tester.tapOn(find.byTooltip('내 정보'));
+    await tester.tapOn(find.byTooltip('마이페이지'));
     await tester.tapOn(find.widgetWithText(FilledButton, '로그인'));
     await tester.tapOn(find.text('회원가입'));
     // 틀리게 쓴 것은 보내기 전에 앱이 서버의 규칙으로 알립니다.
@@ -62,7 +62,7 @@ void main() {
     // 앱을 새로 켜도 로그인이 남아 있습니다(토큰은 폰의 안전한 저장소에).
     await tester.pumpWidget(const SizedBox());
     await app.main();
-    await tester.tapOn(find.byTooltip('내 정보'));
+    await tester.tapOn(find.byTooltip('마이페이지'));
     await tester.tapOn(find.text('로그아웃'), scroll: true);
 
     // 비밀번호가 틀리면 못 들어가고, 맞으면 들어갑니다.
