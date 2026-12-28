@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'analytics/screen_analytics.dart';
 import 'api/api_client.dart';
 import 'api/app_version.dart';
 import 'api/token_store.dart';
@@ -50,6 +51,9 @@ Future<void> runJavaboard(
   session.start();
   if (FirebasePush.of(config.push) case final device?) {
     session.push = PushAlerts(session, device)..start();
+  }
+  if (config.analytics case final analytics?) {
+    session.screens = ScreenCounts(session, analytics)..start();
   }
   runApp(JavaboardApp(session: session, config: config));
 }
