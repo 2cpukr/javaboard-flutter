@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
-import 'package:javaboard_app/board/skin_panel.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/upload_toast.dart';
@@ -86,8 +85,7 @@ void main() {
         sent, ['POST /api/v1/boards/qna/articles/12/answer {"commentId":5}']);
   });
 
-  testWidgets('질문답변: 기간이 지난 질문은 채택하기 전에 포인트가 없다고 알리고, 지우기 전에 돌려받는 점수를 알린다',
-      (tester) async {
+  testWidgets('질문답변: 기간이 지난 질문은 채택하기 전에 포인트가 없다고 알린다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(
@@ -119,9 +117,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('포인트는 지급되지 않습니다.'), findsOneWidget);
     expect(sent, isEmpty);
-    expect(SkinPanel.asked('이 글을 삭제할까요?', '채택 포인트 300점 중 270점을 돌려받습니다.'),
-        '이 글을 삭제할까요? 채택 포인트 300점 중 270점을 돌려받습니다.');
-    expect(SkinPanel.asked('이 글을 삭제할까요?', null), '이 글을 삭제할까요?');
   });
 
   testWidgets('질문답변: 채택된 답변을 질문 아래에도 보이고, 댓글은 제자리에 표시와 함께 있다', (tester) async {
@@ -306,13 +301,47 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, '완료'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('되돌릴 수 없습니다'), findsOneWidget);
+    expect(find.textContaining('비밀글이 되어'), findsOneWidget);
+    expect(find.textContaining('돌려받'), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '완료'));
     await tester.pumpAndSettle();
     expect(sent, [
       'PUT /api/v1/boards/market/articles/12/market-status {"status":"HOLD"}',
       'PUT /api/v1/boards/market/articles/12/market-status {"status":"SOLD"}',
     ]);
+  });
+
+  testWidgets('장터: 끝난 글은 판매중으로 되돌리고, 다시 올려서 닫힌 글은 되돌리지 못한다', (tester) async {
+    phone(tester, size: const Size(800, 4000));
+    final sent = <String>[];
+    var trade = <String, Object?>{
+      'status': 'SOLD',
+      'seller': true,
+      'reopens': true
+    };
+    final session = await _session(sent, (_) => _article({'trade': trade}));
+    Future<void> open() async {
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'market',
+              articleId: 12)));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.tap(find.text('판매중으로 되돌리기'));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      'PUT /api/v1/boards/market/articles/12/market-status {"status":"SELLING"}',
+    ]);
+
+    trade = {'status': 'RELISTED', 'seller': true, 'reopens': false};
+    await open();
+    expect(find.text('다시 올림'), findsOneWidget);
+    expect(find.text('판매중으로 되돌리기'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, '보류'), findsNothing);
   });
 
   testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {

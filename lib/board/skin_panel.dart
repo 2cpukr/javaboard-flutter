@@ -28,18 +28,22 @@ class SkinPanel extends StatelessWidget {
   final bool manage;
   final VoidCallback onChanged;
 
-  /// 끝난 거래의 "다시 올리기"를 눌렀을 때(판매자).
+  /// "다시 올리기"를 눌렀을 때(판매자). 지금 되는지는 서버가 정합니다.
   final Future<Object?> Function()? onRelist;
 
   /// 다시 올린 글을 열 때.
   final void Function(int articleId)? onOpen;
 
+  /// 고를 수 있는 거래 상태.
   static const marketLabels = {
     'SELLING': '판매중',
     'HOLD': '보류',
     'SOLD': '완료',
     'UNSOLD': '미판매',
   };
+
+  /// 판매 중에 다시 올려서 닫힌 글의 상태. 고르는 것이 아닙니다.
+  static const relisted = 'RELISTED';
 
   /// 이 글의 질문을 쓴 회원이 아직 채택하지 않았는지(댓글에 채택 버튼을 둠).
   static bool canChoose(Map<String, dynamic> skin) {
@@ -69,9 +73,7 @@ class SkinPanel extends StatelessWidget {
       ((skin['question'] as Map?)?['chosenId'] as num?)?.toInt();
 
   /// 거래를 마감하기 전에 묻는 말(웹과 같음).
-  static String _closing(int? refund) =>
-      '거래를 마감할까요? 글이 비밀글이 되어 글쓴이와 댓글을 단 회원만 볼 수 있고, 되돌릴 수 없습니다.'
-      '${(refund ?? 0) > 0 ? ' 글쓰기 포인트 중 $refund점을 돌려받습니다.' : ''}';
+  static const _closing = '거래를 마감할까요? 글이 비밀글이 되어 글쓴이와 댓글을 단 회원만 볼 수 있습니다.';
 
   Future<void> _run(BuildContext context, Future<Object?> Function() call,
       String done) async {
@@ -92,13 +94,15 @@ class SkinPanel extends StatelessWidget {
     final children = <Widget>[];
     if (trade != null) {
       final status = '${trade['status']}';
-      final closed = status == 'SOLD' || status == 'UNSOLD';
+      final closed =
+          status == 'SOLD' || status == 'UNSOLD' || status == relisted;
       final owner = trade['seller'] == true || manage;
       children.add(Row(children: [
         const Icon(Icons.storefront_outlined),
         const SizedBox(width: 8),
         const Expanded(child: Text('거래 상태')),
-        _Badge(marketLabels[status] ?? status, strong: !closed),
+        _Badge(status == relisted ? '다시 올림' : marketLabels[status] ?? status,
+            strong: !closed),
       ]));
       if (owner && !closed) {
         children.add(Wrap(spacing: 8, children: [
@@ -108,9 +112,7 @@ class SkinPanel extends StatelessWidget {
                 final label = marketLabels[next]!;
                 final last = next == 'SOLD' || next == 'UNSOLD';
                 if (last &&
-                    !await confirm(
-                        context, _closing((trade['refund'] as num?)?.toInt()),
-                        action: label)) {
+                    !await confirm(context, _closing, action: label)) {
                   return;
                 }
                 if (!context.mounted) return;
@@ -123,6 +125,15 @@ class SkinPanel extends StatelessWidget {
               child: Text(marketLabels[next]!),
             ),
         ]));
+      }
+      if (owner && trade['reopens'] == true) {
+        children.add(OutlinedButton(
+          onPressed: () => _run(
+              context,
+              () => api.put('$articlePath/market-status', {'status': 'SELLING'}),
+              '거래 상태를 "판매중"(으)로 바꿨습니다.'),
+          child: const Text('판매중으로 되돌리기'),
+        ));
       }
     }
     if (trade != null) {
