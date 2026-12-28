@@ -1,5 +1,6 @@
 import '../api/api_client.dart';
 import '../widgets/linked_text.dart';
+import 'article_models.dart';
 
 /// 아직 쓸 수 없는 까닭과 언제부터 쓸 수 있는지(서버의 작성 제한).
 class WriteWait {
@@ -79,6 +80,7 @@ class BoardInfo {
     this.canReply = false,
     this.secretChoice = false,
     this.secretComments = false,
+    this.secretCommentsShared = false,
     this.reports = false,
     this.skin = '',
     this.fields = const [],
@@ -108,6 +110,7 @@ class BoardInfo {
       secretChoice: board['secretMode'] == 'OPTIONAL',
       secretComments:
           board['secretMode'] == 'OPTIONAL' && board['listScope'] == 'ALL',
+      secretCommentsShared: board['secretCommentsShared'] == true,
       reports: board['reports'] == true,
       skin: (json['skin'] as String?) ?? '',
       fields:
@@ -181,6 +184,20 @@ class BoardInfo {
 
   /// 댓글 쓴 사람이 비밀 댓글을 고를 수 있는 게시판.
   final bool secretComments;
+
+  /// 새 비밀 댓글을 글쓴이와 답글 받는 사람도 보는 게시판(서버 javaboard 0.6.78부터).
+  final bool secretCommentsShared;
+
+  /// 지금 쓰는 비밀 댓글을 볼 사람(웹과 같은 글). [ownPost]는 내 글, [to]는 답글을 받는 댓글.
+  String secretReaders({required bool ownPost, Comment? to}) {
+    final others = [
+      if (secretCommentsShared) ...[
+        if (!ownPost) '글쓴이',
+        if (to != null && !to.mine && !to.byWriter) '${to.author.name}님',
+      ],
+    ];
+    return '나와 ${[...others, '관리자'].join(', ')}만 봅니다';
+  }
 
   /// 신고를 쓰는 게시판.
   final bool reports;

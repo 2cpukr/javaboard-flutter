@@ -29,6 +29,8 @@ class CommentBox extends StatefulWidget {
     this.replyTo,
     this.editing,
     this.secretChoice = false,
+    this.secretReplies = false,
+    this.secretReaders,
     this.maxLength = 0,
     this.photos = false,
     this.videos = false,
@@ -49,6 +51,12 @@ class CommentBox extends StatefulWidget {
 
   /// 비밀 댓글을 고를 수 있는 게시판.
   final bool secretChoice;
+
+  /// 비밀 댓글에 다는 답글은 비밀글로 시작합니다(답글을 받는 사람도 보는 게시판).
+  final bool secretReplies;
+
+  /// 비밀글로 켰을 때 빈 칸에 보일, 볼 사람(예: "나와 글쓴이, 관리자만 봅니다").
+  final String? secretReaders;
 
   /// 댓글 최대 글자 수(0이면 세지 않음).
   final int maxLength;
@@ -85,6 +93,22 @@ class _CommentBoxState extends State<CommentBox> {
     super.initState();
     for (final field in [_text, _video, widget.focusNode]) {
       field.addListener(_changed);
+    }
+  }
+
+  /// 비밀 댓글의 답글이라 저절로 켠 비밀글. 답글을 그만두거나 보내면 도로 끕니다.
+  bool _secretForReply = false;
+
+  @override
+  void didUpdateWidget(CommentBox old) {
+    super.didUpdateWidget(old);
+    if (widget.replyTo?.id == old.replyTo?.id) return;
+    if (_secretForReply) _secret = _secretForReply = false;
+    if (widget.secretChoice &&
+        widget.secretReplies &&
+        !_secret &&
+        (widget.replyTo?.secret ?? false)) {
+      _secret = _secretForReply = true;
     }
   }
 
@@ -193,7 +217,10 @@ class _CommentBoxState extends State<CommentBox> {
           isSelected: _secret,
           icon: const Icon(Icons.lock_open_outlined),
           selectedIcon: const Icon(Icons.lock),
-          onPressed: () => setState(() => _secret = !_secret),
+          onPressed: () => setState(() {
+            _secret = !_secret;
+            _secretForReply = false;
+          }),
         ),
     ];
     final send = IconButton(
@@ -276,7 +303,9 @@ class _CommentBoxState extends State<CommentBox> {
                       minLines: 1,
                       maxLines: 5,
                       decoration: InputDecoration(
-                        hintText: '댓글을 입력하세요',
+                        hintText: _secret && widget.secretReaders != null
+                            ? widget.secretReaders
+                            : '댓글을 입력하세요',
                         border: InputBorder.none,
                         // 한도의 90%부터 글자 수를 보여 줍니다(웹과 같음).
                         counterText: widget.maxLength > 0 &&

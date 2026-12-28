@@ -126,6 +126,9 @@ class FakeServer {
 
   final String title;
   int comments;
+
+  /// 비밀 댓글의 번호(이 회원에게는 보임).
+  final secretComments = <int>{};
   final int commentsPerPage;
 
   /// 앱이 쓴 댓글의 번호(내 댓글).
@@ -248,6 +251,7 @@ class FakeServer {
         'content': '댓글 내용 $id',
         'canReply': true,
         'byWriter': id == 1,
+        'secret': secretComments.contains(id),
         'mine': _mine.contains(id),
       };
 

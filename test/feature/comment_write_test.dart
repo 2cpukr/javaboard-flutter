@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/board_models.dart';
 
 import '../support/fake_server.dart';
 
@@ -13,14 +14,18 @@ void main() {
 
   /// 글 하나를 앞 화면 위에 엽니다(뒤로 갈 곳이 있게).
   Future<FakeServer> open(WidgetTester tester,
-      {int comments = 3, Map<String, Object?> answers = const {}}) async {
+      {int comments = 3,
+      bool secretShared = false,
+      Map<String, Object?> answers = const {}}) async {
     phone(tester);
-    final server = FakeServer(comments: comments, commentsPerPage: 50);
+    final server = FakeServer(comments: comments, commentsPerPage: 50)
+      ..secretComments.add(2);
     final session = await sessionWith({
       'GET /api/v1/boards/free': {
         'board': {
           'secretMode': 'OPTIONAL',
           'listScope': 'ALL',
+          'secretCommentsShared': secretShared,
           'commentPhotos': true,
           'commentVideos': true
         },
@@ -187,5 +192,49 @@ void main() {
       expect(tester.getTopLeft(find.byTooltip(icon)).dy,
           greaterThanOrEqualTo(tester.getBottomLeft(box).dy));
     }
+  });
+
+  Future<void> reply(WidgetTester tester, int at) async {
+    await tester.ensureVisible(find.byTooltip('답글').at(at));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('답글').at(at));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('비밀 댓글을 글쓴이도 보는 게시판은 볼 사람을 알리고, 비밀 댓글의 답글은 비밀글로 시작한다',
+      (tester) async {
+    await open(tester, secretShared: true);
+    expect(find.text('댓글을 입력하세요'), findsOneWidget);
+    await tester.tap(find.byTooltip('비밀글로 쓰기'));
+    await tester.pump();
+    expect(find.text('나와 관리자만 봅니다'), findsOneWidget, reason: '내 글');
+    await tester.tap(find.byTooltip('비밀글 끄기'));
+    await tester.pump();
+
+    await reply(tester, 1);
+    expect(find.byTooltip('비밀글 끄기'), findsOneWidget);
+    expect(find.text('나와 회원2님, 관리자만 봅니다'), findsOneWidget);
+    // 보통 댓글의 답글로 바꾸거나 그만두면 도로 꺼집니다.
+    await reply(tester, 2);
+    expect(find.byTooltip('비밀글로 쓰기'), findsOneWidget);
+    await reply(tester, 1);
+    await tester.tap(find.byTooltip('취소'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('비밀글로 쓰기'), findsOneWidget);
+  });
+
+  test('남의 글에서는 글쓴이도 본다고 알린다', () {
+    const shared = BoardInfo(secretCommentsShared: true);
+    expect(shared.secretReaders(ownPost: false), '나와 글쓴이, 관리자만 봅니다');
+    expect(shared.secretReaders(ownPost: true), '나와 관리자만 봅니다');
+    expect(const BoardInfo().secretReaders(ownPost: false), '나와 관리자만 봅니다');
+  });
+
+  testWidgets('댓글 쓴 사람만 보는 게시판은 비밀 댓글의 답글도 보통 댓글로 시작한다', (tester) async {
+    await open(tester);
+    await reply(tester, 1);
+    await tester.tap(find.byTooltip('비밀글로 쓰기'));
+    await tester.pump();
+    expect(find.text('나와 관리자만 봅니다'), findsOneWidget);
   });
 }
