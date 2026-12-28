@@ -9,6 +9,7 @@ import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/api/token_store.dart';
 import 'package:javaboard_app/auth/session.dart';
 import 'package:javaboard_app/home/home_shell.dart';
+import 'package:javaboard_app/notification/notification_settings_screen.dart';
 import 'package:javaboard_app/notification/push_alerts.dart';
 import 'package:javaboard_app/notification/push_config.dart';
 import 'package:javaboard_app/notification/push_device.dart';
@@ -53,6 +54,7 @@ void main() {
   late _FakePhone phone;
   var available = true;
   var enabled = true;
+  List<Map<String, Object?>>? kinds;
 
   /// 주면 켜져 있는지 묻는 답이 이때까지 늦게 옵니다(값은 물은 때의 것).
   Completer<void>? slow;
@@ -63,6 +65,20 @@ void main() {
     phone = _FakePhone();
     available = true;
     enabled = true;
+    kinds = [
+      for (final (id, label) in [
+        ('COMMENTS', '글과 댓글'),
+        ('SITE_NEWS', '사이트 소식'),
+        ('AI_APPS', 'AI 앱')
+      ])
+        {
+          'id': id,
+          'label': label,
+          'description': '',
+          'on': true,
+          'choosable': id != 'AI_APPS'
+        }
+    ];
   });
 
   Future<Session> open({bool signedIn = true}) async {
@@ -98,6 +114,7 @@ void main() {
                 'articleId': 12,
               }),
             '/api/v1/boards' => json(const []),
+            '/api/v1/me/push/groups' when kinds != null => json(kinds!),
             _ when request.method == 'GET' => json(const {'detail': '없음'}, 404),
             _ => http.Response('', 204),
           };
@@ -164,14 +181,46 @@ void main() {
     expect(find.text('푸시 알림'), findsNothing);
   });
 
+  testWidgets('알림 설정에서 종류를 하나씩 켜고 끈다. 끌 수 없는 것은 움직이지 않는다', (tester) async {
+    final session = (await tester.runAsync(open))!;
+    await tester.pumpWidget(
+        MaterialApp(home: HomeShell(session: session, initialTab: 4)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('알림 설정'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SwitchListTile, '푸시 알림'), findsOneWidget);
+    await tester.tap(find.text('사이트 소식'));
+    await tester.pumpAndSettle();
+    expect(sent.last, 'PUT /api/v1/me/push/groups/SITE_NEWS {"enabled":false}');
+    bool on(String label) => tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, label))
+        .value;
+    expect(on('사이트 소식'), isFalse);
+    expect(on('글과 댓글'), isTrue);
+    final count = sent.length;
+    await tester.tap(find.text('AI 앱 (끌 수 없음)'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(count));
+  });
+
+  testWidgets('종류를 고를 수 없는 옛 서버에서는 푸시 스위치만 보인다', (tester) async {
+    kinds = null;
+    final session = (await tester.runAsync(open))!;
+    await tester.pumpWidget(MaterialApp(
+        home:
+            NotificationSettingsScreen(api: session.api, push: session.push!)));
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsOneWidget);
+    expect(find.text('알려 줄 종류'), findsNothing);
+  });
+
   testWidgets('웹이나 다른 폰에서 켜고 끈 것은, 앱으로 돌아오거나 내 정보를 다시 열면 스위치에 보인다',
       (tester) async {
     final session = (await tester.runAsync(open))!;
     await tester.pumpWidget(
         MaterialApp(home: HomeShell(session: session, initialTab: 4)));
     await tester.pumpAndSettle();
-    bool on() =>
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value;
+    bool on() => session.push!.enabled;
     expect(on(), isTrue);
 
     await leaveApp(tester);
