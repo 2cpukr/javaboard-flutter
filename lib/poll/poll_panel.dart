@@ -110,14 +110,17 @@ class _PollPanelState extends State<PollPanel> {
       if (_poll['canClose'] == true) _manageButton(theme, '지금 마감', _close),
       if (_poll['canDelete'] == true) _manageButton(theme, '투표 삭제', _delete),
     ];
+    final voters = _poll['voters'] ?? 0;
+    final facts = [
+      '${_poll['stateLine'] ?? _poll['stateLabel'] ?? ''}',
+      if (max > 1) '최대 $max개 선택',
+    ];
     return PanelBox(
       framed: false,
       title: '${_poll['title'] ?? '투표'}',
-      state: [
-        '${_poll['stateLine'] ?? _poll['stateLabel'] ?? ''}',
-        if (max > 1) '최대 $max개 선택',
-        '${_poll['voters'] ?? 0}명 참여',
-      ].join('   '),
+      // 참여 인원은 숫자만 보입니다(사용자 결정 2026-12-29).
+      state: [...facts, '$voters'].join('   '),
+      spokenState: [...facts, '$voters명 참여'].join(', '),
       note: '${_poll['about'] ?? ''}',
       children: [
         const SizedBox(height: 4),
