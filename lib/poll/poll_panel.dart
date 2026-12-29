@@ -66,7 +66,8 @@ class _PollPanelState extends State<PollPanel> {
         toast(context, '${json['message'] ?? ''}');
       });
 
-  Future<void> _delete() => _manage('투표를 삭제할까요? 되돌릴 수 없습니다.', '삭제', () async {
+  Future<void> _delete() =>
+      _manage('투표를 삭제할까요? 되돌릴 수 없고, 올린 글에는 투표를 다시 넣을 수 없습니다.', '삭제', () async {
         await widget.api.delete('${widget.articlePath}/poll');
         widget.onGone?.call();
       });

@@ -10,6 +10,7 @@ import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
+import 'package:javaboard_app/widgets/form_parts.dart';
 
 import '../support/fake_server.dart' show json, phone, signedIn;
 
@@ -85,6 +86,78 @@ void main() {
     expect(jsonDecode(sent!.body),
         {'title': '새 글', 'content': '안녕하세요', 'secret': true});
     expect(result, 77);
+  });
+
+  testWidgets('글쓰기: 투표를 넣어 제목 아래에서 고치고 빼고, 글과 함께 보낸다', (tester) async {
+    phone(tester);
+    http.Request? sent;
+    final session = await signedIn((req) async {
+      sent = req;
+      return json({'id': 77}, 201);
+    });
+    Future<void> write(Map<String, dynamic> board,
+        {ArticleDetail? editing}) async {
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleWriteScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'free',
+              editing: editing,
+              board: BoardInfo.from(board))));
+      await tester.pumpAndSettle();
+    }
+
+    final polls = {
+      ..._board,
+      'board': {'secretMode': 'NONE', 'listScope': 'ALL', 'polls': true},
+    };
+    await write(_board);
+    expect(find.byTooltip('투표'), findsNothing);
+    await write(polls, editing: ArticleDetail.from(_article(mine: true)));
+    expect(find.byTooltip('투표'), findsNothing, reason: '올린 글에는 새로 못 넣음');
+
+    await write(polls);
+    await tester.enterText(find.byType(TextField).first, '모임');
+    await tester.enterText(find.byType(TextField).last, '골라 주세요');
+    await tester.pump();
+    await tester.tap(find.byTooltip('투표'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '어디서 볼까요?');
+    tester
+        .widget<DateTimeField>(find
+            .byWidgetPredicate((w) => w is DateTimeField && w.label == '마감 일시'))
+        .controller
+        .text = '2030-01-02T18:30';
+    for (final (at, option) in ['용산', '판교'].indexed) {
+      final box = find.widgetWithText(TextField, '항목 ${at + 1}');
+      await tester.ensureVisible(box);
+      await tester.enterText(box, option);
+    }
+    await tester.tap(find.text('넣기'));
+    await tester.pumpAndSettle();
+    expect(find.text('어디서 볼까요?'), findsOneWidget);
+    expect(find.text('항목 2개'), findsOneWidget);
+    expect(find.byTooltip('투표'), findsNothing, reason: '한 글에 하나');
+    expect(sent, isNull);
+
+    // 누르면 고칩니다.
+    await tester.tap(find.text('어디서 볼까요?'));
+    await tester.pumpAndSettle();
+    expect(find.text('용산'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '어디가 좋을까요?');
+    await tester.tap(find.text('넣기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
+    await tester.pumpAndSettle();
+    expect(sent!.url.path, '/api/v1/boards/free/articles');
+    expect((jsonDecode(sent!.body) as Map)['poll'], {
+      'title': '어디가 좋을까요?',
+      'startsAt': '',
+      'endsAt': '2030-01-02T18:30',
+      'options': ['용산', '판교'],
+      'multiple': false,
+      'resultVisibility': 'AFTER_VOTE',
+    });
   });
 
   testWidgets('글쓰기: 쓰던 글이 있으면 뒤로 가기 전에 묻고, 없으면 그냥 나간다', (tester) async {
