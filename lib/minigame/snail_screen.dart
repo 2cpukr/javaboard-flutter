@@ -9,6 +9,7 @@ import '../auth/session.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/submitting.dart';
 import 'game_models.dart';
+import 'game_ranking.dart';
 
 /// 달팽이 경주(웹 /games/snail과 같은 규칙): 달팽이 한 마리를 골라 포인트를 걸면
 /// 서버가 순위를 정해 돌려주고(POST /api/v1/games/snail), 앱은 그 순위대로 달리는 모습만 보여 줍니다.
@@ -29,7 +30,11 @@ class _SnailScreenState extends State<SnailScreen>
   late final Random _random = widget.random ?? Random();
   late final AnimationController _run = AnimationController(vsync: this)
     ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) setState(() {});
+      if (status == AnimationStatus.completed) {
+        setState(() {});
+        // 달리는 동안 순위가 먼저 결과를 알려 주지 않게, 다 들어온 뒤에 읽습니다.
+        _loadRanking();
+      }
     });
 
   SnailRules? _rules;
@@ -39,6 +44,9 @@ class _SnailScreenState extends State<SnailScreen>
   String? _error;
   bool _sending = false;
   SnailRace? _race;
+
+  /// 게임 순위. 로그인 전이거나 순위가 없는 옛 서버면 null(상자 없음).
+  Map<String, dynamic>? _ranking;
 
   /// 달팽이 번호 → 결승선까지 걸리는 시간(ms)과 중간 지점(0..1).
   Map<int, ({int duration, List<double> points})> _paces = const {};
@@ -68,7 +76,19 @@ class _SnailScreenState extends State<SnailScreen>
       });
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
+      return;
     }
+    _loadRanking();
+  }
+
+  /// 못 읽으면 보던 순위를 그대로 둡니다(게임은 순위 없이도 됨).
+  Future<void> _loadRanking() async {
+    if (!widget.session.signedIn) return;
+    try {
+      final json = await widget.session.api.get('/api/v1/games/snail/ranking')
+          as Map<String, dynamic>;
+      if (mounted) setState(() => _ranking = json);
+    } catch (_) {}
   }
 
   bool get _running => _run.isAnimating;
@@ -183,6 +203,8 @@ class _SnailScreenState extends State<SnailScreen>
         ]),
         _box(context, '달팽이를 고르고 포인트 걸기', _betForm(context, rules),
             note: rules.canPlay ? '남은 판 ${rules.left}' : null),
+        if (_ranking != null)
+          GameRanking(ranking: _ranking!, session: widget.session),
         _box(context, '게임 방법', [
           for (final line in _ruleLines(rules))
             Padding(
