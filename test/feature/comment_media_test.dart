@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/comment_box.dart';
 import 'package:javaboard_app/board/comment_media.dart';
+import 'package:javaboard_app/board/comment_row.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
 
@@ -86,7 +88,8 @@ void main() {
     });
   });
 
-  testWidgets('댓글 칸: 사진·동영상을 켜지 않은 게시판과 댓글 수정에는 아이콘이 없다', (tester) async {
+  testWidgets('댓글 칸: 사진·동영상을 켜지 않은 게시판에는 아이콘이 없고, 수정할 때는 동영상 아이콘이 없다',
+      (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Column(children: [
@@ -96,7 +99,6 @@ void main() {
               onCancel: () {}),
           CommentBox(
               focusNode: FocusNode(),
-              photos: true,
               videos: true,
               editing: const Comment(
                   id: 1,
@@ -143,6 +145,116 @@ void main() {
     expect(media?.photo?.name, 'a.png');
     expect(media?.videoUrl, isNull);
     expect(find.text('사진 1장'), findsNothing);
+  });
+
+  /// 사진 댓글 하나를 고치는 칸을 엽니다. 저장하는 요청은 [saved]에 남깁니다.
+  Future<void> openEdit(WidgetTester tester, List<http.Request> saved,
+      {bool photos = true, Map<String, dynamic>? video}) async {
+    final session = await signedIn((req) async {
+      if (req.url.path.contains('/comment-images/')) {
+        return http.Response.bytes(pngPhoto, 200);
+      }
+      if (req.method == 'PUT') saved.add(req);
+      return json(_article([
+        {
+          'id': 1,
+          'author': '나',
+          'writtenAt': '12-21',
+          'content': '사진 댓글',
+          'mine': true,
+          if (video == null) 'imageId': 5 else 'video': video,
+        },
+      ]));
+    });
+    await tester.pumpWidget(MaterialApp(
+      home: ArticleScreen(
+          session: session,
+          boardCode: 'free',
+          articleId: 12,
+          board: _board(photos: photos)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(CommentRow),
+        matching: find.byWidgetPredicate((w) => w is PopupMenuButton)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('수정').last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('댓글 수정: 있던 사진은 ✕로만 지우고, 지우면 사진 아이콘이 나온다', (tester) async {
+    final saved = <http.Request>[];
+    await openEdit(tester, saved);
+    expect(find.text('사진 1장'), findsOneWidget);
+    expect(find.byTooltip('사진 넣기'), findsNothing);
+    await tester.tap(find.byTooltip('사진 삭제'));
+    await tester.pumpAndSettle();
+    expect(find.text('사진 1장'), findsNothing);
+    expect(find.byTooltip('사진 넣기'), findsOneWidget);
+    // 저장하기 전에는 지우지 않습니다.
+    expect(saved, isEmpty);
+    await tester.tap(find.byTooltip('수정').last);
+    await tester.pumpAndSettle();
+    expect(jsonDecode(saved.single.body),
+        {'content': '사진 댓글', 'secret': false, 'removePhoto': true});
+  });
+
+  testWidgets('댓글 수정: 사진을 건드리지 않으면 사진 이야기를 보내지 않는다', (tester) async {
+    final saved = <http.Request>[];
+    await openEdit(tester, saved);
+    await tester.enterText(find.byType(TextField), '고친 댓글');
+    await tester.pump();
+    await tester.tap(find.byTooltip('수정').last);
+    await tester.pumpAndSettle();
+    expect(
+        jsonDecode(saved.single.body), {'content': '고친 댓글', 'secret': false});
+  });
+
+  testWidgets('댓글 수정: 사진을 끈 게시판에서는 지우기만, 동영상 댓글에는 사진을 못 넣는다', (tester) async {
+    await openEdit(tester, [], photos: false);
+    await tester.tap(find.byTooltip('사진 삭제'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('사진 넣기'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await openEdit(tester, [], video: _youtube);
+    expect(find.byTooltip('사진 삭제'), findsNothing);
+    expect(find.byTooltip('사진 넣기'), findsNothing);
+  });
+
+  testWidgets('댓글 수정: 지우고 다시 고른 사진을 함께 보낸다', (tester) async {
+    CommentMedia? media;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CommentBox(
+          focusNode: FocusNode(),
+          photos: true,
+          editing: const Comment(
+              id: 1,
+              reply: false,
+              deleted: false,
+              hidden: false,
+              author: Author(name: '나'),
+              writtenAt: '',
+              content: '사진 댓글',
+              imageId: 5),
+          editingPhoto: const SizedBox(),
+          pickPhoto: () async => UploadFile('b.png', pngPhoto),
+          onSend: (_, __, m) async => media = m,
+          onCancel: () {},
+        ),
+      ),
+    ));
+    await tester.tap(find.byTooltip('사진 삭제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('사진 넣기'));
+    await tester.pumpAndSettle();
+    expect(find.text('사진 1장'), findsOneWidget);
+    expect(find.byTooltip('사진 넣기'), findsNothing);
+    await tester.tap(find.byTooltip('수정'));
+    await tester.pumpAndSettle();
+    expect(media?.photo?.name, 'b.png');
+    expect(media?.removePhoto, isTrue);
   });
 
   testWidgets('댓글: 사진은 작은 사진으로, 동영상은 누르면 댓글 안에서 재생하고 원래 주소 링크', (tester) async {
