@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:javaboard_app/auth/find_account_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/comment_box.dart';
+import 'package:javaboard_app/board/comment_row.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
@@ -360,10 +362,13 @@ void main() {
     expect(find.text('자료.pdf'), findsOneWidget);
     expect(find.text('첨부 파일 1'), findsOneWidget);
 
+    // 자주 쓰는 답글과 수정은 아이콘으로 바로, 나머지는 메뉴 안에(웹의 글 아래 줄과 같음).
+    expect(find.byTooltip('답글'), findsOneWidget);
+    expect(find.byTooltip('수정'), findsOneWidget);
     await tester.tap(find.byTooltip('글 메뉴'));
     await tester.pumpAndSettle();
-    expect(find.text('답글'), findsOneWidget);
-    expect(find.text('수정'), findsOneWidget);
+    expect(find.text('답글'), findsNothing);
+    expect(find.text('수정'), findsNothing);
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));
@@ -462,7 +467,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
     // 남의 댓글에는 답글 아이콘만, 내 댓글에는 ⋮ 메뉴(수정·삭제).
-    expect(find.byTooltip('답글'), findsOneWidget);
+    final reply = find.descendant(
+        of: find.byType(CommentRow), matching: find.byTooltip('답글'));
+    expect(reply, findsOneWidget);
     expect(find.byTooltip('댓글 메뉴'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '새 댓글');
@@ -475,7 +482,7 @@ void main() {
     expect(jsonDecode(sent.last.split(' ').sublist(2).join(' ')),
         {'content': '새 댓글', 'secret': true});
 
-    await tester.tap(find.byTooltip('답글'));
+    await tester.tap(reply);
     await tester.pumpAndSettle();
     expect(find.text('남님에게 답글'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '답글입니다');
@@ -491,7 +498,8 @@ void main() {
     expect(find.text('댓글 수정'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '고친 댓글');
     await tester.pump();
-    await tester.tap(find.byTooltip('수정'));
+    await tester.tap(find.descendant(
+        of: find.byType(CommentBox), matching: find.byTooltip('수정')));
     await tester.pumpAndSettle();
     expect(sent.last,
         startsWith('PUT /api/v1/boards/free/articles/12/comments/2'));

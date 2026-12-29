@@ -79,8 +79,7 @@ void main() {
     await tester.tapOn(find.byTooltip('게시판'));
     await tester.tapOn(find.text('앱 시험 게시판'));
     await tester.tapOn(find.text(title));
-    await tester.tapOn(find.byTooltip('글 메뉴'));
-    await tester.tapOn(find.text('수정'));
+    await tester.tapOn(find.byTooltip('수정'));
     await tester.type('내용', '고쳐 쓴 본문입니다.');
     await tester.tapOn(find.text('수정'));
     await tester.see(find.text('고쳐 쓴 본문입니다.'));

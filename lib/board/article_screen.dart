@@ -44,7 +44,7 @@ import 'written_at.dart';
 
 /// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
 /// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
-/// 수정·삭제, 답글을 쓸 수 있으면 답글 메뉴가 나옵니다. 로그인하지 않았으면 로그인해야 되는 것을
+/// 수정·삭제, 답글을 쓸 수 있으면 답글이 나옵니다(답글과 수정은 위 막대의 아이콘). 로그인하지 않았으면 로그인해야 되는 것을
 /// 그 자리에 알립니다. 글을 지우면 true를 돌려줍니다.
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
@@ -613,15 +613,25 @@ class _ArticleScreenState extends State<ArticleScreen> {
               icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),
               onPressed: _scrap,
             ),
+          // 자주 쓰는 답글과 수정은 웹의 글 아래 줄처럼 아이콘으로, 나머지는 메뉴 안에.
           if (article != null &&
-              ((article.canReply && (_board?.canReply ?? false)) ||
-                  article.mine ||
-                  _canReport))
+              article.canReply &&
+              (_board?.canReply ?? false))
+            IconButton(
+              tooltip: '답글',
+              icon: const Icon(Icons.reply),
+              onPressed: () => _write(replyTo: article.id),
+            ),
+          if (article != null && article.mine)
+            IconButton(
+              tooltip: '수정',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _editArticle,
+            ),
+          if (article != null && (article.mine || _canReport))
             PopupMenuButton<String>(
               tooltip: '글 메뉴',
               onSelected: (value) => switch (value) {
-                'reply' => _write(replyTo: article.id),
-                'edit' => _editArticle(),
                 'secret' => _turnSecret(article),
                 'comments' => _turnComments(),
                 'report' => showReportDialog(
@@ -629,10 +639,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 _ => _deleteArticle(),
               },
               itemBuilder: (_) => [
-                if (article.canReply && (_board?.canReply ?? false))
-                  const PopupMenuItem(value: 'reply', child: Text('답글')),
                 if (article.mine) ...[
-                  const PopupMenuItem(value: 'edit', child: Text('수정')),
                   if (article.secretAsk != null)
                     PopupMenuItem(
                         value: 'secret',
