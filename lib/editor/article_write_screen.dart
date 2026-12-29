@@ -15,6 +15,7 @@ import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
 import '../photo/photo_turn.dart';
 import '../photo/upload_toast.dart';
+import '../poll/poll_form_screen.dart';
 import '../widgets/confirm.dart';
 import '../widgets/error_bar.dart';
 import '../widgets/faint_color.dart';
@@ -24,6 +25,7 @@ import '../widgets/toast.dart';
 import 'editor_pane.dart';
 import 'editor_text.dart';
 import 'editor_web.dart';
+import 'poll_row.dart';
 import 'skin_field.dart';
 import 'write_foot.dart';
 
@@ -89,6 +91,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       text: _source?.body ??
           (widget.replyTo == null ? widget.board.writeTemplate : ''));
   late bool _secret = widget.editing?.secret ?? false;
+
+  /// 글과 함께 만들 투표의 값(없으면 null). 올린 글에는 새로 넣지 못합니다.
+  Map<String, dynamic>? _poll;
   final _files = <UploadFile>[];
   final _removed = <int>{};
   bool _busy = false;
@@ -127,8 +132,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         for (final extra in _extras.values) extra.text,
       ];
 
-  /// 나가면 사라지는 것이 있는지(글자, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
+  /// 나가면 사라지는 것이 있는지(글자, 투표, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
   bool get _changed =>
+      _poll != null ||
       _files.isNotEmpty ||
       _removed.isNotEmpty ||
       _bodyChanged ||
@@ -240,6 +246,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   bool _richChanged(EditorText now) {
     final pane = _pane.currentState;
     return pane != null && pane.opened && now.doc != pane.start;
+  }
+
+  Future<void> _fillPoll() async {
+    final poll = await PollFormScreen.fill(context, _poll);
+    if (mounted && poll != null) setState(() => _poll = poll);
   }
 
   static Future<List<UploadFile>> _pick() async {
@@ -376,6 +387,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             if (_editing != null || entry.value.text.trim().isNotEmpty)
               entry.key: entry.value.text.trim(),
         },
+      if (_poll case final poll?) 'poll': poll,
       if (_removed.isNotEmpty) 'removeFiles': _removed.toList(),
     };
     final base = '/api/v1/boards/${widget.boardCode}/articles';
@@ -499,6 +511,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                 ),
               if (files)
                 (Icons.attach_file, '파일', canTouch ? _pickFiles : null),
+              if (widget.board.polls && _editing == null && _poll == null)
+                (Icons.poll_outlined, '투표', canTouch ? _fillPoll : null),
             ],
             attached: _kept.length + _files.length,
             maxFiles: widget.board.maxFiles,
@@ -614,7 +628,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     ]);
   }
 
-  /// 본문 위의 칸: 분류, 제목, 스킨이 받는 칸. 칸 사이는 선으로만 나눕니다. [hidden]이면 제목만 보입니다.
+  /// 본문 위의 칸: 분류, 제목, 넣은 투표, 스킨이 받는 칸. 칸 사이는 선으로만 나눕니다. [hidden]이면 제목만 보입니다.
   List<Widget> _fieldsAbove(BuildContext context, {bool hidden = false}) {
     final line =
         Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant);
@@ -634,6 +648,16 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             null => null,
           }),
       line,
+      if (_poll case final poll?)
+        Offstage(
+          offstage: hidden,
+          child: Column(children: [
+            PollRow(poll,
+                onChange: _busy ? null : _fillPoll,
+                onRemove: _busy ? null : () => setState(() => _poll = null)),
+            line,
+          ]),
+        ),
       for (final field in _fields.where((f) => f['name'] != 'category'))
         input(field),
     ];
