@@ -7,14 +7,17 @@ import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
 import 'article_models.dart';
 
-/// 새 댓글에 넣는 사진 한 장이나 동영상 링크 하나(둘 다는 안 됨). 둘 다 없을 수 있습니다.
+/// 댓글에 넣는 사진 한 장이나 동영상 링크 하나(둘 다는 안 됨). 둘 다 없을 수 있습니다.
 class CommentMedia {
-  const CommentMedia({this.photo, this.videoUrl});
+  const CommentMedia({this.photo, this.videoUrl, this.removePhoto = false});
 
   static const none = CommentMedia();
 
   final UploadFile? photo;
   final String? videoUrl;
+
+  /// 고치는 댓글에 있던 사진을 지웁니다(새 [photo]가 있으면 그것으로 바뀜).
+  final bool removePhoto;
 }
 
 /// 글 보기 화면 아래의 댓글 쓰기 칸. 답글·수정 중이면 위에 누구에게 쓰는지 보여 줍니다.
@@ -28,6 +31,7 @@ class CommentBox extends StatefulWidget {
     this.onTyped,
     this.replyTo,
     this.editing,
+    this.editingPhoto,
     this.secretChoice = false,
     this.secretReplies = false,
     this.secretReaders,
@@ -49,6 +53,9 @@ class CommentBox extends StatefulWidget {
   final Comment? replyTo;
   final Comment? editing;
 
+  /// 고치는 댓글에 지금 있는 사진의 작은 그림. 사진이 없는 댓글이면 null.
+  final Widget? editingPhoto;
+
   /// 비밀 댓글을 고를 수 있는 게시판.
   final bool secretChoice;
 
@@ -61,7 +68,7 @@ class CommentBox extends StatefulWidget {
   /// 댓글 최대 글자 수(0이면 세지 않음).
   final int maxLength;
 
-  /// 새 댓글에 사진을 넣는 아이콘을 보일지(게시판 설정).
+  /// 댓글에 사진을 넣는 아이콘을 보일지(게시판 설정).
   final bool photos;
 
   /// 새 댓글에 동영상 링크를 넣는 아이콘을 보일지(게시판 설정).
@@ -83,6 +90,9 @@ class _CommentBoxState extends State<CommentBox> {
   late bool _secret = widget.editing?.secret ?? false;
   final _video = TextEditingController();
   UploadFile? _photo;
+
+  /// 고치는 댓글에 있던 사진을 지웠는지. 저장해야 정말 지워집니다.
+  bool _removed = false;
   bool _videoOpen = false;
   bool _busy = false;
   String? _error;
@@ -116,6 +126,7 @@ class _CommentBoxState extends State<CommentBox> {
   void _changed() {
     setState(() {});
     final typed = _photo != null ||
+        _removed ||
         _video.text.trim().isNotEmpty ||
         _text.text.trim() != (widget.editing?.content ?? '').trim();
     if (typed != _typed) widget.onTyped?.call(_typed = typed);
@@ -129,8 +140,15 @@ class _CommentBoxState extends State<CommentBox> {
     super.dispose();
   }
 
-  /// 사진·동영상은 새 댓글과 답글에만(수정할 때는 바꾸지 않음).
-  bool get _media => widget.editing == null;
+  bool get _new => widget.editing == null;
+
+  /// 고치는 댓글에 있던 사진이 아직 그대로 있는지.
+  bool get _keptPhoto => widget.editingPhoto != null && !_removed;
+
+  /// 고칠 때는 사진이 없을 때만(지운 뒤에도) 고릅니다. 바꾸려면 지우고 다시 고릅니다(웹과 같음).
+  bool get _canChoosePhoto =>
+      widget.photos &&
+      (_new || widget.editing!.video == null && !_keptPhoto && _photo == null);
 
   Future<void> _choosePhoto() async {
     try {
@@ -164,13 +182,12 @@ class _CommentBoxState extends State<CommentBox> {
       await widget.onSend(
           content,
           _secret,
-          _media
-              ? CommentMedia(
-                  photo: photo,
-                  videoUrl: _videoOpen && video.isNotEmpty ? video : null)
-              : CommentMedia.none);
+          CommentMedia(
+              photo: photo,
+              videoUrl: _videoOpen && video.isNotEmpty ? video : null,
+              removePhoto: _removed));
       // 다음 댓글을 쓰게 비웁니다. 고치던 칸은 저장하면 새 칸으로 바뀝니다.
-      if (mounted && _media) {
+      if (mounted && _new) {
         _photo = null;
         _videoOpen = false;
         _text.clear();
@@ -189,7 +206,7 @@ class _CommentBoxState extends State<CommentBox> {
     final length = _text.text.length;
     final over = widget.maxLength > 0 && length > widget.maxLength;
     final icons = [
-      if (_media && widget.photos)
+      if (_canChoosePhoto)
         IconButton(
           tooltip: '사진 넣기',
           isSelected: _photo != null,
@@ -198,7 +215,7 @@ class _CommentBoxState extends State<CommentBox> {
           // 사진과 동영상 링크는 하나만.
           onPressed: _videoOpen ? null : _choosePhoto,
         ),
-      if (_media && widget.videos)
+      if (_new && widget.videos)
         IconButton(
           tooltip: _videoOpen ? '동영상 링크 빼기' : '동영상 링크 넣기',
           isSelected: _videoOpen,
@@ -277,7 +294,23 @@ class _CommentBoxState extends State<CommentBox> {
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: theme.colorScheme.error)),
                 ),
-              if (_photo != null) _photoChip(theme),
+              if (_photo != null)
+                _photoChip(
+                  Image.memory(
+                    Uint8List.fromList(_photo!.bytes),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.image, size: 20),
+                  ),
+                  remove: '사진 빼기',
+                  onRemove: () => _photo = null,
+                )
+              else if (_keptPhoto)
+                _photoChip(
+                  widget.editingPhoto!,
+                  remove: '사진 삭제',
+                  onRemove: () => _removed = true,
+                ),
               if (_videoOpen)
                 Padding(
                   padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
@@ -329,25 +362,20 @@ class _CommentBoxState extends State<CommentBox> {
     );
   }
 
-  /// 고른 사진: 작은 그림과 빼기 버튼.
-  Widget _photoChip(ThemeData theme) {
+  /// 고른 사진이나 고치는 댓글에 있던 사진: 작은 그림과 ✕.
+  Widget _photoChip(Widget image,
+      {required String remove, required VoidCallback onRemove}) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 2),
       child: InputChip(
         avatar: ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: Image.memory(
-            Uint8List.fromList(_photo!.bytes),
-            width: 32,
-            height: 32,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const Icon(Icons.image, size: 20),
-          ),
+          child: SizedBox.square(dimension: 32, child: image),
         ),
         label: const Text('사진 1장'),
-        deleteButtonTooltipMessage: '사진 빼기',
+        deleteButtonTooltipMessage: remove,
         onDeleted: () {
-          _photo = null;
+          onRemove();
           _changed();
         },
       ),

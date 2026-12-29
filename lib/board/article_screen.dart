@@ -14,6 +14,7 @@ import '../giveaway/giveaway_form_screen.dart';
 import '../giveaway/giveaway_panel.dart';
 import '../home/site_banners.dart';
 import '../member/member_name.dart';
+import '../photo/auth_image.dart';
 import '../poll/poll_form_screen.dart';
 import '../poll/poll_panel.dart';
 import '../report/report_dialog.dart';
@@ -380,8 +381,17 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final editing = _editing;
     var id = editing?.id;
     if (editing != null) {
-      await api.put('$_path/comments/${editing.id}',
-          {'content': content, 'secret': secret});
+      final address = '$_path/comments/${editing.id}';
+      final comment = {
+        'content': content,
+        'secret': secret,
+        if (media.removePhoto) 'removePhoto': true,
+      };
+      final photo = media.photo;
+      await (photo == null
+          ? api.put(address, comment)
+          : api.sendWithFiles('PUT', address, 'comment', comment, [photo],
+              fileField: 'photo'));
       widget.session.edited.comment(editing.id, content);
     } else {
       final comment = {
@@ -670,6 +680,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           focusNode: _commentFocus,
                           replyTo: _replyTo,
                           editing: _editing,
+                          editingPhoto: _editing?.imageId == null
+                              ? null
+                              : AuthImage(
+                                  '$_path/comment-images/${_editing!.imageId}?size=small',
+                                  api: widget.session.api,
+                                  cover: true),
                           secretChoice: _board?.secretComments ?? false,
                           secretReplies: _board?.secretCommentsShared ?? false,
                           secretReaders: _editing != null
