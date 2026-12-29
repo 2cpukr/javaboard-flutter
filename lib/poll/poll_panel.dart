@@ -6,6 +6,7 @@ import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 
 /// 글의 투표: 항목을 골라 투표하고, 공개되는 결과(표 수·비율)를 봅니다.
+/// 항목마다 테두리 있는 한 줄이고, 결과는 같은 줄이 비율만큼 색으로 찹니다(웹과 같음, 사용자 결정 2026-12-29).
 /// 글쓴이에게는 수정·마감·삭제 버튼이 보입니다.
 class PollPanel extends StatefulWidget {
   const PollPanel(
@@ -102,8 +103,15 @@ class _PollPanelState extends State<PollPanel> {
     final max = (_poll['maxChoices'] as num?)?.toInt() ?? 1;
     final options =
         ((_poll['options'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final manage = [
+      if (_poll['canEdit'] == true && widget.onEdit != null)
+        _manageButton(theme, _poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정',
+            widget.onEdit),
+      if (_poll['canClose'] == true) _manageButton(theme, '지금 마감', _close),
+      if (_poll['canDelete'] == true) _manageButton(theme, '투표 삭제', _delete),
+    ];
     return PanelBox(
-      icon: Icons.how_to_vote_outlined,
+      framed: false,
       title: '${_poll['title'] ?? '투표'}',
       state: [
         '${_poll['stateLine'] ?? _poll['stateLabel'] ?? ''}',
@@ -120,7 +128,12 @@ class _PollPanelState extends State<PollPanel> {
             ..addAll([if (id != null) id])),
           child: Column(children: [
             for (final option in options)
-              _option(theme, option, canVote, shown, max),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: canVote
+                    ? _choice(theme, option, max)
+                    : _result(theme, option, shown),
+              ),
           ]),
         ),
         if (_message != null)
@@ -136,82 +149,127 @@ class _PollPanelState extends State<PollPanel> {
               child: const Text('투표하기'),
             ),
           ),
-        Wrap(spacing: 8, children: [
-          if (_poll['canEdit'] == true && widget.onEdit != null)
-            OutlinedButton(
-                onPressed: _busy ? null : widget.onEdit,
-                child:
-                    Text(_poll['editLocked'] == true ? '마감 일시 변경' : '투표 수정')),
-          if (_poll['canClose'] == true)
-            OutlinedButton(
-                onPressed: _busy ? null : _close, child: const Text('지금 마감')),
-          if (_poll['canDelete'] == true)
-            OutlinedButton(
-                onPressed: _busy ? null : _delete, child: const Text('투표 삭제')),
-        ]),
+        if (manage.isNotEmpty)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(children: manage),
+          ),
       ],
     );
   }
 
-  Widget _option(ThemeData theme, Map<String, dynamic> option, bool canVote,
-      bool shown, int max) {
+  /// 글쓴이의 버튼은 테두리 없는 흐린 글자.
+  Widget _manageButton(ThemeData theme, String label, VoidCallback? run) =>
+      TextButton(
+        style: TextButton.styleFrom(
+            foregroundColor: theme.colorScheme.onSurfaceVariant,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            minimumSize: const Size(0, kMinInteractiveDimension)),
+        onPressed: _busy ? null : run,
+        child: Text(label),
+      );
+
+  /// 항목 한 줄의 테두리와 바탕.
+  Widget _row({required Color line, Color? fill, required Widget child}) =>
+      Material(
+        color: fill ?? Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: line)),
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46), child: child),
+      );
+
+  /// 투표하기 전의 한 줄. 하나만 고르는 투표는 동그란 단추, 여러 개는 네모 칸(웹과 같음).
+  Widget _choice(ThemeData theme, Map<String, dynamic> option, int max) {
+    final colors = theme.colorScheme;
     final id = (option['id'] as num).toInt();
-    final label = '${option['label'] ?? ''}';
-    final mine = option['mine'] == true;
-    // 하나만 고르는 투표는 동그란 단추, 여러 개는 네모 칸(웹과 같음).
-    if (canVote && max <= 1) {
-      return RadioListTile<int>(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        value: id,
-      );
-    }
-    if (canVote) {
-      return CheckboxListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        title: Text(label),
-        value: _picked.contains(id),
-        onChanged: (on) => setState(() {
-          if (on != true) {
-            _picked.remove(id);
-          } else {
-            // 한도까지만.
-            if (_picked.length < max) _picked.add(id);
-          }
-        }),
-      );
-    }
-    final percent = (option['percent'] as num?)?.toInt() ?? 0;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            if (mine)
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Icon(Icons.check_circle,
-                    size: 16,
-                    color: theme.colorScheme.primary,
-                    semanticLabel: '내가 고름'),
-              ),
-            Expanded(child: Text(label)),
-            if (shown && option['votes'] != null)
-              Text('${option['votes']}표 ($percent%)',
-                  style: theme.textTheme.bodySmall),
-          ]),
-          if (shown)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child:
-                  LinearProgressIndicator(value: percent / 100, minHeight: 6),
+    final label =
+        Text('${option['label'] ?? ''}', style: theme.textTheme.bodyMedium);
+    final on = _picked.contains(id);
+    const padding = EdgeInsets.only(left: 4, right: 12);
+    return _row(
+      line: on ? colors.primary : colors.outlineVariant,
+      fill: on ? colors.primary.withValues(alpha: 0.07) : null,
+      child: max <= 1
+          ? RadioListTile<int>(
+              dense: true,
+              contentPadding: padding,
+              horizontalTitleGap: 0,
+              title: label,
+              value: id,
+            )
+          : CheckboxListTile(
+              dense: true,
+              contentPadding: padding,
+              horizontalTitleGap: 0,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: label,
+              value: on,
+              onChanged: (on) => setState(() {
+                if (on != true) {
+                  _picked.remove(id);
+                } else {
+                  // 한도까지만.
+                  if (_picked.length < max) _picked.add(id);
+                }
+              }),
             ),
-        ],
-      ),
+    );
+  }
+
+  /// 투표한 뒤(또는 투표할 수 없을 때)의 한 줄: 결과가 공개되면 비율만큼 왼쪽부터 찹니다.
+  Widget _result(ThemeData theme, Map<String, dynamic> option, bool shown) {
+    final colors = theme.colorScheme;
+    final mine = option['mine'] == true;
+    final percent = (option['percent'] as num?)?.toInt() ?? 0;
+    return _row(
+      line:
+          mine ? colors.primary.withValues(alpha: 0.5) : colors.outlineVariant,
+      child: Stack(children: [
+        if (shown && percent > 0)
+          Positioned.fill(
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: percent.clamp(0, 100) / 100,
+              child: ColoredBox(
+                  color: mine
+                      ? colors.primary.withValues(alpha: 0.28)
+                      : colors.onSurface.withValues(alpha: 0.12)),
+            ),
+          ),
+        Container(
+          constraints: const BoxConstraints(minHeight: 46),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Row(children: [
+            Expanded(
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '${option['label'] ?? ''}'),
+                if (mine)
+                  TextSpan(
+                      text: '   나의 선택',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          // 채운 색 위에서도 읽히게 조금 짙게.
+                          color: Color.lerp(
+                              colors.primary, colors.onSurface, 0.2))),
+              ])),
+            ),
+            if (shown && option['votes'] != null) ...[
+              const SizedBox(width: 10),
+              Text('${option['votes']}표',
+                  style: TextStyle(color: colors.onSurfaceVariant)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 52),
+                child: Text('$percent%',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ]),
+        ),
+      ]),
     );
   }
 }

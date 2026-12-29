@@ -300,7 +300,10 @@ void main() {
     await tester.tap(find.text('투표하기'));
     await tester.pumpAndSettle();
     expect(log.last, contains('/poll/vote {"options":[2]}'));
-    expect(find.text('1표 (100%)'), findsOneWidget);
+    // 같은 줄에 표 수와 비율, 내가 고른 줄에 "나의 선택".
+    expect(find.text('1표'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.textContaining('나의 선택'), findsOneWidget);
 
     await tester.tap(find.byTooltip('글 메뉴'));
     await tester.pumpAndSettle();
