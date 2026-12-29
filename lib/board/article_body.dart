@@ -3,15 +3,19 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../photo/auth_image.dart';
-import '../widgets/linked_text.dart';
 import 'article_models.dart';
+import 'link_summary.dart';
 import 'post_notice.dart';
 import 'rich_body.dart';
 
 /// 글 본문. 편집기로 쓴 글은 서식·사진·링크를 그대로, 일반 글은 글자로(주소는 링크로) 보여 줍니다.
 /// 길게 눌러 글자를 복사할 수 있고, 첨부 사진은 게시판 설정에 따라 본문 위나 아래에 둡니다.
 class ArticleBody extends StatelessWidget {
-  const ArticleBody({super.key, required this.article, required this.api});
+  const ArticleBody(
+      {super.key,
+      required this.article,
+      required this.api,
+      this.onRemoveSummary});
 
   /// 본문 글자: 16에 줄 간격을 넉넉히(긴 글을 편하게 읽게).
   static TextStyle? _bodyStyle(ThemeData theme) =>
@@ -19,6 +23,9 @@ class ArticleBody extends StatelessWidget {
 
   final ArticleDetail article;
   final ApiClient api;
+
+  /// 내 글의 링크 요약을 지웁니다.
+  final void Function(LinkSummary summary)? onRemoveSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -42,10 +49,14 @@ class ArticleBody extends StatelessWidget {
           ),
     ];
     final html = article.html;
+    final summaries = LinkSummaries(article.links,
+        onRemove: article.mine ? onRemoveSummary : null);
     final text = SelectionArea(
         child: html == null
-            ? LinkedText(linkParts(article.body), style: _bodyStyle(theme))
-            : RichBody(html, api: api, style: _bodyStyle(theme)));
+            ? TextWithSummaries(article.body,
+                summaries: summaries, style: _bodyStyle(theme))
+            : RichBody(html,
+                api: api, summaries: summaries, style: _bodyStyle(theme)));
     final notice = article.notice;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

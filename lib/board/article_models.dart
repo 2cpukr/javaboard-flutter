@@ -4,6 +4,7 @@ import '../member/member_models.dart';
 import '../photo/auth_image.dart' show photoSize;
 import '../widgets/linked_text.dart';
 import 'board_models.dart';
+import 'link_summary.dart';
 
 class ArticleRow {
   ArticleRow({
@@ -273,6 +274,7 @@ class ArticleDetail {
     this.commentsClosed,
     this.canCloseComments = false,
     this.closeRefusal,
+    this.links = const [],
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -332,6 +334,7 @@ class ArticleDetail {
       },
       canCloseComments: article['canCloseComments'] == true,
       closeRefusal: own['closeRefusal'] as String?,
+      links: LinkSummary.listFrom(article['links']),
     );
   }
 
@@ -414,6 +417,9 @@ class ArticleDetail {
 
   /// 내 글의 댓글을 아직 닫을 수 없는 까닭(다른 회원의 댓글이 모자람). 닫을 수 있으면 null.
   final String? closeRefusal;
+
+  /// 글 속 링크가 무엇인지(사이트가 AI 요약을 켰을 때).
+  final List<LinkSummary> links;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

@@ -44,7 +44,17 @@ class _LinkedTextState extends State<LinkedText> {
         style: widget.style,
         children: [
           for (final part in widget.parts)
-            if (_address(part.href) case final address?)
+            if (_address(part.href) case final address?
+                when part.text.length > longAddress)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: LongAddress(part.text,
+                    style: widget.style,
+                    onTap: () => launchUrl(address,
+                        mode: LaunchMode.externalApplication)),
+              )
+            else if (_address(part.href) case final address?)
               TextSpan(
                 text: part.text,
                 style: TextStyle(
@@ -60,6 +70,32 @@ class _LinkedTextState extends State<LinkedText> {
       ),
     );
   }
+}
+
+/// 이보다 긴 주소는 한 줄만 보이고 "…"으로 끝납니다. 누르거나 복사하면 주소 전체입니다(웹과 같음).
+const longAddress = 40;
+
+/// 한 줄로 줄여 보이는 긴 주소.
+class LongAddress extends StatelessWidget {
+  const LongAddress(this.address, {super.key, this.style, required this.onTap});
+
+  final String address;
+  final TextStyle? style;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        link: true,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Text(address,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (style ?? const TextStyle()).copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  decoration: TextDecoration.underline)),
+        ),
+      );
 }
 
 extension<T> on T {
