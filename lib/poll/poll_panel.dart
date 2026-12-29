@@ -104,19 +104,24 @@ class _PollPanelState extends State<PollPanel> {
     return PanelBox(
       icon: Icons.how_to_vote_outlined,
       title: '${_poll['title'] ?? '투표'}',
-      state: '${_poll['stateLabel'] ?? ''}',
+      state: [
+        '${_poll['stateLine'] ?? _poll['stateLabel'] ?? ''}',
+        if (max > 1) '최대 $max개 선택',
+        '${_poll['voters'] ?? 0}명 참여',
+      ].join('   '),
+      note: '${_poll['about'] ?? ''}',
       children: [
-        Text(
-          '${_poll['endsAt'] == null ? '' : '마감 ${_poll['endsAt']}   '}'
-          '참여 ${_poll['voters'] ?? 0}명'
-          '${max > 1 ? '   $max개까지 고를 수 있음' : ''}',
-          style: theme.textTheme.bodySmall,
-        ),
         const SizedBox(height: 4),
-        for (final option in options)
-          _option(theme, option, canVote, shown, max),
-        if ('${_poll['visibilityNote'] ?? ''}'.isNotEmpty)
-          Text('${_poll['visibilityNote']}', style: theme.textTheme.bodySmall),
+        RadioGroup<int>(
+          groupValue: max <= 1 ? _picked.firstOrNull : null,
+          onChanged: (id) => setState(() => _picked
+            ..clear()
+            ..addAll([if (id != null) id])),
+          child: Column(children: [
+            for (final option in options)
+              _option(theme, option, canVote, shown, max),
+          ]),
+        ),
         if (_message != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -152,6 +157,15 @@ class _PollPanelState extends State<PollPanel> {
     final id = (option['id'] as num).toInt();
     final label = '${option['label'] ?? ''}';
     final mine = option['mine'] == true;
+    // 하나만 고르는 투표는 동그란 단추, 여러 개는 네모 칸(웹과 같음).
+    if (canVote && max <= 1) {
+      return RadioListTile<int>(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: Text(label),
+        value: id,
+      );
+    }
     if (canVote) {
       return CheckboxListTile(
         dense: true,
@@ -163,8 +177,7 @@ class _PollPanelState extends State<PollPanel> {
           if (on != true) {
             _picked.remove(id);
           } else {
-            // 하나만 고르는 투표는 고른 것을 바꾸고, 여러 개는 한도까지만.
-            if (max <= 1) _picked.clear();
+            // 한도까지만.
             if (_picked.length < max) _picked.add(id);
           }
         }),

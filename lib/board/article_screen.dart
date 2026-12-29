@@ -744,15 +744,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                                 boardName: _boardItem.name,
                                 articleId: article.id),
                             onOpen: (id) => _openArticle(id)),
-                        if (article.poll != null) ...[
-                          PollPanel(
-                              api: widget.session.api,
-                              articlePath: _path,
-                              poll: article.poll!,
-                              onEdit: () => _makePoll(edit: true),
-                              onGone: _load),
-                          const SizedBox(height: 16),
-                        ],
                         if (article.giveaway != null) ...[
                           GiveawayPanel(
                               api: widget.session.api,
@@ -920,6 +911,16 @@ class _ArticleScreenState extends State<ArticleScreen> {
       Divider(
           height: signedIn ? 14 : 28,
           color: theme.colorScheme.surfaceContainerHigh),
+      // 투표는 놓치지 않게 본문보다 먼저(웹과 같음).
+      if (article.poll != null) ...[
+        PollPanel(
+            api: widget.session.api,
+            articlePath: _path,
+            poll: article.poll!,
+            onEdit: () => _makePoll(edit: true),
+            onGone: _load),
+        const SizedBox(height: 16),
+      ],
       ArticleBody(article: article, api: widget.session.api),
       const SizedBox(height: 24),
     ];
