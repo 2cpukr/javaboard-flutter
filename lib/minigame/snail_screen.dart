@@ -181,7 +181,8 @@ class _SnailScreenState extends State<SnailScreen>
           ),
           if (_finished) _result(context, _race!),
         ]),
-        _box(context, '포인트 걸기', _betForm(context, rules)),
+        _box(context, '달팽이를 고르고 포인트 걸기', _betForm(context, rules),
+            note: rules.canPlay ? '남은 판 ${rules.left}' : null),
         _box(context, '게임 방법', [
           for (final line in _ruleLines(rules))
             Padding(
@@ -193,7 +194,9 @@ class _SnailScreenState extends State<SnailScreen>
     );
   }
 
-  Widget _box(BuildContext context, String title, List<Widget> children) {
+  /// [note]는 제목 줄 오른쪽의 흐린 글.
+  Widget _box(BuildContext context, String title, List<Widget> children,
+      {String? note}) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -201,7 +204,14 @@ class _SnailScreenState extends State<SnailScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Row(children: [
+              Expanded(
+                child:
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+              ),
+              if (note != null)
+                Text(note, style: Theme.of(context).textTheme.bodySmall),
+            ]),
             const SizedBox(height: 8),
             ...children,
           ],
@@ -293,9 +303,9 @@ class _SnailScreenState extends State<SnailScreen>
                 style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(race.payout > 0
                 ? '${race.bet}점을 걸어 ${race.payout}점을 받았어요.'
-                : '건 ${race.bet}점을 잃었어요.'),
+                : '${race.bet}점을 잃었어요.'),
             const SizedBox(height: 4),
-            Text('남은 포인트 ${race.balance}점   오늘 남은 판 ${race.left}판',
+            Text('남은 포인트 ${race.balance}점',
                 style: const TextStyle(fontSize: 12)),
           ],
         ),
@@ -321,38 +331,62 @@ class _SnailScreenState extends State<SnailScreen>
     }
     final busy = _sending || _running;
     return [
-      const Text('달팽이 고르기'),
-      const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+      Wrap(spacing: 6, runSpacing: 4, children: [
         for (var n = 1; n <= rules.snails; n++)
           ChoiceChip(
-            label: Text('$n번'),
+            showCheckmark: false,
+            // 다섯 마리가 폰에서 한 줄에 들어가게 좁게.
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            label: Row(mainAxisSize: MainAxisSize.min, children: [
+              ExcludeSemantics(
+                child: Transform.flip(flipX: true, child: const Text('🐌')),
+              ),
+              const SizedBox(width: 4),
+              Text('$n번'),
+            ]),
             selected: _pick == n,
             onSelected: busy ? null : (_) => setState(() => _pick = n),
           ),
       ]),
-      const SizedBox(height: 12),
-      TextField(
-        controller: _bet,
-        enabled: !busy,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(
-          labelText: '걸 포인트 (${rules.minBet}~${rules.maxBet}점)',
-          border: const OutlineInputBorder(),
-        ),
-      ),
       const SizedBox(height: 8),
-      Text('오늘 남은 판 ${rules.left}판 (하루 ${rules.dailyPlays}판)',
-          style: Theme.of(context).textTheme.bodySmall),
-      if (_error != null) ErrorText(_error!, top: 8),
-      const SizedBox(height: 12),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton(
-          onPressed: busy ? null : _play,
-          child: Text(_running ? '달리는 중…' : '걸고 출발'),
-        ),
+      // 버튼은 아래 칸을 채우고, 칸에는 범위 안의 다른 포인트를 직접 쓸 수 있습니다(웹과 같음).
+      ListenableBuilder(
+        listenable: _bet,
+        builder: (context, _) => Wrap(spacing: 6, runSpacing: 4, children: [
+          for (final points in rules.bets)
+            ChoiceChip(
+              showCheckmark: false,
+              label: Text('$points점'),
+              selected: int.tryParse(_bet.text.trim()) == points,
+              onSelected: busy ? null : (_) => _bet.text = '$points',
+            ),
+        ]),
       ),
+      const SizedBox(height: 12),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: TextField(
+            controller: _bet,
+            enabled: !busy,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: '걸 포인트 (${rules.minBet}~${rules.maxBet}점)',
+              suffixText: '점',
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          height: 56,
+          child: FilledButton(
+            onPressed: busy ? null : _play,
+            child: Text(_running ? '달리는 중…' : '출발'),
+          ),
+        ),
+      ]),
+      if (_error != null) ErrorText(_error!, top: 8),
     ];
   }
 
@@ -361,12 +395,12 @@ class _SnailScreenState extends State<SnailScreen>
         for (final (i, times)
             in [r.firstTimes, r.secondTimes, r.thirdTimes].indexed)
           if (times > 0) _payLine(i + 1, times),
-        '그 밖의 등수면 건 포인트를 잃어요.',
-        '순위는 거는 순간 서버가 정하고, 하루 ${r.dailyPlays}판까지 할 수 있어요.',
+        '그 밖의 등수면 입력한 포인트를 잃어요.',
+        '순위는 출발하는 순간 서버가 정하고, 하루 ${r.dailyPlays}판까지 할 수 있어요.',
       ];
 
   static String _payLine(int place, num times) {
-    if (times == 1) return '$place등이면 건 포인트를 그대로 돌려받아요.';
-    return '$place등이면 건 포인트의 $times배를 ${times < 1 ? '돌려받아요' : '받아요'}.';
+    if (times == 1) return '$place등이면 입력한 포인트를 그대로 돌려받아요.';
+    return '$place등이면 입력한 포인트의 $times배를 ${times < 1 ? '돌려받아요' : '받아요'}.';
   }
 }

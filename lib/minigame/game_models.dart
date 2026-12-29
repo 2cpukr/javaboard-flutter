@@ -19,6 +19,7 @@ class SnailRules {
     required this.snails,
     required this.minBet,
     required this.maxBet,
+    this.bets = const [],
     required this.firstTimes,
     required this.secondTimes,
     required this.thirdTimes,
@@ -31,6 +32,7 @@ class SnailRules {
         snails: json['snails'] as int,
         minBet: json['minBet'] as int,
         maxBet: json['maxBet'] as int,
+        bets: (json['bets'] as List?)?.cast<int>() ?? const [],
         firstTimes: json['firstTimes'] as num,
         secondTimes: json['secondTimes'] as num,
         thirdTimes: json['thirdTimes'] as num,
@@ -42,6 +44,9 @@ class SnailRules {
   final int snails;
   final int minBet;
   final int maxBet;
+
+  /// 버튼으로 고르는 포인트(최저, 1.5배, 2배). 옛 서버는 보내지 않아 비어 있습니다.
+  final List<int> bets;
 
   /// 등수마다 건 포인트의 몇 배를 받는지(2.5처럼 소수일 수 있음, 0이면 없음).
   final num firstTimes;
@@ -58,6 +63,7 @@ class SnailRules {
         snails: snails,
         minBet: minBet,
         maxBet: maxBet,
+        bets: bets,
         firstTimes: firstTimes,
         secondTimes: secondTimes,
         thirdTimes: thirdTimes,
