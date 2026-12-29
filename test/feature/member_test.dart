@@ -285,7 +285,13 @@ void main() {
     expect(find.byTooltip('스크랩 취소'), findsOneWidget);
 
     // 설명은 물음표 안에만, 하나만 고르는 투표는 동그란 단추.
-    expect(find.text('01-05 11:00까지   0명 참여'), findsOneWidget);
+    expect(find.text('01-05 11:00까지   0'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('01-05 11:00까지   0')).semanticsLabel,
+        '01-05 11:00까지, 0명 참여');
+    // 마감 시각과 참여 인원은 제목보다 작게.
+    double size(String text) =>
+        tester.widget<Text>(find.text(text)).style!.fontSize!;
+    expect(size('01-05 11:00까지   0'), lessThan(size('점심')));
     expect(find.text('하나만 고를 수 있습니다.'), findsNothing);
     await tester.tap(find.byTooltip('점심 설명'));
     await tester.pumpAndSettle();

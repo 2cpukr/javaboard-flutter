@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'faint_color.dart';
 import 'note_button.dart';
 
 /// 글에 붙는 상자(투표, 나눔): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
-/// [framed]가 아니면 테두리 없이 아래에 선 하나만 긋습니다.
+/// [framed]가 아니면 테두리 없이 아래에 선 하나만 긋고, [title]은 보통 굵기, [state]는 작고 흐립니다.
 /// 제목이 길면 [state]가 다음 줄로 내려갑니다. [note]는 [state] 뒤의 물음표를 누르면 뜹니다.
 class PanelBox extends StatelessWidget {
   const PanelBox(
@@ -12,6 +13,7 @@ class PanelBox extends StatelessWidget {
       this.framed = true,
       required this.title,
       required this.state,
+      this.spokenState,
       this.note = '',
       required this.children});
 
@@ -19,6 +21,9 @@ class PanelBox extends StatelessWidget {
   final bool framed;
   final String title;
   final String state;
+
+  /// 낭독기가 [state] 대신 읽을 말(보이는 글이 숫자뿐일 때).
+  final String? spokenState;
   final String note;
   final List<Widget> children;
 
@@ -51,11 +56,19 @@ class PanelBox extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   Flexible(
-                      child: Text(title, style: theme.textTheme.titleSmall)),
+                      child: Text(title,
+                          style: framed
+                              ? theme.textTheme.titleSmall
+                              : theme.textTheme.bodyMedium)),
                 ]),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
-                      child: Text(state, style: theme.textTheme.labelMedium)),
+                      child: Text(state,
+                          semanticsLabel: spokenState,
+                          style: framed
+                              ? theme.textTheme.labelMedium
+                              : theme.textTheme.bodySmall
+                                  ?.copyWith(color: faintTextColor(context)))),
                   if (note.isNotEmpty) NoteButton(about: title, note: note),
                 ]),
               ],
