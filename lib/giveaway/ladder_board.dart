@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// 서버가 그린 사다리(나눔의 `ladder`): 줄 수, 가로대, 참가한 사람과 결과.
+/// 서버가 그린 사다리(추첨의 `ladder`): 줄 수, 가로대, 신청한 사람과 결과.
 class Ladder {
   Ladder({
     required this.results,
@@ -63,7 +63,7 @@ class Ladder {
   }
 }
 
-/// 사다리에 참가한 한 사람: 출발한 줄, 닿은 결과, 닉네임.
+/// 사다리에 신청한 한 사람: 출발한 줄, 닿은 결과, 닉네임.
 class LadderEntry {
   LadderEntry(
       {required this.lane,
@@ -244,7 +244,7 @@ class _LadderBoardState extends State<LadderBoard>
         ),
       const SizedBox(height: 4),
       if (_ladder.entries.isEmpty)
-        Text('참가한 회원이 없습니다.', style: theme.textTheme.bodySmall)
+        Text('신청한 회원이 없습니다.', style: theme.textTheme.bodySmall)
       else
         Wrap(spacing: 8, children: [
           for (final entry in _ladder.entries)

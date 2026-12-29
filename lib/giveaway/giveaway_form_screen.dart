@@ -18,7 +18,7 @@ List<String> _lines(String results) => [
         if (line.trim().isNotEmpty) line.trim(),
     ];
 
-/// 나눔이나 사다리 넣기·수정(웹의 같은 창과 같은 칸). 방식을 탭으로 고르고 그 방식의 칸만 보입니다(사용자 결정
+/// 추첨 넣기·수정(웹의 같은 창과 같은 칸). 방식을 탭으로 고르고 그 방식의 칸만 보입니다(사용자 결정
 /// 2026-12-29). 새것은 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과
 /// 함께 보냅니다. 올린 것은 신청한 회원이 없고 사이트가 정한 시간 안일 때만 고칩니다: 저장하고 서버의 답(`message`,
 /// `state`)을 돌려줍니다.
@@ -35,7 +35,7 @@ class GiveawayFormScreen extends StatefulWidget {
   /// `GET .../giveaway/limits`: maxWinners, minLanes, maxLanes, pointsOn, feePercent, maxCost.
   final Map<String, dynamic> limits;
 
-  /// 고칠 때만: 나눔이나 사다리가 있는 글.
+  /// 고칠 때만: 추첨이 있는 글.
   final String? articlePath;
 
   /// 채워 열 값: 고칠 값이나 쓰고 있는 글에 이미 넣은 것.
@@ -86,8 +86,8 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     with SingleTickerProviderStateMixin {
   static const _methods = [
     ('FIRST_COME', '선착순', '먼저 신청한 사람이 받습니다. 인원이 차면 바로 마감합니다.'),
-    ('RANDOM', '추첨', '끝나는 때에 신청한 사람 중에서 무작위로 뽑습니다.'),
-    ('LADDER', '사다리', '참가한 사람들이 사다리를 타서 결과를 나눠 갖습니다.'),
+    ('RANDOM', '무작위', '끝나는 때에 신청한 사람 중에서 무작위로 뽑습니다.'),
+    ('LADDER', '사다리', '신청한 사람들이 사다리를 타서 결과를 나눠 갖습니다.'),
   ];
 
   late final Map<String, dynamic> _form = widget.form ?? const {};
@@ -101,7 +101,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
   late final _startsAt = _field('startsAt');
   late final _endsAt = _field('endsAt');
 
-  /// 인원은 나눔과 사다리가 따로 갖습니다(한도와 처음 값이 다름).
+  /// 인원은 사다리와 나머지가 따로 갖습니다(한도와 처음 값이 다름).
   late final _winners = _people(false, '1');
   late final _lanes = _people(true, '5');
   late final _cost = _field('costPoints', '0');
@@ -238,7 +238,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: '뽑기 ${_editing ? '수정' : '넣기'}',
+        title: '추첨 ${_editing ? '수정' : '넣기'}',
         action: _editing ? '수정' : '넣기',
         changed: () => _touched,
         send: _send,
@@ -307,7 +307,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
           _number(_conditions['minComments']!, '댓글 몇 개 이상'),
           const SizedBox(height: 16),
           FormHelp(
-              '${_ladder ? '자리가 다 차거나 끝나는 때가 되면 서버가 사다리를 그려 결과를 정하고, 참가한 사람의 닉네임과 결과가 글에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
+              '${_ladder ? '자리가 다 차거나 끝나는 때가 되면 서버가 사다리를 그려 결과를 정하고, 신청한 사람의 닉네임과 결과가 글에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
               '내가 차단한 회원은 신청할 수 없습니다. 글을 올린 뒤 고칠 수 있는 시간이 지나거나 신청한 회원이 생기면 '
               '고칠 수 없고 취소만 할 수 있습니다.'),
           const RequiredNote(),

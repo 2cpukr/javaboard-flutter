@@ -192,9 +192,9 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '커피');
     await tester.enterText(find.byType(TextField).last, '타요');
     await tester.pump();
-    await tester.tap(find.byTooltip('투표·뽑기'));
+    await tester.tap(find.byTooltip('투표·추첨'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('뽑기'));
+    await tester.tap(find.text('추첨'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('사다리'));
     await tester.pumpAndSettle();
@@ -211,7 +211,7 @@ void main() {
     await tester.enterText(days, '1');
     await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
-    expect(find.text('사다리: 커피, 치킨, 꽝 3개'), findsOneWidget);
+    expect(find.text('추첨: 사다리(커피, 치킨, 꽝 3개)'), findsOneWidget);
     expect(find.text('5명'), findsOneWidget);
     expect(find.byTooltip('투표'), findsOneWidget, reason: '남은 것은 투표뿐');
     await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));

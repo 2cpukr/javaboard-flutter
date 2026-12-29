@@ -147,7 +147,7 @@ class BoardInfo {
   /// 게시판 이름. 불러오지 못했으면 빈 문자열.
   final String name;
 
-  /// 글을 쓸 때 투표를 넣을 수 있는 게시판. 그 아래는 내 글에 나눔·사다리를 만들 수 있는 게시판.
+  /// 글을 쓸 때 투표를 넣을 수 있는 게시판. 그 아래는 내 글에 추첨을 만들 수 있는 게시판.
   final bool polls;
   final bool giveaways;
 

@@ -378,7 +378,7 @@ class ArticleDetail {
   /// 내가 스크랩했는지(스크랩할 수 없으면 null: 버튼을 숨김).
   final bool? scrapped;
 
-  /// 투표·나눔(서버 JSON 그대로, 없으면 null).
+  /// 투표·추첨(서버 JSON 그대로, 없으면 null).
   final Map<String, dynamic>? poll;
   final Map<String, dynamic>? giveaway;
 
