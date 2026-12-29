@@ -15,11 +15,15 @@ class GiveawayPanel extends StatefulWidget {
       required this.api,
       required this.articlePath,
       required this.giveaway,
+      this.onEdit,
       this.onGone});
 
   final ApiClient api;
   final String articlePath;
   final Map<String, dynamic> giveaway;
+
+  /// 고칠 수 있을 때(`canEdit`) "수정"을 누르면 부릅니다.
+  final VoidCallback? onEdit;
 
   /// 신청한 사람이 없어 취소하면서 지워진 뒤에 부릅니다.
   final VoidCallback? onGone;
@@ -126,6 +130,10 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         Align(
           alignment: Alignment.centerRight,
           child: Wrap(spacing: 8, children: [
+            if (_giveaway['canEdit'] == true && widget.onEdit != null)
+              OutlinedButton(
+                  onPressed: _busy ? null : widget.onEdit,
+                  child: Text(ladder == null ? '나눔 수정' : '사다리 수정')),
             if (_giveaway['canCancel'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : () => _send('cancel'),

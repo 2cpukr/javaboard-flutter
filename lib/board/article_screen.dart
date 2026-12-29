@@ -295,8 +295,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  /// 투표 고치기나 나눔 만들기 화면을 열고, 만들었으면 알리고 글을 다시 불러옵니다.
-  Future<void> _make(Future<Map<String, dynamic>?> Function() open) async {
+  /// 투표나 나눔·사다리를 고치는 화면을 열고, 고쳤으면 알리고 글을 다시 불러옵니다.
+  Future<void> _change(Future<Map<String, dynamic>?> Function() open) async {
     try {
       final done = await open();
       if (done == null || !mounted) return;
@@ -308,10 +308,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
   }
 
   Future<void> _editPoll() =>
-      _make(() => PollFormScreen.edit(context, widget.session.api, _path));
+      _change(() => PollFormScreen.edit(context, widget.session.api, _path));
 
-  Future<void> _makeGiveaway() =>
-      _make(() => GiveawayFormScreen.open(context, widget.session.api, _path));
+  Future<void> _editGiveaway() => _change(() => GiveawayFormScreen.edit(context,
+      widget.session.api, '/api/v1/boards/${widget.boardCode}', _path));
 
   Future<void> _deleteArticle() async {
     if (!await confirm(context, '이 글을 삭제할까요?')) {
@@ -624,7 +624,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 'edit' => _editArticle(),
                 'secret' => _turnSecret(article),
                 'comments' => _turnComments(),
-                'giveaway' => _makeGiveaway(),
                 'report' => showReportDialog(
                     context, widget.session.api, '$_path/report'),
                 _ => _deleteArticle(),
@@ -644,9 +643,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                         child: Text(article.commentsClosed == null
                             ? '댓글 닫기'
                             : '댓글 열기')),
-                  if (article.giveaway == null && (_board?.giveaways ?? false))
-                    const PopupMenuItem(
-                        value: 'giveaway', child: Text('나눔·사다리 만들기')),
                   const PopupMenuItem(value: 'delete', child: Text('삭제')),
                 ],
                 if (!article.mine && _canReport)
@@ -746,6 +742,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               api: widget.session.api,
                               articlePath: _path,
                               giveaway: article.giveaway!,
+                              onEdit: _editGiveaway,
                               onGone: _load),
                           const SizedBox(height: 16),
                         ],
