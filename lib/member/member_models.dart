@@ -1,10 +1,12 @@
 /// 글쓴이: 닉네임, 공개 ID(authorKey), 닉네임 아이콘 주소, 프로필 보기 가능 여부.
+/// 회원이 아니라 사이트가 쓴 댓글(댓글 봇)이면 [rules]가 있습니다.
 class Author {
   const Author({
     required this.name,
     this.key,
     this.icon,
     this.profile = false,
+    this.rules = const [],
   });
 
   factory Author.from(Map<String, dynamic> json) => Author(
@@ -12,6 +14,7 @@ class Author {
         key: json['authorKey'] as String?,
         icon: json['authorIcon'] as String?,
         profile: json['authorProfile'] == true,
+        rules: ((json['siteRules'] as List?) ?? const []).cast<String>(),
       );
 
   final String name;
@@ -20,6 +23,11 @@ class Author {
 
   /// 닉네임을 누르면 프로필을 볼 수 있는지(웹과 같은 기준, 서버가 정함).
   final bool profile;
+
+  /// 댓글 봇이 어떻게 움직이는지 한 문장씩. 이름을 누르면 회원 메뉴 대신 보입니다. 회원이면 비어 있습니다.
+  final List<String> rules;
+
+  bool get bySite => rules.isNotEmpty;
 }
 
 /// 내 프로필 글(GET·PUT /api/v1/me/bio).

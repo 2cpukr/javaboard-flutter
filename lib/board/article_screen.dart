@@ -935,7 +935,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
           ('edit', '수정', () => _editComment(c)),
         ('delete', '삭제', () => _deleteComment(c)),
       ],
-      if (!c.mine && !c.hidden && _canReport)
+      if (!c.mine && !c.hidden && !c.author.bySite && _canReport)
         (
           'report',
           '신고',
