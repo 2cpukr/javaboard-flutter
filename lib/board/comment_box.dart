@@ -9,7 +9,11 @@ import 'article_models.dart';
 
 /// 댓글에 넣는 사진 한 장이나 동영상 링크 하나(둘 다는 안 됨). 둘 다 없을 수 있습니다.
 class CommentMedia {
-  const CommentMedia({this.photo, this.videoUrl, this.removePhoto = false});
+  const CommentMedia(
+      {this.photo,
+      this.videoUrl,
+      this.removePhoto = false,
+      this.removeVideo = false});
 
   static const none = CommentMedia();
 
@@ -18,6 +22,9 @@ class CommentMedia {
 
   /// 고치는 댓글에 있던 사진을 지웁니다(새 [photo]가 있으면 그것으로 바뀜).
   final bool removePhoto;
+
+  /// 고치는 댓글에 있던 동영상 링크를 지웁니다.
+  final bool removeVideo;
 }
 
 /// 글 보기 화면 아래의 댓글 쓰기 칸. 답글·수정 중이면 위에 누구에게 쓰는지 보여 줍니다.
@@ -71,7 +78,7 @@ class CommentBox extends StatefulWidget {
   /// 댓글에 사진을 넣는 아이콘을 보일지(게시판 설정).
   final bool photos;
 
-  /// 새 댓글에 동영상 링크를 넣는 아이콘을 보일지(게시판 설정).
+  /// 댓글에 동영상 링크를 넣는 아이콘을 보일지(게시판 설정).
   final bool videos;
 
   /// 사진을 고릅니다(시험에서 바꿈). 없으면 앨범에서 고릅니다.
@@ -91,7 +98,7 @@ class _CommentBoxState extends State<CommentBox> {
   final _video = TextEditingController();
   UploadFile? _photo;
 
-  /// 고치는 댓글에 있던 사진을 지웠는지. 저장해야 정말 지워집니다.
+  /// 고치는 댓글에 있던 사진이나 동영상 링크(하나만 있음)를 지웠는지. 저장해야 정말 지워집니다.
   bool _removed = false;
   bool _videoOpen = false;
   bool _busy = false;
@@ -145,10 +152,11 @@ class _CommentBoxState extends State<CommentBox> {
   /// 고치는 댓글에 있던 사진이 아직 그대로 있는지.
   bool get _keptPhoto => widget.editingPhoto != null && !_removed;
 
-  /// 고칠 때는 사진이 없을 때만(지운 뒤에도) 고릅니다. 바꾸려면 지우고 다시 고릅니다(웹과 같음).
-  bool get _canChoosePhoto =>
-      widget.photos &&
-      (_new || widget.editing!.video == null && !_keptPhoto && _photo == null);
+  /// 고치는 댓글에 있던 동영상 링크가 아직 그대로 있는지.
+  bool get _keptVideo => widget.editing?.video != null && !_removed;
+
+  /// 고칠 때는 아무것도 없을 때만(지운 뒤에도) 넣습니다. 바꾸려면 지우고 다시 넣습니다(웹과 같음).
+  bool get _canAdd => _new || !_keptPhoto && !_keptVideo && _photo == null;
 
   Future<void> _choosePhoto() async {
     try {
@@ -185,7 +193,8 @@ class _CommentBoxState extends State<CommentBox> {
           CommentMedia(
               photo: photo,
               videoUrl: _videoOpen && video.isNotEmpty ? video : null,
-              removePhoto: _removed));
+              removePhoto: _removed && widget.editing?.video == null,
+              removeVideo: _removed && widget.editing?.video != null));
       // 다음 댓글을 쓰게 비웁니다. 고치던 칸은 저장하면 새 칸으로 바뀝니다.
       if (mounted && _new) {
         _photo = null;
@@ -206,7 +215,7 @@ class _CommentBoxState extends State<CommentBox> {
     final length = _text.text.length;
     final over = widget.maxLength > 0 && length > widget.maxLength;
     final icons = [
-      if (_canChoosePhoto)
+      if (widget.photos && _canAdd)
         IconButton(
           tooltip: '사진 넣기',
           isSelected: _photo != null,
@@ -215,7 +224,7 @@ class _CommentBoxState extends State<CommentBox> {
           // 사진과 동영상 링크는 하나만.
           onPressed: _videoOpen ? null : _choosePhoto,
         ),
-      if (_new && widget.videos)
+      if (widget.videos && _canAdd)
         IconButton(
           tooltip: _videoOpen ? '동영상 링크 빼기' : '동영상 링크 넣기',
           isSelected: _videoOpen,
@@ -295,7 +304,8 @@ class _CommentBoxState extends State<CommentBox> {
                           ?.copyWith(color: theme.colorScheme.error)),
                 ),
               if (_photo != null)
-                _photoChip(
+                _chip(
+                  '사진 1장',
                   Image.memory(
                     Uint8List.fromList(_photo!.bytes),
                     fit: BoxFit.cover,
@@ -306,9 +316,17 @@ class _CommentBoxState extends State<CommentBox> {
                   onRemove: () => _photo = null,
                 )
               else if (_keptPhoto)
-                _photoChip(
+                _chip(
+                  '사진 1장',
                   widget.editingPhoto!,
                   remove: '사진 삭제',
+                  onRemove: () => _removed = true,
+                )
+              else if (_keptVideo)
+                _chip(
+                  '동영상 링크',
+                  const Icon(Icons.play_arrow, size: 20),
+                  remove: '동영상 링크 삭제',
                   onRemove: () => _removed = true,
                 ),
               if (_videoOpen)
@@ -362,8 +380,8 @@ class _CommentBoxState extends State<CommentBox> {
     );
   }
 
-  /// 고른 사진이나 고치는 댓글에 있던 사진: 작은 그림과 ✕.
-  Widget _photoChip(Widget image,
+  /// 고른 사진이나 고치는 댓글에 있던 사진·동영상 링크: 작은 그림과 이름, ✕.
+  Widget _chip(String name, Widget image,
       {required String remove, required VoidCallback onRemove}) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 2),
@@ -372,7 +390,7 @@ class _CommentBoxState extends State<CommentBox> {
           borderRadius: BorderRadius.circular(4),
           child: SizedBox.square(dimension: 32, child: image),
         ),
-        label: const Text('사진 1장'),
+        label: Text(name),
         deleteButtonTooltipMessage: remove,
         onDeleted: () {
           onRemove();
