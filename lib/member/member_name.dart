@@ -7,12 +7,14 @@ import '../board/board_models.dart';
 import 'member_menu.dart';
 import 'member_models.dart';
 import 'profile_dialog.dart';
+import 'site_rules.dart';
 
 /// 글쓴이 이름. 닉네임 아이콘이 있으면 이름 대신 아이콘을, 중고장터([besideIcon])에서는 아이콘과 이름을
 /// 함께 보여 줍니다(웹과 같음).
 /// 아이콘 그림은 2배 크기로 오므로 높이 20으로 그립니다.
 /// 로그인한 사람이 프로필을 볼 수 있는 글쓴이를 누르면 프로필 팝업이 뜹니다.
 /// 로그인하지 않은 방문자에게는 누를 것이 없습니다(웹과 같음, 사용자 결정 2026-12-19).
+/// 댓글 봇의 이름은 누구나 눌러 동작 원칙을 봅니다.
 class MemberName extends StatelessWidget {
   const MemberName(this.author,
       {super.key,
@@ -80,7 +82,7 @@ class MemberName extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [Flexible(child: shown), const _WriterDot()],
           );
-    final label = !roomy || !signedIn
+    final label = !roomy || !(signedIn || author.bySite)
         ? name
         : ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
@@ -92,6 +94,13 @@ class MemberName extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 6), child: name),
             ),
           );
+    if (author.bySite) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: () => showSiteRules(context, author),
+        child: Semantics(button: true, hint: '동작 원칙', child: label),
+      );
+    }
     if (!signedIn || author.key == null) return label;
     final session = this.session;
     if (session != null) {

@@ -63,7 +63,7 @@ class CommentRow extends StatelessWidget {
     final colors = theme.colorScheme;
     final small = ArticleTile.metaStyle(context);
     // 로그인하면 이름 줄이 누르기 좋게 48로 높아져, 위아래 여백을 그만큼 줄입니다.
-    final roomy = session.signedIn && !c.deleted;
+    final roomy = (session.signedIn || c.author.bySite) && !c.deleted;
     return Container(
       padding: EdgeInsets.fromLTRB(c.reply ? 12 : 0, roomy ? 0 : 8, 0, 8),
       decoration: BoxDecoration(
