@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/comment_box.dart';
 import 'package:javaboard_app/board/board_models.dart';
 
 import '../support/fake_server.dart';
@@ -173,7 +174,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('비밀글로 쓰기'));
     await tester.pump();
-    await tester.tap(find.byTooltip('수정'));
+    await tester.tap(find.descendant(
+        of: find.byType(CommentBox), matching: find.byTooltip('수정')));
     await tester.pumpAndSettle();
     expect(find.text('댓글 수정'), findsNothing);
     await tester.pageBack();

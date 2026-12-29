@@ -50,9 +50,7 @@ void main() {
     await show(tester,
         ArticleScreen(session: session, boardCode: 'free', articleId: 7));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('수정'));
+    await tester.tap(find.byTooltip('수정'));
     await tester.pumpAndSettle();
     expect(find.text('댓글이 달린 글은 수정할 수 없습니다.'), findsOneWidget);
     expect(find.byType(ArticleWriteScreen), findsNothing);

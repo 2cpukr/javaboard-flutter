@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/comment_box.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/board/search_screen.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
@@ -207,8 +208,10 @@ void main() {
               session: await signIn(), boardCode: 'free', articleId: 7));
     }
 
-    Future<void> edit(WidgetTester tester, String menu) async {
-      await tap(tester, find.byTooltip(menu));
+    Future<void> edit(WidgetTester tester) => tap(tester, find.byTooltip('수정'));
+
+    Future<void> editComment(WidgetTester tester) async {
+      await tap(tester, find.byTooltip('댓글 메뉴'));
       await tap(tester, find.text('수정'));
     }
 
@@ -216,7 +219,7 @@ void main() {
       server = {post: article()};
       await open(tester);
       server[post] = article(title: 'PC에서 고친 제목', content: 'PC에서 고친 내용');
-      await edit(tester, '글 메뉴');
+      await edit(tester);
       expect(find.byType(ArticleWriteScreen), findsOneWidget);
       expect(find.widgetWithText(TextField, 'PC에서 고친 제목'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'PC에서 고친 내용'), findsOneWidget);
@@ -226,8 +229,8 @@ void main() {
       server = {post: article(comment: '옛 댓글')};
       await open(tester);
       server[post] = json({'detail': '잠시 뒤에 다시 해 주세요.'}, 503);
-      for (final menu in ['글 메뉴', '댓글 메뉴']) {
-        await edit(tester, menu);
+      for (final press in [edit, editComment]) {
+        await press(tester);
         expect(find.byType(ArticleWriteScreen), findsNothing);
         expect(find.text('댓글 수정'), findsNothing);
         expect(find.text('잠시 뒤에 다시 해 주세요.'), findsOneWidget);
@@ -242,12 +245,15 @@ void main() {
       };
       await open(tester);
       server[post] = article(comment: 'PC에서 고친 댓글');
-      await edit(tester, '댓글 메뉴');
+      await editComment(tester);
       expect(find.widgetWithText(TextField, 'PC에서 고친 댓글'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'PC에서 고친 댓글, 앱에서 더함');
       await tester.pump();
-      await tap(tester, find.byTooltip('수정'));
+      await tap(
+          tester,
+          find.descendant(
+              of: find.byType(CommentBox), matching: find.byTooltip('수정')));
       expect(saved(), containsPair('content', 'PC에서 고친 댓글, 앱에서 더함'));
     });
 
@@ -255,7 +261,7 @@ void main() {
       server = {post: article(comment: '옛 댓글')};
       await open(tester);
       server[post] = article();
-      await edit(tester, '댓글 메뉴');
+      await editComment(tester);
       expect(find.text('삭제된 댓글입니다.'), findsOneWidget);
       expect(find.text('댓글 수정'), findsNothing);
       expect(find.text('옛 댓글'), findsNothing);
@@ -487,8 +493,7 @@ void main() {
         {required int id}) async {
       server['PUT /api/v1/boards/free/articles/$id'] = null;
       await through(tester, list, address, row, () async {
-        await tap(tester, find.byTooltip('글 메뉴'));
-        await tap(tester, find.text('수정'));
+        await tap(tester, find.byTooltip('수정'));
         await tester.enterText(find.byType(TextField).first, '새 제목');
         await tap(tester, find.widgetWithText(FilledButton, '수정'));
       });
@@ -588,7 +593,10 @@ void main() {
         await tap(tester, find.text('수정'));
         await tester.enterText(find.byType(TextField), '새 댓글');
         await tester.pump();
-        await tap(tester, find.byTooltip('수정'));
+        await tap(
+            tester,
+            find.descendant(
+                of: find.byType(CommentBox), matching: find.byTooltip('수정')));
       });
       expect(find.text('새 댓글'), findsOneWidget);
     });
