@@ -20,6 +20,7 @@ class ArticleTile extends StatelessWidget {
     this.onTap,
     this.comments = 0,
     this.secret = false,
+    this.notice = false,
     this.depth = 0,
     this.trailing,
     this.whole = false,
@@ -44,6 +45,9 @@ class ArticleTile extends StatelessWidget {
   /// 읽은 글이면 그 기록(제목이 흐려지고 새 댓글 수가 보임).
   final ReadPost? read;
   final bool secret;
+
+  /// 다른 글 사이에 있는 공지(첫 화면): 제목 앞에 [NoticeMark].
+  final bool notice;
   final int depth;
 
   /// 글 전체가 제목인 줄(한줄 게시판): 네 줄까지 보이고, 높이는 글 길이만큼입니다.
@@ -80,6 +84,7 @@ class ArticleTile extends StatelessWidget {
               read: read,
               reply: depth > 0,
               secret: secret,
+              notice: notice,
               category: category),
           SizedBox(
             height: _metaLine(context),
@@ -109,7 +114,18 @@ class ArticleTile extends StatelessWidget {
   }
 }
 
-/// 공지 한 줄: 흐린 "공지"와 제목.
+/// 공지 표시: 웹과 같은 i. 목록의 공지 줄과 첫 화면의 글 제목 앞에 같은 것을 씁니다(사용자 결정 2026-12-29).
+class NoticeMark extends StatelessWidget {
+  const NoticeMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Icon(Icons.info_outline,
+      size: 17,
+      semanticLabel: '공지',
+      color: Theme.of(context).colorScheme.primary);
+}
+
+/// 공지 한 줄: [NoticeMark]와 제목.
 class NoticeRow extends StatelessWidget {
   const NoticeRow(this.title, {super.key, required this.onTap});
 
@@ -122,19 +138,17 @@ class NoticeRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 40),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text('공지', style: ArticleTile.metaStyle(context)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: PostHeading.textStyle(context)),
-                ),
-              ]),
+          child: Row(children: [
+            const NoticeMark(),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  strutStyle: PostHeading.strut,
+                  style: PostHeading.textStyle(context)),
+            ),
+          ]),
         ),
       );
 }
@@ -149,6 +163,7 @@ class PostHeading extends StatelessWidget {
     this.read,
     this.reply = false,
     this.secret = false,
+    this.notice = false,
     this.category,
   });
 
@@ -158,6 +173,7 @@ class PostHeading extends StatelessWidget {
   final ReadPost? read;
   final bool reply;
   final bool secret;
+  final bool notice;
   final String? category;
 
   static const _size = 16.0;
@@ -193,6 +209,7 @@ class PostHeading extends StatelessWidget {
             Icon(Icons.subdirectory_arrow_right,
                 size: 16, semanticLabel: '답글', color: muted),
             right: 6),
+      if (notice) onFirstLine(const NoticeMark(), right: 4),
       if (secret)
         onFirstLine(
             Icon(Icons.lock_outline,
@@ -343,7 +360,7 @@ class FeedRow extends StatelessWidget {
   final String boardCode;
   final String boardName;
 
-  /// 글 요약(id, title, author, date, comments, secret).
+  /// 글 요약(id, title, author, date, comments, secret, notice).
   final Map<String, dynamic> article;
 
   @override
@@ -358,6 +375,7 @@ class FeedRow extends StatelessWidget {
               title: '${article['title']}',
               comments: (article['comments'] as num?)?.toInt() ?? 0,
               secret: article['secret'] == true,
+              notice: article['notice'] == true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ArticleScreen(
                     session: session,

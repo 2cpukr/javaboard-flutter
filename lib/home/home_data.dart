@@ -318,7 +318,11 @@ class FavoritePosts {
             .get('/api/v1/boards/${board.code}/articles')
             .then((json) => [
                   for (final r in ((json as Map)['rows'] as List?) ?? const [])
-                    (board, ArticleRow.from(r as Map<String, dynamic>))
+                    (
+                      board,
+                      ArticleRow.from(r as Map<String, dynamic>,
+                          notice: r['notice'] == true)
+                    )
                 ])
             .catchError((_) => <(BoardItem, ArticleRow)>[]),
     ]);

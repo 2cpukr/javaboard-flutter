@@ -479,6 +479,7 @@ class _FavoriteFeedState extends State<_FavoriteFeed> {
               'date': row.date,
               'comments': row.comments,
               'secret': row.secret,
+              'notice': row.notice,
             },
           );
         },
