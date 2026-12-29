@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../widgets/form_parts.dart';
+import '../widgets/note_button.dart';
 import '../widgets/required_mark.dart';
 
 /// 사다리에서 남는 자리의 결과를 채운 말("커피, 치킨, 꽝 3개"). 채우는 것은 서버가 합니다(웹 `ladder-form.js`와 같음).
@@ -17,7 +18,8 @@ List<String> _lines(String results) => [
         if (line.trim().isNotEmpty) line.trim(),
     ];
 
-/// 나눔이나 사다리 넣기·수정(웹의 같은 창과 같은 칸). 새것은 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과
+/// 나눔이나 사다리 넣기·수정(웹의 같은 창과 같은 칸). 방식을 탭으로 고르고 그 방식의 칸만 보입니다(사용자 결정
+/// 2026-12-29). 새것은 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과
 /// 함께 보냅니다. 올린 것은 신청한 회원이 없고 사이트가 정한 시간 안일 때만 고칩니다: 저장하고 서버의 답(`message`,
 /// `state`)을 돌려줍니다.
 class GiveawayFormScreen extends StatefulWidget {
@@ -25,7 +27,7 @@ class GiveawayFormScreen extends StatefulWidget {
       {super.key,
       required this.api,
       required this.limits,
-      required this.ladder,
+      this.ladder = false,
       this.articlePath,
       this.form});
 
@@ -34,7 +36,7 @@ class GiveawayFormScreen extends StatefulWidget {
   /// `GET .../giveaway/limits`: maxWinners, minLanes, maxLanes, pointsOn, feePercent, maxCost.
   final Map<String, dynamic> limits;
 
-  /// 사다리면 true, 나눔이면 false. 넣은 뒤에 서로 바꿀 수 없습니다.
+  /// 채워 열 값이 없을 때 사다리 탭으로 엽니다.
   final bool ladder;
 
   /// 고칠 때만: 나눔이나 사다리가 있는 글.
@@ -65,7 +67,6 @@ class GiveawayFormScreen extends StatefulWidget {
         GiveawayFormScreen(
             api: api,
             limits: limits,
-            ladder: isLadder(form),
             articlePath: articlePath,
             form: form));
   }
@@ -86,19 +87,28 @@ class GiveawayFormScreen extends StatefulWidget {
   State<GiveawayFormScreen> createState() => _GiveawayFormScreenState();
 }
 
-class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
+class _GiveawayFormScreenState extends State<GiveawayFormScreen>
+    with SingleTickerProviderStateMixin {
   static const _methods = [
     ('FIRST_COME', '선착순', '먼저 신청한 사람이 받습니다. 인원이 차면 바로 마감합니다.'),
-    ('RANDOM', '추첨', '끝나는 일시에 서버가 신청한 사람 중에서 무작위로 뽑습니다. 다시 뽑을 수 없습니다.'),
+    ('RANDOM', '추첨', '끝나는 때에 신청한 사람 중에서 무작위로 뽑습니다.'),
+    ('LADDER', '사다리', '참가한 사람들이 사다리를 타서 결과를 나눠 갖습니다.'),
   ];
 
   late final Map<String, dynamic> _form = widget.form ?? const {};
-  late String _method =
-      _ladder ? 'LADDER' : '${_form['method'] ?? 'FIRST_COME'}';
+  late final _tabs = TabController(
+      length: _methods.length,
+      vsync: this,
+      initialIndex: _methods.indexWhere((m) =>
+          m.$1 ==
+          (_form['method'] ?? (widget.ladder ? 'LADDER' : 'FIRST_COME'))));
   bool _touched = false;
   late final _startsAt = _field('startsAt');
   late final _endsAt = _field('endsAt');
-  late final _winners = _field('winners', _ladder ? '5' : '1');
+
+  /// 인원은 나눔과 사다리가 따로 갖습니다(한도와 처음 값이 다름).
+  late final _winners = _people(false, '1');
+  late final _lanes = _people(true, '5');
   late final _cost = _field('costPoints', '0');
   late final _results = _field('ladderResults');
   late final _conditions = {
@@ -114,28 +124,48 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
   TextEditingController _field(String name, [String start = '']) =>
       TextEditingController(text: '${_form[name] ?? start}');
 
-  bool get _ladder => widget.ladder;
+  TextEditingController _people(bool ladder, String start) =>
+      TextEditingController(
+          text: _form.isNotEmpty &&
+                  GiveawayFormScreen.isLadder(_form) == ladder
+              ? '${_form['winners'] ?? start}'
+              : start);
+
+  String get _method => _methods[_tabs.index].$1;
+  bool get _ladder => _method == 'LADDER';
   bool get _editing => widget.articlePath != null;
-  String get _name => _ladder ? '사다리' : '나눔';
   bool get _pointsOn => widget.limits['pointsOn'] == true;
-  int get _entrants => int.tryParse(_winners.text) ?? 0;
+  int get _entrants => int.tryParse((_ladder ? _lanes : _winners).text) ?? 0;
 
   void _touch() => _touched = true;
 
   @override
   void initState() {
     super.initState();
-    for (final field in [_winners, _cost, _results, ..._conditions.values]) {
+    for (final field in [
+      _winners,
+      _lanes,
+      _cost,
+      _results,
+      ..._conditions.values
+    ]) {
       field.addListener(_touch);
     }
+    _tabs.addListener(() {
+      if (_tabs.indexIsChanging) {
+        setState(_touch);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tabs.dispose();
     for (final field in [
       _startsAt,
       _endsAt,
       _winners,
+      _lanes,
       _cost,
       _results,
       ..._conditions.values,
@@ -149,7 +179,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
   String? get _tooMany {
     final count = _lines(_results.text).length;
     return _entrants > 0 && count > _entrants
-        ? '결과가 $count개로 참가 인원 $_entrants명보다 많습니다.'
+        ? '결과가 $count개로 인원 $_entrants명보다 많습니다.'
         : null;
   }
 
@@ -158,7 +188,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
         ? (widget.limits['minLanes'] ?? 2, widget.limits['maxLanes'] ?? 10)
         : (1, widget.limits['maxWinners'] ?? 100);
     if (_entrants < min || _entrants > max) {
-      throw FormProblem('${_ladder ? '참가' : '나눔'} 인원은 $min~$max명입니다.');
+      throw FormProblem('인원은 $min~$max명입니다.');
     }
     if (_ladder && _lines(_results.text).isEmpty) {
       throw FormProblem('결과를 하나 이상 입력해 주세요.');
@@ -187,7 +217,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
   }
 
   Widget _number(TextEditingController controller, String label,
-          {bool required = false, String? help}) =>
+          {bool required = false, String? help, Widget? trailing}) =>
       Padding(
         padding: const EdgeInsets.only(top: 12),
         child: TextField(
@@ -197,22 +227,34 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
           decoration: InputDecoration(
               label: required ? RequiredLabel(label) : Text(label),
               helperText: help,
-              helperMaxLines: 4),
+              helperMaxLines: 4,
+              suffixIcon: trailing),
         ),
       );
 
+  /// 고른 방식의 인원 칸. 그 방식이 무엇인지는 물음표 뒤에 둡니다.
+  Widget _count(TextEditingController controller, Object min, Object max) {
+    final (_, name, note) = _methods[_tabs.index];
+    return _number(controller, '인원',
+        required: true,
+        help: '$min~$max명',
+        trailing: NoteButton(about: name, note: note));
+  }
+
   @override
   Widget build(BuildContext context) => FormPage(
-        title: '$_name ${_editing ? '수정' : '넣기'}',
+        title: '나눔·사다리 ${_editing ? '수정' : '넣기'}',
         action: _editing ? '수정' : '넣기',
         changed: () => _touched,
         send: _send,
         children: [
+          TabBar(controller: _tabs, tabs: [
+            for (final (_, name, _) in _methods) Tab(text: name),
+          ]),
+          const SizedBox(height: 8),
           if (_ladder) ...[
-            _number(_winners, '참가 인원',
-                required: true,
-                help:
-                    '${widget.limits['minLanes'] ?? 2}~${widget.limits['maxLanes'] ?? 10}명'),
+            _count(_lanes, widget.limits['minLanes'] ?? 2,
+                widget.limits['maxLanes'] ?? 10),
             const SizedBox(height: 12),
             TextField(
               controller: _results,
@@ -226,7 +268,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
                   helperText: '한 줄에 하나씩, 남는 자리는 꽝'),
             ),
             ListenableBuilder(
-              listenable: Listenable.merge([_winners, _results]),
+              listenable: Listenable.merge([_lanes, _results]),
               builder: (context, _) => _lines(_results.text).isEmpty ||
                       _entrants == 0
                   ? const SizedBox.shrink()
@@ -242,20 +284,8 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen> {
                                   color: Theme.of(context).colorScheme.error)),
                     ),
             ),
-          ] else ...[
-            const FormHeading('나눔 방법', required: true),
-            ChoiceRows<String>(
-              choices: _methods,
-              value: _method,
-              onChanged: (v) => setState(() {
-                _touched = true;
-                _method = v;
-              }),
-            ),
-            _number(_winners, '나눔 인원',
-                required: true,
-                help: '1~${widget.limits['maxWinners'] ?? 100}명'),
-          ],
+          ] else
+            _count(_winners, 1, widget.limits['maxWinners'] ?? 100),
           const SizedBox(height: 12),
           DateTimeField(
               controller: _startsAt,

@@ -137,7 +137,7 @@ void main() {
     answers['GET /b/giveaway/limits'] = () => json(limits);
     final done = await open(tester,
         (context) => GiveawayFormScreen.fill(context, api, '/b', ladder: true));
-    expect(find.text('사다리 넣기'), findsOneWidget);
+    expect(find.text('나눔·사다리 넣기'), findsOneWidget);
     expect(find.text('차감 포인트'), findsNothing);
 
     Future<void> refused(String why) async {
@@ -153,10 +153,10 @@ void main() {
     await tester.pump();
     expect(find.text('5명이 나눠 갖는 결과: 커피, 치킨, 꽝 3개'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '11');
-    await refused('참가 인원은 2~10명입니다.');
+    await refused('인원은 2~10명입니다.');
     await tester.enterText(results, '커피\n치킨\n도넛');
     await tester.enterText(find.byType(TextField).first, '2');
-    await refused('결과가 3개로 참가 인원 2명보다 많습니다.');
+    await refused('결과가 3개로 인원 2명보다 많습니다.');
     await tester.enterText(find.byType(TextField).first, '4');
     setTime(tester, '끝나는 일시', '2030-01-02T18:30');
     await refused('신청 조건을 하나 이상 넣어 주세요.');
@@ -193,9 +193,16 @@ void main() {
     answers['PUT /a/7/giveaway'] = () => json({'message': '나눔을 수정했습니다.'});
     final done = await open(tester,
         (context) => GiveawayFormScreen.edit(context, api, '/b', '/a/7'));
-    expect(find.text('나눔 수정'), findsOneWidget);
+    expect(find.text('나눔·사다리 수정'), findsOneWidget);
     expect(find.textContaining('10%를 내고'), findsOneWidget);
-    expect(find.text('사다리 타기'), findsNothing, reason: '서로 바꿀 수 없음');
+    // 사다리 탭에는 사다리의 칸만, 돌아오면 전의 값 그대로.
+    await tester.tap(find.text('사다리'));
+    await tester.pumpAndSettle();
+    expect(find.text('결과', findRichText: true), findsWidgets);
+    expect(find.textContaining('10%를 내고'), findsNothing);
+    expect(find.widgetWithText(TextField, '5'), findsOneWidget);
+    await tester.tap(find.text('추첨'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '3'), '4');
     await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
