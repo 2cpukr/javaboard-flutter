@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'faint_color.dart';
 import 'note_button.dart';
 
-/// 글에 붙는 상자(투표, 나눔): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
+/// 글에 붙는 상자(투표, 추첨): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
 /// [framed]가 아니면 테두리도 선도 없고, [title]은 보통 굵기, [state]는 작고 흐립니다.
 /// 제목이 길면 [state]가 다음 줄로 내려갑니다. [note]는 [state] 뒤의 물음표를 누르면 뜹니다.
 class PanelBox extends StatelessWidget {

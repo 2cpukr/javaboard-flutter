@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/faint_color.dart';
 
-/// 글과 함께 만들 것(투표, 나눔·사다리) 한 줄(제목 바로 아래, 웹 글쓰기와 같은 자리). 누르면 고치고 ×로 뺍니다.
+/// 글과 함께 만들 것(투표, 추첨) 한 줄(제목 바로 아래, 웹 글쓰기와 같은 자리). 누르면 고치고 ×로 뺍니다.
 class PartRow extends StatelessWidget {
   const PartRow(
       {super.key,
@@ -15,7 +15,7 @@ class PartRow extends StatelessWidget {
 
   final IconData icon;
 
-  /// 무엇인지(투표, 나눔, 사다리).
+  /// 무엇인지(투표, 추첨).
   final String name;
   final String title;
 

@@ -6,7 +6,7 @@ import 'error_bar.dart';
 import 'faint_color.dart';
 import 'required_mark.dart';
 
-/// 투표·나눔 만들기처럼 위에 보내기 버튼이 있는 긴 입력 화면. 쓰던 것이 있으면 나갈 때 묻고,
+/// 투표·추첨 만들기처럼 위에 보내기 버튼이 있는 긴 입력 화면. 쓰던 것이 있으면 나갈 때 묻고,
 /// 서버가 거부한 이유는 맨 위에 보입니다. 끝나면 [send]의 답을 돌려주며 닫힙니다.
 class FormPage extends StatefulWidget {
   const FormPage({

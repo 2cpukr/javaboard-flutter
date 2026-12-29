@@ -96,7 +96,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   /// 글과 함께 만들 투표의 값(없으면 null). 올린 글에는 새로 넣지 못합니다.
   Map<String, dynamic>? _poll;
 
-  /// 글과 함께 만들 나눔이나 사다리의 값(없으면 null). 투표와 같습니다.
+  /// 글과 함께 만들 추첨의 값(없으면 null). 투표와 같습니다.
   Map<String, dynamic>? _giveaway;
   final _files = <UploadFile>[];
   final _removed = <int>{};
@@ -136,7 +136,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         for (final extra in _extras.values) extra.text,
       ];
 
-  /// 나가면 사라지는 것이 있는지(글자, 투표, 나눔, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
+  /// 나가면 사라지는 것이 있는지(글자, 투표, 추첨, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
   bool get _changed =>
       _poll != null ||
       _giveaway != null ||
@@ -258,11 +258,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (mounted && poll != null) setState(() => _poll = poll);
   }
 
-  Future<void> _fillGiveaway({required bool ladder}) async {
+  Future<void> _fillGiveaway() async {
     try {
       final giveaway = await GiveawayFormScreen.fill(
           context, widget.session.api, '/api/v1/boards/${widget.boardCode}',
-          ladder: ladder, draft: _giveaway);
+          draft: _giveaway);
       if (mounted && giveaway != null) setState(() => _giveaway = giveaway);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -274,10 +274,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         if (_editing == null) ...[
           if (widget.board.polls && _poll == null)
             (Icons.poll_outlined, '투표', _fillPoll),
-          if (widget.board.giveaways && _giveaway == null) ...[
-            (Icons.card_giftcard, '나눔', () => _fillGiveaway(ladder: false)),
-            (Icons.stairs_outlined, '사다리', () => _fillGiveaway(ladder: true)),
-          ],
+          if (widget.board.giveaways && _giveaway == null)
+            (Icons.card_giftcard, '추첨', _fillGiveaway),
         ],
       ];
 
@@ -587,13 +585,13 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     final ladder = GiveawayFormScreen.isLadder(giveaway);
     final winners = giveaway['winners'] as int;
     return PartRow(
-        icon: ladder ? Icons.stairs_outlined : Icons.card_giftcard,
-        name: ladder ? '사다리' : '나눔',
+        icon: Icons.card_giftcard,
+        name: '추첨',
         title: ladder
-            ? '사다리: ${ladderWords('${giveaway['ladderResults']}', winners)}'
-            : '나눔: ${giveaway['method'] == 'RANDOM' ? '추첨' : '선착순'}',
+            ? '추첨: 사다리(${ladderWords('${giveaway['ladderResults']}', winners)})'
+            : '추첨: ${giveaway['method'] == 'RANDOM' ? '무작위' : '선착순'}',
         about: '$winners명',
-        onChange: _busy ? null : () => _fillGiveaway(ladder: ladder),
+        onChange: _busy ? null : _fillGiveaway,
         onRemove: _busy ? null : () => setState(() => _giveaway = null));
   }
 

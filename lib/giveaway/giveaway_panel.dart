@@ -6,9 +6,9 @@ import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 import 'ladder_board.dart';
 
-/// 글의 나눔: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리 타기면
+/// 글의 추첨: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리면
 /// 당첨자 대신 사다리와 결과를 봅니다.
-/// 글쓴이는 추첨 전에 나눔을 취소할 수 있습니다.
+/// 글쓴이는 결과가 나오기 전에 추첨을 취소할 수 있습니다.
 class GiveawayPanel extends StatefulWidget {
   const GiveawayPanel(
       {super.key,
@@ -62,14 +62,14 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     if (action == 'apply' &&
         _cost > 0 &&
         !await confirm(
-            context, '나눔을 신청할까요? 당첨되면 $_cost점, 안 되면 $_loserFee점이 빠집니다.',
+            context, '추첨에 신청할까요? 당첨되면 $_cost점, 안 되면 $_loserFee점이 빠집니다.',
             action: '신청')) {
       return;
     }
     if (!mounted) return;
     if (action == 'cancel' &&
         !await confirm(context, '취소할까요? 신청한 회원이 있으면 되돌릴 수 없습니다.',
-            action: _ladder == null ? '나눔 취소' : '사다리 취소', keep: '닫기')) {
+            action: '추첨 취소', keep: '닫기')) {
       return;
     }
     setState(() => _busy = true);
@@ -97,8 +97,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         .toList();
     final ladder = _ladder;
     return PanelBox(
-      icon: ladder == null ? Icons.card_giftcard : Icons.stairs_outlined,
-      title: ladder == null ? '나눔 ${_giveaway['methodLabel'] ?? ''}' : '사다리 타기',
+      icon: Icons.card_giftcard,
+      title: '추첨: ${_giveaway['methodLabel'] ?? ''}',
       state: '${_giveaway['stateLabel'] ?? ''}',
       children: [
         const SizedBox(height: 4),
@@ -126,22 +126,22 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w600))
         else if (_giveaway['applied'] == true)
-          Text(ladder == null ? '신청했습니다.' : '사다리 타기에 참가했습니다.', style: small),
+          Text('추첨에 신청했습니다.', style: small),
         Align(
           alignment: Alignment.centerRight,
           child: Wrap(spacing: 8, children: [
             if (_giveaway['canEdit'] == true && widget.onEdit != null)
               OutlinedButton(
                   onPressed: _busy ? null : widget.onEdit,
-                  child: Text(ladder == null ? '나눔 수정' : '사다리 수정')),
+                  child: const Text('추첨 수정')),
             if (_giveaway['canCancel'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : () => _send('cancel'),
-                  child: Text(ladder == null ? '나눔 취소' : '사다리 취소')),
+                  child: const Text('추첨 취소')),
             if (_giveaway['canApply'] == true)
               FilledButton(
                   onPressed: _busy ? null : () => _send('apply'),
-                  child: Text(ladder == null ? '신청' : '사다리 참가'))
+                  child: const Text('신청'))
             else if (_giveaway['canWithdraw'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : () => _send('withdraw'),

@@ -12,7 +12,7 @@ import 'package:javaboard_app/poll/poll_form_screen.dart';
 import 'package:javaboard_app/poll/poll_panel.dart';
 import 'package:javaboard_app/widgets/form_parts.dart';
 
-/// 기능: 글에 투표·나눔·사다리를 넣고, 고치고, 마감하고, 지우고, 취소합니다.
+/// 기능: 글에 투표·추첨을 넣고, 고치고, 마감하고, 지우고, 취소합니다.
 void main() {
   late List<(String, Object?)> sent;
   late Map<String, http.Response Function()> answers;
@@ -136,8 +136,10 @@ void main() {
   testWidgets('사다리를 넣는다: 인원보다 적게 적으면 나머지는 꽝, 값만 돌려주고 보내지 않는다', (tester) async {
     answers['GET /b/giveaway/limits'] = () => json(limits);
     final done = await open(tester,
-        (context) => GiveawayFormScreen.fill(context, api, '/b', ladder: true));
-    expect(find.text('나눔·사다리 넣기'), findsOneWidget);
+        (context) => GiveawayFormScreen.fill(context, api, '/b'));
+    expect(find.text('추첨 넣기'), findsOneWidget);
+    await tester.tap(find.text('사다리'));
+    await tester.pumpAndSettle();
     expect(find.text('차감 포인트'), findsNothing);
 
     Future<void> refused(String why) async {
@@ -175,7 +177,7 @@ void main() {
     expect(sent.map((s) => s.$1), ['GET /b/giveaway/limits']);
   });
 
-  testWidgets('올린 나눔을 고친다: 지금 값으로 열고, 그사이 바뀐 것을 알 표시를 함께 보낸다', (tester) async {
+  testWidgets('올린 추첨을 고친다: 지금 값으로 열고, 그사이 바뀐 것을 알 표시를 함께 보낸다', (tester) async {
     answers['GET /b/giveaway/limits'] = () => json(limits);
     answers['GET /a/7/giveaway/form'] = () => json({
           'method': 'RANDOM',
@@ -190,10 +192,10 @@ void main() {
           'minComments': null,
           'shown': 'abc',
         });
-    answers['PUT /a/7/giveaway'] = () => json({'message': '나눔을 수정했습니다.'});
+    answers['PUT /a/7/giveaway'] = () => json({'message': '추첨을 수정했습니다.'});
     final done = await open(tester,
         (context) => GiveawayFormScreen.edit(context, api, '/b', '/a/7'));
-    expect(find.text('나눔·사다리 수정'), findsOneWidget);
+    expect(find.text('추첨 수정'), findsOneWidget);
     expect(find.textContaining('10%를 내고'), findsOneWidget);
     // 사다리 탭에는 사다리의 칸만, 돌아오면 전의 값 그대로.
     await tester.tap(find.text('사다리'));
@@ -201,7 +203,7 @@ void main() {
     expect(find.text('결과', findRichText: true), findsWidgets);
     expect(find.textContaining('10%를 내고'), findsNothing);
     expect(find.widgetWithText(TextField, '5'), findsOneWidget);
-    await tester.tap(find.text('추첨'));
+    await tester.tap(find.text('무작위'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '3'), '4');
     await tester.tap(find.text('수정'));
@@ -215,10 +217,10 @@ void main() {
       'minArticles': 2,
       'shown': 'abc',
     });
-    expect(done()?['message'], '나눔을 수정했습니다.');
+    expect(done()?['message'], '추첨을 수정했습니다.');
   });
 
-  testWidgets('나눔은 고칠 수 있을 때만 수정 버튼이 있다', (tester) async {
+  testWidgets('추첨은 고칠 수 있을 때만 수정 버튼이 있다', (tester) async {
     var edits = 0;
     Future<void> show(bool canEdit) => tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -229,10 +231,10 @@ void main() {
                 giveaway: {'winners': 1, 'canCancel': true, 'canEdit': canEdit},
                 onEdit: () => edits++))));
     await show(false);
-    expect(find.text('나눔 수정'), findsNothing);
-    expect(find.text('나눔 취소'), findsOneWidget);
+    expect(find.text('추첨 수정'), findsNothing);
+    expect(find.text('추첨 취소'), findsOneWidget);
     await show(true);
-    await tester.tap(find.text('나눔 수정'));
+    await tester.tap(find.text('추첨 수정'));
     expect(edits, 1);
   });
 
@@ -303,9 +305,9 @@ void main() {
     expect(gone, 1);
   });
 
-  testWidgets('신청이 없는 나눔을 취소하면 글에서 사라진다', (tester) async {
+  testWidgets('신청이 없는 추첨을 취소하면 글에서 사라진다', (tester) async {
     answers['POST /a/7/giveaway/cancel'] =
-        () => json({'message': '나눔을 취소했습니다.', 'state': null});
+        () => json({'message': '추첨을 취소했습니다.', 'state': null});
     var gone = 0;
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -314,10 +316,10 @@ void main() {
                 articlePath: '/a/7',
                 giveaway: const {'winners': 1, 'canCancel': true},
                 onGone: () => gone++))));
-    await tester.tap(find.text('나눔 취소'));
+    await tester.tap(find.text('추첨 취소'));
     await tester.pumpAndSettle();
     expect(sent, isEmpty, reason: '먼저 묻는다');
-    await tester.tap(find.widgetWithText(FilledButton, '나눔 취소'));
+    await tester.tap(find.widgetWithText(FilledButton, '추첨 취소'));
     await tester.pumpAndSettle();
     expect(gone, 1);
   });

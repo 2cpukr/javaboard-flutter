@@ -296,7 +296,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  /// 투표나 나눔·사다리를 고치는 화면을 열고, 고쳤으면 알리고 글을 다시 불러옵니다.
+  /// 투표나 추첨을 고치는 화면을 열고, 고쳤으면 알리고 글을 다시 불러옵니다.
   Future<void> _change(Future<Map<String, dynamic>?> Function() open) async {
     try {
       final done = await open();

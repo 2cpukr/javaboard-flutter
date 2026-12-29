@@ -9,7 +9,7 @@ import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
-      'methodLabel': '추첨',
+      'methodLabel': '무작위',
       'stateLabel': '신청 중',
       'winners': 1,
       'applicants': applicants,
@@ -28,7 +28,7 @@ void main() {
         sent.add(req.url.path);
         return http.Response.bytes(
             utf8.encode(jsonEncode({
-              'message': '나눔을 신청했습니다.',
+              'message': '추첨에 신청했습니다.',
               'state': _giveaway(applicants: 4, applied: true)
             })),
             200);
@@ -48,7 +48,7 @@ void main() {
 
     await tester.tap(find.text('신청'));
     await tester.pumpAndSettle();
-    expect(find.text('나눔을 신청할까요? 당첨되면 500점, 안 되면 50점이 빠집니다.'), findsOneWidget);
+    expect(find.text('추첨에 신청할까요? 당첨되면 500점, 안 되면 50점이 빠집니다.'), findsOneWidget);
     expect(sent, isEmpty, reason: '확인하기 전에는 보내지 않음');
 
     await tester.tap(find.text('신청').last);
@@ -67,7 +67,7 @@ void main() {
   Map<String, dynamic> ladder({bool drawn = true}) => {
         ..._giveaway(applied: true),
         'canWithdraw': !drawn,
-        'methodLabel': '사다리 타기',
+        'methodLabel': '사다리',
         'ladder': {
           'results': ['커피', '꽝', '도넛'],
           'rows': 3,
@@ -89,10 +89,10 @@ void main() {
     }
   });
 
-  testWidgets('사다리 타기: 추첨 전에는 결과 칸만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
+  testWidgets('사다리: 추첨 전에는 결과 칸만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
     await show(tester, ladder(drawn: false));
     expect(find.text('결과: 커피, 꽝, 도넛'), findsOneWidget);
-    expect(find.text('사다리 타기에 참가했습니다.'), findsOneWidget);
+    expect(find.text('추첨에 신청했습니다.'), findsOneWidget);
     expect(find.byType(LadderBoard), findsNothing);
 
     await show(tester, ladder());
@@ -108,7 +108,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('사다리 타기: 움직임을 줄인 폰에서는 바로 다 그린다', (tester) async {
+  testWidgets('사다리: 움직임을 줄인 폰에서는 바로 다 그린다', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
