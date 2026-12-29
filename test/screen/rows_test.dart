@@ -19,6 +19,56 @@ void main() {
           [Map<String, Object?> more = const {}]) =>
       {'id': id, 'title': title, 'author': '글쓴이', 'date': '12-21', ...more};
 
+  testWidgets('공지 표시: 첫 화면의 공지와 목록 맨 위의 공지에 같은 i가 붙고, 제자리의 글과 다른 글에는 없다',
+      (tester) async {
+    phone(tester, size: const Size(360, 1200));
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/articles': {
+        'notices': [
+          row(1, '공지로 올린 글', {'notice': true})
+        ],
+        'rows': [
+          row(2, '보통 글'),
+          row(1, '공지로 올린 글', {'notice': true}),
+        ],
+        'page': 1,
+        'totalPages': 1,
+      },
+    });
+    await show(
+        tester,
+        Material(
+          child: Column(children: [
+            for (final article in [
+              row(1, '공지로 올린 글', {'notice': true}),
+              row(2, '보통 글'),
+            ])
+              FeedRow.fromHome(session, {
+                'boardCode': 'free',
+                'boardName': '자유게시판',
+                'article': article,
+              }),
+          ]),
+        ));
+    expect(find.byType(NoticeMark), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^공지\n공지로 올린 글')), findsOneWidget,
+        reason: '읽어 줌');
+    Size tile(String title) => tester.getSize(find.ancestor(
+        of: find.text(title), matching: find.byType(ArticleTile)));
+    expect(tile('공지로 올린 글'), tile('보통 글'), reason: '표시가 줄 높이를 바꾸지 않음');
+
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    expect(find.text('공지로 올린 글'), findsNWidgets(2));
+    expect(find.byType(NoticeMark), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(NoticeRow), matching: find.byType(NoticeMark)),
+        findsOneWidget);
+  });
+
   for (final scale in [1.0, 1.3, 2.0]) {
     testWidgets('글 목록: 줄 높이는 제목 줄 수로만 달라지고, 한 줄 제목은 그만큼만 차지한다(글자 $scale배)',
         (tester) async {
