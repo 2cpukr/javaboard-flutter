@@ -270,6 +270,9 @@ class ArticleDetail {
     this.editRefusal,
     this.secretAsk,
     this.secretReaders,
+    this.commentsClosed,
+    this.canCloseComments = false,
+    this.closeRefusal,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -322,6 +325,13 @@ class ArticleDetail {
       editRefusal: own['editRefusal'] as String?,
       secretAsk: own['secretAsk'] as String?,
       secretReaders: own['secretReaders'] as String?,
+      commentsClosed: switch (article['commentsClosed']) {
+        null => null,
+        'AUTHOR' => '글쓴이가 댓글을 닫았습니다.',
+        _ => '관리자가 댓글을 닫았습니다.',
+      },
+      canCloseComments: article['canCloseComments'] == true,
+      closeRefusal: own['closeRefusal'] as String?,
     );
   }
 
@@ -395,6 +405,15 @@ class ArticleDetail {
 
   /// 고칠 때 비밀글로 하면 볼 사람(댓글 단 회원도 보는 게시판만, 아니면 null).
   final String? secretReaders;
+
+  /// 댓글을 닫은 사람을 알리는 말(닫힌 동안 아무도 댓글과 답글을 쓰거나 고치지 못함). 열려 있으면 null.
+  final String? commentsClosed;
+
+  /// 댓글을 닫거나 다시 열 수 있는지.
+  final bool canCloseComments;
+
+  /// 내 글의 댓글을 아직 닫을 수 없는 까닭(다른 회원의 댓글이 모자람). 닫을 수 있으면 null.
+  final String? closeRefusal;
 }
 
 /// 글의 추천·비추천 버튼 상태(서버 ArticleVotes, 글 보기와 POST .../vote 응답의 state).

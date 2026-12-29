@@ -260,6 +260,31 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  /// 내 글의 댓글을 닫거나 다시 엽니다. 닫을 때만 묻습니다.
+  Future<void> _turnComments() async {
+    // 그 사이 댓글이 더 달려 이제는 닫을 수 있을지도 모릅니다.
+    if (_article?.closeRefusal != null && !await _renewed()) return;
+    final article = _article;
+    if (article == null || !mounted) return;
+    if (article.closeRefusal case final refusal?) return _toast(refusal);
+    final closed = article.commentsClosed != null;
+    if (!closed &&
+        !await confirm(context, '댓글을 닫을까요? 다시 열 때까지 아무도 댓글과 답글을 쓰지 못합니다.',
+            action: '댓글 닫기')) {
+      return;
+    }
+    try {
+      final path = '$_path/comments-closed';
+      final api = widget.session.api;
+      await (closed ? api.delete(path) : api.put(path));
+      _typed = false;
+      _replyTo = _editing = null;
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
   Future<void> _editComment(Comment old) async {
     if (!await _renewed(find: old.id)) return;
     final now = _comments.where((c) => c.id == old.id).firstOrNull;
@@ -594,6 +619,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 'reply' => _write(replyTo: article.id),
                 'edit' => _editArticle(),
                 'secret' => _turnSecret(article),
+                'comments' => _turnComments(),
                 'poll' => _makePoll(),
                 'giveaway' => _makeGiveaway(),
                 'report' => showReportDialog(
@@ -609,6 +635,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                     PopupMenuItem(
                         value: 'secret',
                         child: Text(article.secret ? '비밀글 해제' : '비밀글로')),
+                  if (article.canCloseComments)
+                    PopupMenuItem(
+                        value: 'comments',
+                        child: Text(article.commentsClosed == null
+                            ? '댓글 닫기'
+                            : '댓글 열기')),
                   if (article.poll == null && (_board?.polls ?? false))
                     const PopupMenuItem(value: 'poll', child: Text('투표')),
                   if (article.giveaway == null && (_board?.giveaways ?? false))
@@ -761,12 +793,26 @@ class _ArticleScreenState extends State<ArticleScreen> {
                             onPressed: _moreComments,
                             child: const Text('댓글 더 보기'),
                           ),
-                        if (!widget.session.signedIn)
-                          article.comments.membersOnly
-                              ? _SignInLine('',
-                                  '하면 댓글 ${article.comments.count}개를 볼 수 있습니다.',
-                                  onTap: _logIn)
-                              : _SignInLine('댓글을 쓰려면 ', '하세요.', onTap: _logIn)
+                        if (!widget.session.signedIn &&
+                            article.comments.membersOnly)
+                          _SignInLine(
+                              '', '하면 댓글 ${article.comments.count}개를 볼 수 있습니다.',
+                              onTap: _logIn)
+                        else if (article.commentsClosed case final closed?)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text(closed,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant)),
+                          )
+                        else if (!widget.session.signedIn)
+                          _SignInLine('댓글을 쓰려면 ', '하세요.', onTap: _logIn)
                         else if (_emailAwaited && !article.canComment)
                           EmailAwaitedLine(session: widget.session),
                         SiteBanners(
@@ -885,7 +931,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     // 답글 아이콘 말고는 ⋮ 메뉴 하나에(작은 화면에 글자 버튼이 늘어서지 않게).
     final menu = <(String, String, VoidCallback)>[
       if (c.mine && !c.hidden) ...[
-        ('edit', '수정', () => _editComment(c)),
+        if (_article?.commentsClosed == null)
+          ('edit', '수정', () => _editComment(c)),
         ('delete', '삭제', () => _deleteComment(c)),
       ],
       if (!c.mine && !c.hidden && !c.author.bySite && _canReport)
