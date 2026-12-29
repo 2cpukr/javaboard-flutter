@@ -613,15 +613,25 @@ class _ArticleScreenState extends State<ArticleScreen> {
               icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),
               onPressed: _scrap,
             ),
+          // 자주 쓰는 답글과 수정은 웹의 글 아래 줄처럼 아이콘으로, 나머지는 메뉴 안에.
           if (article != null &&
-              ((article.canReply && (_board?.canReply ?? false)) ||
-                  article.mine ||
-                  _canReport))
+              article.canReply &&
+              (_board?.canReply ?? false))
+            IconButton(
+              tooltip: '답글',
+              icon: const Icon(Icons.reply),
+              onPressed: () => _write(replyTo: article.id),
+            ),
+          if (article != null && article.mine)
+            IconButton(
+              tooltip: '수정',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _editArticle,
+            ),
+          if (article != null && (article.mine || _canReport))
             PopupMenuButton<String>(
               tooltip: '글 메뉴',
               onSelected: (value) => switch (value) {
-                'reply' => _write(replyTo: article.id),
-                'edit' => _editArticle(),
                 'secret' => _turnSecret(article),
                 'comments' => _turnComments(),
                 'report' => showReportDialog(
@@ -629,10 +639,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 _ => _deleteArticle(),
               },
               itemBuilder: (_) => [
-                if (article.canReply && (_board?.canReply ?? false))
-                  const PopupMenuItem(value: 'reply', child: Text('답글')),
                 if (article.mine) ...[
-                  const PopupMenuItem(value: 'edit', child: Text('수정')),
                   if (article.secretAsk != null)
                     PopupMenuItem(
                         value: 'secret',
