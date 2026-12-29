@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../board/feed_row.dart';
-import '../member/member_models.dart';
-import '../member/member_name.dart';
+import '../member/place_row.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/place_mark.dart';
 import '../widgets/shown_values.dart';
@@ -117,26 +116,14 @@ class _RankingsScreenState extends State<RankingsScreen> {
           child: Text('순위가 없습니다.', textAlign: TextAlign.center),
         ),
       for (final (i, place) in places.indexed)
-        i == 0 ? _first(theme, board, place) : _place(theme, board, place),
+        i == 0
+            ? _first(theme, board, place)
+            : PlaceRow(place,
+                score: '${commas(place['score'] as num)}${board['unit'] ?? ''}',
+                session: widget.session),
       const SizedBox(height: 8),
     ]);
   }
-
-  Widget _name(Map<String, dynamic> place, {bool strong = false}) => Align(
-        alignment: Alignment.centerLeft,
-        child: MemberName(_member(place),
-            api: widget.session.api,
-            signedIn: widget.session.signedIn,
-            session: widget.session,
-            style:
-                strong ? const TextStyle(fontWeight: FontWeight.w700) : null),
-      );
-
-  static Author _member(Map<String, dynamic> place, {bool icon = true}) =>
-      Author(
-          name: '${place['name'] ?? ''}',
-          key: place['key'] as String?,
-          icon: icon ? place['icon'] as String? : null);
 
   /// 맨 위 한 명은 크게: 아이콘(없으면 첫 글자), 무슨 순위의 몇 위인지, 이름과 수.
   Widget _first(
@@ -190,35 +177,13 @@ class _RankingsScreenState extends State<RankingsScreen> {
             Text('${board['label'] ?? ''} ${place['rank']}위',
                 style: ArticleTile.metaStyle(context)),
             const SizedBox(height: 2),
-            _name({...place, 'icon': null}, strong: true),
+            PlaceRow.name({...place, 'icon': null}, widget.session,
+                strong: true),
           ]),
         ),
         Text('${commas(place['score'] as num)}${board['unit'] ?? ''}',
             style: theme.textTheme.bodyMedium
                 ?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
-      ]),
-    );
-  }
-
-  Widget _place(
-      ThemeData theme, Map<String, dynamic> board, Map<String, dynamic> place) {
-    final rank = (place['rank'] as num).toInt();
-    final medal = PlaceMark.medal(rank);
-    return Container(
-      // 내 줄은 옅은 바탕으로 찾기 쉽게.
-      color: place['name'] == widget.session.nickname
-          ? ArticleTile.faintTone(context)
-          : null,
-      constraints: const BoxConstraints(minHeight: 38),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(children: [
-        PlaceMark(rank),
-        const SizedBox(width: 10),
-        Expanded(child: _name(place, strong: medal)),
-        Text('${commas(place['score'] as num)}${board['unit'] ?? ''}',
-            style: theme.textTheme.bodyMedium?.copyWith(
-                color: medal ? null : theme.colorScheme.onSurfaceVariant,
-                fontWeight: medal ? FontWeight.w700 : null)),
       ]),
     );
   }

@@ -126,6 +126,77 @@ void main() {
     expect(find.text('남은 판 16'), findsOneWidget);
   });
 
+  testWidgets('게임 순위: 오늘과 지난주를 바꿔 보고, 경주가 끝나면 다시 읽는다', (tester) async {
+    var asked = 0;
+    Map<String, dynamic> place(int rank, String name, int score) =>
+        {'rank': rank, 'name': name, 'key': null, 'icon': null, 'score': score};
+    final session = await _session((req) async {
+      if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
+      if (req.url.path == '/api/v1/games/snail/ranking') {
+        asked++;
+        return json({
+          'today': [place(1, '커피한잔', asked > 1 ? 1900 : -10)],
+          'lastWeek': [place(1, '밤샘코딩', 1234567), place(2, '파란하늘', 0)],
+        });
+      }
+      if (req.method == 'POST') {
+        return json({
+          'pick': 1,
+          'bet': 200,
+          'order': [1, 2, 3, 4, 5],
+          'place': 1,
+          'payout': 500,
+          'balance': 5600,
+          'left': 2,
+        });
+      }
+      return json(_rules(left: 3));
+    }, signedIn: true);
+    phone(tester, size: const Size(360, 2000));
+    await tester.pumpWidget(
+        MaterialApp(home: SnailScreen(session: session, random: Random(1))));
+    await tester.pumpAndSettle();
+    expect(find.text('게임 순위'), findsOneWidget);
+    expect(find.text('-10점'), findsOneWidget);
+    await tester.tap(find.text('지난주'));
+    await tester.pumpAndSettle();
+    expect(find.text('+1,234,567점'), findsOneWidget);
+    expect(find.text('0점'), findsOneWidget);
+    expect(find.text('커피한잔'), findsNothing);
+    await tester.tap(find.text('오늘'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1번').last);
+    await tester.tap(find.text('출발'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(asked, 1, reason: '달리는 동안은 결과를 알려 주지 않음');
+    await tester.pumpAndSettle();
+    expect(find.text('+1,900점'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('순위가 없는 옛 서버와 로그인 전에는 순위 상자가 없다', (tester) async {
+    for (final signedIn in [true, false]) {
+      final asked = <String>[];
+      final session = await _session((req) async {
+        asked.add(req.url.path);
+        if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
+        if (req.url.path.endsWith('/ranking')) {
+          return json({'detail': '없음'}, 404);
+        }
+        return json(_rules(left: signedIn ? 3 : null));
+      }, signedIn: signedIn);
+      phone(tester, size: const Size(360, 2000));
+      await tester.pumpWidget(
+          MaterialApp(home: SnailScreen(key: UniqueKey(), session: session)));
+      await tester.pumpAndSettle();
+      expect(find.text('게임 순위'), findsNothing);
+      expect(find.text('게임 방법'), findsOneWidget);
+      expect(asked.contains('/api/v1/games/snail/ranking'), signedIn);
+    }
+  });
+
   testWidgets('서버가 거절하면 그 문구를 보여 준다', (tester) async {
     final session = await _session((req) async {
       if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
