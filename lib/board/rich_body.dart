@@ -4,10 +4,12 @@ import 'package:html/dom.dart' as dom;
 
 import '../api/api_client.dart';
 import '../photo/auth_image.dart';
+import '../widgets/linked_text.dart';
 import 'article_body.dart' show openLink;
 import 'article_models.dart';
 import 'code_block.dart';
 import 'comment_media.dart';
+import 'link_summary.dart';
 
 /// 글쓴이가 정한 크기와 자리의 사진: 글 폭의 몇 %인지(`rich-size-40`)와 가운데·오른쪽
 /// (`text-align-center`)이 클래스로 옵니다(웹의 `rich.css`). 원래 크기보다 키우지 않고,
@@ -45,10 +47,15 @@ class SizedPhoto extends StatelessWidget {
 /// 웹 편집기로 쓴 글의 본문. 웹의 `rich.css`와 같은 모양으로 보입니다: 글자색, 정렬, 줄 간격,
 /// 띄어 쓴 칸, 표 테두리, 할 일 목록, 인용, 코드, 유튜브·틱톡 동영상(누르면 재생).
 class RichBody extends StatelessWidget {
-  const RichBody(this.html, {super.key, required this.api, this.style});
+  const RichBody(this.html,
+      {super.key,
+      required this.api,
+      this.summaries = LinkSummaries.none,
+      this.style});
 
   final String html;
   final ApiClient api;
+  final LinkSummaries summaries;
   final TextStyle? style;
 
   /// 편집기 글자색의 클래스(서버 `EditorColor`)와 웹에서 보이는 색.
@@ -152,6 +159,8 @@ class RichBody extends StatelessWidget {
         switch (element.localName) {
           case 'div' when element.classes.contains(_row):
             return _sideBySide(context, element.children);
+          case 'a':
+            return _address(element);
           case 'pre':
             return CodeBlock(element.text, style: style);
           case 'img' when src != null:
@@ -197,6 +206,39 @@ class RichBody extends StatelessWidget {
       },
       onTapUrl: (url) => openLink(api, url),
     );
+  }
+
+  /// 글자가 주소 그대로인 링크: 한 줄에 홀로 있고 요약이 있으면 아래에 요약을, 길면 한 줄로 줄여서.
+  Widget? _address(dom.Element link) {
+    final href = link.attributes['href'];
+    if (href == null || link.text.trim() != href) return null;
+    if (summaries.of(href) case final summary? when _alone(link)) {
+      return LinkWithSummary(summary,
+          style: style,
+          onRemove: summaries.onRemove == null
+              ? null
+              : () => summaries.onRemove!(summary));
+    }
+    return href.length <= longAddress
+        ? null
+        : InlineCustomWidget(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: LongAddress(href,
+                style: style, onTap: () => openLink(api, href)));
+  }
+
+  /// 문단의 그 줄에 링크만 있는지.
+  static bool _alone(dom.Element link) {
+    final line = link.parent;
+    if (line?.localName != 'p') return false;
+    final at = line!.nodes.indexOf(link);
+    bool edge(int i) =>
+        i < 0 ||
+        i >= line.nodes.length ||
+        line.nodes[i] is dom.Element &&
+            (line.nodes[i] as dom.Element).localName == 'br';
+    return edge(at - 1) && edge(at + 1);
   }
 
   /// 글에 적힌 사진 크기. 없으면 null.

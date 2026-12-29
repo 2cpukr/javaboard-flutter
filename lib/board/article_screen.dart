@@ -28,6 +28,7 @@ import '../widgets/word_text.dart';
 import 'article_body.dart';
 import 'article_list_screen.dart';
 import 'article_models.dart';
+import 'link_summary.dart';
 import 'attachment_list.dart';
 import 'board_models.dart';
 import 'chosen_answer.dart';
@@ -322,6 +323,18 @@ class _ArticleScreenState extends State<ArticleScreen> {
       await widget.session.api.delete(_path);
       widget.session.edited.posted();
       if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  /// 내 글의 링크 요약을 지웁니다. 주소는 남습니다.
+  Future<void> _removeSummary(LinkSummary summary) async {
+    if (!await confirm(context, '요약을 지우고 주소만 보일까요?', action: '지우기')) return;
+    try {
+      await widget.session.api.delete(
+          '$_path/link-summary?address=${Uri.encodeQueryComponent(summary.address)}');
+      await _load();
     } catch (e) {
       if (mounted) _toast('$e');
     }
@@ -940,7 +953,10 @@ class _ArticleScreenState extends State<ArticleScreen> {
             onGone: _load),
         const SizedBox(height: 16),
       ],
-      ArticleBody(article: article, api: widget.session.api),
+      ArticleBody(
+          article: article,
+          api: widget.session.api,
+          onRemoveSummary: _removeSummary),
       const SizedBox(height: 24),
     ];
   }
