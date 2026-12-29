@@ -283,4 +283,22 @@ void main() {
     expect(cells, hasLength(2));
     expect(cells.every((cell) => cell.border != null), isTrue);
   });
+
+  testWidgets('합친 칸은 합친 만큼 자리를 차지한다', (tester) async {
+    await show(
+        tester,
+        '<div class="rich-table"><table><tbody>'
+        '<tr><td colspan="2"><p>제목</p></td></tr>'
+        '<tr><td rowspan="2"><p>램</p></td>'
+        '<td><p class="text-align-right">10</p></td></tr>'
+        '<tr><td><p class="text-align-right">20</p></td></tr>'
+        '</tbody></table></div>');
+    expect(tester.takeException(), isNull);
+    Rect cell(String words) => tester.getRect(find.ancestor(
+        of: find.text(words, findRichText: true),
+        matching: find.byType(HtmlTableCell)));
+    expect(cell('제목').width, closeTo(cell('램').width + cell('10').width, 2));
+    expect(cell('램').height, closeTo(cell('10').height + cell('20').height, 2));
+    expect(cell('10').left, cell('20').left);
+  });
 }
