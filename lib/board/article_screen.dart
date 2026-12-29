@@ -386,6 +386,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
         'content': content,
         'secret': secret,
         if (media.removePhoto) 'removePhoto': true,
+        if (media.removeVideo) 'removeVideo': true,
+        if (media.videoUrl != null) 'videoUrl': media.videoUrl,
       };
       final photo = media.photo;
       await (photo == null

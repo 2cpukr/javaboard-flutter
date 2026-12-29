@@ -88,8 +88,7 @@ void main() {
     });
   });
 
-  testWidgets('댓글 칸: 사진·동영상을 켜지 않은 게시판에는 아이콘이 없고, 수정할 때는 동영상 아이콘이 없다',
-      (tester) async {
+  testWidgets('댓글 칸: 사진·동영상을 켜지 않은 게시판에는 새 댓글에도 수정에도 아이콘이 없다', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Column(children: [
@@ -99,7 +98,6 @@ void main() {
               onCancel: () {}),
           CommentBox(
               focusNode: FocusNode(),
-              videos: true,
               editing: const Comment(
                   id: 1,
                   reply: false,
@@ -210,16 +208,36 @@ void main() {
         jsonDecode(saved.single.body), {'content': '고친 댓글', 'secret': false});
   });
 
-  testWidgets('댓글 수정: 사진을 끈 게시판에서는 지우기만, 동영상 댓글에는 사진을 못 넣는다', (tester) async {
+  testWidgets('댓글 수정: 사진을 끈 게시판에서는 사진을 지우기만 한다', (tester) async {
     await openEdit(tester, [], photos: false);
     await tester.tap(find.byTooltip('사진 삭제'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('사진 넣기'), findsNothing);
+  });
 
-    await tester.pumpWidget(const SizedBox());
-    await openEdit(tester, [], video: _youtube);
-    expect(find.byTooltip('사진 삭제'), findsNothing);
+  testWidgets('댓글 수정: 있던 동영상 링크는 ✕로 지우고 다시 넣는다', (tester) async {
+    final saved = <http.Request>[];
+    await openEdit(tester, saved, video: _youtube);
+    expect(find.text('동영상 링크'), findsOneWidget);
     expect(find.byTooltip('사진 넣기'), findsNothing);
+    expect(find.byTooltip('동영상 링크 넣기'), findsNothing);
+    await tester.tap(find.byTooltip('동영상 링크 삭제'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('사진 넣기'), findsOneWidget);
+    await tester.tap(find.byTooltip('동영상 링크 넣기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, '동영상 링크 (유튜브·쇼츠·틱톡·릴스)'),
+        'https://youtu.be/aaaaaaaaaaa');
+    await tester.pump();
+    await tester.tap(find.byTooltip('수정').last);
+    await tester.pumpAndSettle();
+    expect(jsonDecode(saved.single.body), {
+      'content': '사진 댓글',
+      'secret': false,
+      'removeVideo': true,
+      'videoUrl': 'https://youtu.be/aaaaaaaaaaa',
+    });
   });
 
   testWidgets('댓글 수정: 지우고 다시 고른 사진을 함께 보낸다', (tester) async {
