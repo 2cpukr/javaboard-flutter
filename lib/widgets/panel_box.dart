@@ -4,7 +4,7 @@ import 'faint_color.dart';
 import 'note_button.dart';
 
 /// 글에 붙는 상자(투표, 나눔): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
-/// [framed]가 아니면 테두리 없이 아래에 선 하나만 긋고, [title]은 보통 굵기, [state]는 작고 흐립니다.
+/// [framed]가 아니면 테두리도 선도 없고, [title]은 보통 굵기, [state]는 작고 흐립니다.
 /// 제목이 길면 [state]가 다음 줄로 내려갑니다. [note]는 [state] 뒤의 물음표를 누르면 뜹니다.
 class PanelBox extends StatelessWidget {
   const PanelBox(
@@ -30,16 +30,15 @@ class PanelBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final line = theme.colorScheme.outlineVariant;
     return Container(
       padding:
-          framed ? const EdgeInsets.all(12) : const EdgeInsets.only(bottom: 16),
+          framed ? const EdgeInsets.all(12) : const EdgeInsets.only(bottom: 12),
       decoration: framed
           ? BoxDecoration(
-              border: Border.all(color: line),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
               borderRadius: BorderRadius.circular(8),
             )
-          : BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
