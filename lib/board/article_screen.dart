@@ -603,7 +603,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 if (mounted) _toast('글 주소를 복사했습니다.');
               },
             ),
-          if (article != null && widget.session.signedIn && _scrapped != null)
+          // 내 글은 마이페이지 "내 글"에 모이므로 웹처럼 스크랩을 두지 않습니다.
+          if (article != null &&
+              widget.session.signedIn &&
+              !article.mine &&
+              _scrapped != null)
             IconButton(
               tooltip: _scrapped! ? '스크랩 취소' : '스크랩',
               icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),

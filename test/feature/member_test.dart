@@ -27,7 +27,9 @@ const _boardJson = {
   'postForm': true,
 };
 
-Map<String, dynamic> _article({Map<String, dynamic>? poll, bool? scrapped}) => {
+Map<String, dynamic> _article(
+        {Map<String, dynamic>? poll, bool? scrapped, bool mine = false}) =>
+    {
       'article': {
         'id': 12,
         'title': '제목',
@@ -36,6 +38,7 @@ Map<String, dynamic> _article({Map<String, dynamic>? poll, bool? scrapped}) => {
         'authorKey': 'writer',
         'writtenAt': '12-20',
         'views': 1,
+        'mine': mine,
       },
       'permissions': {'comment': true},
       'scrapped': scrapped,
@@ -199,6 +202,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(log, contains('DELETE /api/v1/messages/blocks/k1'));
     expect(find.text('차단한 회원이 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('글 보기: 내 글에는 스크랩이 없다', (tester) async {
+    final session = await loggedSession(
+        [], (req) async => json(_article(scrapped: false, mine: true)));
+    await tester.pumpWidget(MaterialApp(
+      home: ArticleScreen(
+          session: session,
+          boardCode: 'free',
+          articleId: 12,
+          board: BoardInfo.from(_boardJson)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('글 메뉴'), findsOneWidget);
+    expect(find.byTooltip('스크랩'), findsNothing);
   });
 
   testWidgets('글 보기: 스크랩, 신고(기타는 사유 필수), 투표', (tester) async {
