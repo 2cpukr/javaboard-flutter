@@ -237,6 +237,8 @@ void main() {
       if (req.method != 'GET') return json({'scrapped': true});
       return json(_article(scrapped: false, poll: {
         'title': '점심',
+        'stateLine': '01-05 11:00까지',
+        'about': '하나만 고를 수 있습니다.',
         'canVote': true,
         'maxChoices': 1,
         'voters': 0,
@@ -255,10 +257,24 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    // 투표는 놓치지 않게 본문보다 위에.
+    expect(tester.getBottomLeft(find.text('투표하기')).dy,
+        lessThan(tester.getTopLeft(find.text('본문')).dy));
+
     await tester.tap(find.byTooltip('스크랩'));
     await tester.pumpAndSettle();
     expect(log, contains('PUT /api/v1/boards/free/articles/12/scrap'));
     expect(find.byTooltip('스크랩 취소'), findsOneWidget);
+
+    // 설명은 물음표 안에만, 하나만 고르는 투표는 동그란 단추.
+    expect(find.text('01-05 11:00까지   0명 참여'), findsOneWidget);
+    expect(find.text('하나만 고를 수 있습니다.'), findsNothing);
+    await tester.tap(find.byTooltip('점심 설명'));
+    await tester.pumpAndSettle();
+    expect(find.text('하나만 고를 수 있습니다.'), findsOneWidget);
+    await tester.tap(find.byTooltip('점심 설명'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RadioListTile<int>), findsNWidgets(2));
 
     await tester.tap(find.text('짜장'));
     await tester.tap(find.text('짬뽕'));

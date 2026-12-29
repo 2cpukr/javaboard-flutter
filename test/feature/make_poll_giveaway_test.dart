@@ -217,7 +217,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '마감'));
     await tester.pumpAndSettle();
-    expect(find.text('마감'), findsOneWidget);
+    expect(find.text('마감   0명 참여'), findsOneWidget);
     expect(find.text('지금 마감'), findsNothing);
     await tester.tap(find.text('투표 삭제'));
     await tester.pumpAndSettle();
