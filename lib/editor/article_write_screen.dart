@@ -258,11 +258,11 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     if (mounted && poll != null) setState(() => _poll = poll);
   }
 
-  Future<void> _fillGiveaway({required bool ladder}) async {
+  Future<void> _fillGiveaway() async {
     try {
       final giveaway = await GiveawayFormScreen.fill(
           context, widget.session.api, '/api/v1/boards/${widget.boardCode}',
-          ladder: ladder, draft: _giveaway);
+          draft: _giveaway);
       if (mounted && giveaway != null) setState(() => _giveaway = giveaway);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
@@ -274,10 +274,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         if (_editing == null) ...[
           if (widget.board.polls && _poll == null)
             (Icons.poll_outlined, '투표', _fillPoll),
-          if (widget.board.giveaways && _giveaway == null) ...[
-            (Icons.card_giftcard, '나눔', () => _fillGiveaway(ladder: false)),
-            (Icons.stairs_outlined, '사다리', () => _fillGiveaway(ladder: true)),
-          ],
+          if (widget.board.giveaways && _giveaway == null)
+            (Icons.card_giftcard, '뽑기', _fillGiveaway),
         ],
       ];
 
@@ -587,13 +585,13 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     final ladder = GiveawayFormScreen.isLadder(giveaway);
     final winners = giveaway['winners'] as int;
     return PartRow(
-        icon: ladder ? Icons.stairs_outlined : Icons.card_giftcard,
+        icon: Icons.card_giftcard,
         name: ladder ? '사다리' : '나눔',
         title: ladder
             ? '사다리: ${ladderWords('${giveaway['ladderResults']}', winners)}'
             : '나눔: ${giveaway['method'] == 'RANDOM' ? '추첨' : '선착순'}',
         about: '$winners명',
-        onChange: _busy ? null : () => _fillGiveaway(ladder: ladder),
+        onChange: _busy ? null : _fillGiveaway,
         onRemove: _busy ? null : () => setState(() => _giveaway = null));
   }
 

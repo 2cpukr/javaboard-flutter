@@ -136,8 +136,10 @@ void main() {
   testWidgets('사다리를 넣는다: 인원보다 적게 적으면 나머지는 꽝, 값만 돌려주고 보내지 않는다', (tester) async {
     answers['GET /b/giveaway/limits'] = () => json(limits);
     final done = await open(tester,
-        (context) => GiveawayFormScreen.fill(context, api, '/b', ladder: true));
-    expect(find.text('나눔·사다리 넣기'), findsOneWidget);
+        (context) => GiveawayFormScreen.fill(context, api, '/b'));
+    expect(find.text('뽑기 넣기'), findsOneWidget);
+    await tester.tap(find.text('사다리'));
+    await tester.pumpAndSettle();
     expect(find.text('차감 포인트'), findsNothing);
 
     Future<void> refused(String why) async {
@@ -193,7 +195,7 @@ void main() {
     answers['PUT /a/7/giveaway'] = () => json({'message': '나눔을 수정했습니다.'});
     final done = await open(tester,
         (context) => GiveawayFormScreen.edit(context, api, '/b', '/a/7'));
-    expect(find.text('나눔·사다리 수정'), findsOneWidget);
+    expect(find.text('뽑기 수정'), findsOneWidget);
     expect(find.textContaining('10%를 내고'), findsOneWidget);
     // 사다리 탭에는 사다리의 칸만, 돌아오면 전의 값 그대로.
     await tester.tap(find.text('사다리'));

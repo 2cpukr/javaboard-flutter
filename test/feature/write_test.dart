@@ -192,9 +192,10 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '커피');
     await tester.enterText(find.byType(TextField).last, '타요');
     await tester.pump();
-    await tester.tap(find.byTooltip('투표·나눔·사다리'));
+    await tester.tap(find.byTooltip('투표·뽑기'));
     await tester.pumpAndSettle();
-    expect(find.text('나눔'), findsOneWidget);
+    await tester.tap(find.text('뽑기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('사다리'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '커피\n치킨');

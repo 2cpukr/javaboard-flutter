@@ -27,7 +27,6 @@ class GiveawayFormScreen extends StatefulWidget {
       {super.key,
       required this.api,
       required this.limits,
-      this.ladder = false,
       this.articlePath,
       this.form});
 
@@ -35,9 +34,6 @@ class GiveawayFormScreen extends StatefulWidget {
 
   /// `GET .../giveaway/limits`: maxWinners, minLanes, maxLanes, pointsOn, feePercent, maxCost.
   final Map<String, dynamic> limits;
-
-  /// 채워 열 값이 없을 때 사다리 탭으로 엽니다.
-  final bool ladder;
 
   /// 고칠 때만: 나눔이나 사다리가 있는 글.
   final String? articlePath;
@@ -74,13 +70,12 @@ class GiveawayFormScreen extends StatefulWidget {
   /// 쓰고 있는 글에 넣을 값을 받습니다. 넣지 않고 나가면 null.
   static Future<Map<String, dynamic>?> fill(
       BuildContext context, ApiClient api, String boardPath,
-      {required bool ladder, Map<String, dynamic>? draft}) async {
+      {Map<String, dynamic>? draft}) async {
     final limits = await _limits(api, boardPath);
     if (!context.mounted) return null;
     return _open(
         context,
-        GiveawayFormScreen(
-            api: api, limits: limits, ladder: ladder, form: draft));
+        GiveawayFormScreen(api: api, limits: limits, form: draft));
   }
 
   @override
@@ -101,7 +96,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
       vsync: this,
       initialIndex: _methods.indexWhere((m) =>
           m.$1 ==
-          (_form['method'] ?? (widget.ladder ? 'LADDER' : 'FIRST_COME'))));
+          (_form['method'] ?? 'FIRST_COME')));
   bool _touched = false;
   late final _startsAt = _field('startsAt');
   late final _endsAt = _field('endsAt');
@@ -243,7 +238,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: '나눔·사다리 ${_editing ? '수정' : '넣기'}',
+        title: '뽑기 ${_editing ? '수정' : '넣기'}',
         action: _editing ? '수정' : '넣기',
         changed: () => _touched,
         send: _send,
