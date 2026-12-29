@@ -18,7 +18,7 @@ class PollRow extends StatelessWidget {
       Expanded(
         child: Semantics(
           button: true,
-          hint: '투표 고치기',
+          hint: '투표 수정',
           child: InkWell(
             onTap: onChange,
             child: Padding(
