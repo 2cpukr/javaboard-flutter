@@ -16,6 +16,7 @@ Map<String, dynamic> _rules({int? left}) => {
       'snails': 5,
       'minBet': 200,
       'maxBet': 1000,
+      'bets': [200, 300, 400],
       'firstTimes': 2.5,
       'secondTimes': 1,
       'thirdTimes': 0.5,
@@ -66,10 +67,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: SnailScreen(session: session)));
     await tester.pumpAndSettle();
     expect(find.text('로그인하면 게임을 할 수 있습니다.'), findsOneWidget);
-    expect(find.text('걸고 출발'), findsNothing);
-    expect(find.text('• 1등이면 건 포인트의 2.5배를 받아요.'), findsOneWidget);
-    expect(find.text('• 2등이면 건 포인트를 그대로 돌려받아요.'), findsOneWidget);
-    expect(find.text('• 3등이면 건 포인트의 0.5배를 돌려받아요.'), findsOneWidget);
+    expect(find.text('출발'), findsNothing);
+    expect(find.text('• 1등이면 입력한 포인트의 2.5배를 받아요.'), findsOneWidget);
+    expect(find.text('• 2등이면 입력한 포인트를 그대로 돌려받아요.'), findsOneWidget);
+    expect(find.text('• 3등이면 입력한 포인트의 0.5배를 돌려받아요.'), findsOneWidget);
   });
 
   testWidgets('걸면 서버 순위대로 달리고 결과를 보여 준다', (tester) async {
@@ -95,13 +96,22 @@ void main() {
         MaterialApp(home: SnailScreen(session: session, random: Random(1))));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('걸고 출발'));
+    await tester.tap(find.text('출발'));
     await tester.pump();
     expect(find.text('달팽이를 고르세요.'), findsOneWidget);
 
     await tester.tap(find.text('3번').last);
-    await tester.enterText(find.byType(TextField), '300');
-    await tester.tap(find.text('걸고 출발'));
+    bool picked(String points) => tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, points))
+        .selected;
+    expect(picked('200점'), isTrue, reason: '처음에는 최저');
+    await tester.enterText(find.byType(TextField), '250');
+    await tester.pump();
+    expect(picked('200점'), isFalse, reason: '직접 쓴 포인트');
+    await tester.tap(find.text('300점'));
+    await tester.pump();
+    expect(picked('300점'), isTrue);
+    await tester.tap(find.text('출발'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(sent, {'snail': 3, 'bet': 300});
@@ -113,7 +123,7 @@ void main() {
     expect(find.text('5등'), findsOneWidget);
     expect(find.text('3번 달팽이가 1등을 했어요.'), findsOneWidget);
     expect(find.text('300점을 걸어 900점을 받았어요.'), findsOneWidget);
-    expect(find.text('오늘 남은 판 16판 (하루 20판)'), findsOneWidget);
+    expect(find.text('남은 판 16'), findsOneWidget);
   });
 
   testWidgets('서버가 거절하면 그 문구를 보여 준다', (tester) async {
@@ -128,8 +138,21 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: SnailScreen(session: session)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1번').last);
-    await tester.tap(find.text('걸고 출발'));
+    await tester.tap(find.text('출발'));
     await tester.pumpAndSettle();
     expect(find.text('포인트가 부족합니다.'), findsOneWidget);
+  });
+
+  testWidgets('버튼 값을 보내지 않는 옛 서버에서는 직접 쓴다', (tester) async {
+    final session = await _session((req) async {
+      if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
+      return json(_rules(left: 3)..remove('bets'));
+    }, signedIn: true);
+    phone(tester, size: const Size(360, 1600));
+    await tester.pumpWidget(MaterialApp(home: SnailScreen(session: session)));
+    await tester.pumpAndSettle();
+    expect(find.text('200점'), findsNothing);
+    expect(find.text('200'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
