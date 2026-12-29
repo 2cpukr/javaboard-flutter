@@ -10,6 +10,7 @@ import '../auth/session.dart';
 import '../board/article_models.dart';
 import '../board/board_models.dart';
 import '../board/post_notice.dart';
+import '../giveaway/giveaway_form_screen.dart';
 import '../photo/chosen_file.dart';
 import '../photo/photo_fit.dart';
 import '../photo/photo_pick.dart';
@@ -25,7 +26,7 @@ import '../widgets/toast.dart';
 import 'editor_pane.dart';
 import 'editor_text.dart';
 import 'editor_web.dart';
-import 'poll_row.dart';
+import 'part_row.dart';
 import 'skin_field.dart';
 import 'write_foot.dart';
 
@@ -94,6 +95,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   /// 글과 함께 만들 투표의 값(없으면 null). 올린 글에는 새로 넣지 못합니다.
   Map<String, dynamic>? _poll;
+
+  /// 글과 함께 만들 나눔이나 사다리의 값(없으면 null). 투표와 같습니다.
+  Map<String, dynamic>? _giveaway;
   final _files = <UploadFile>[];
   final _removed = <int>{};
   bool _busy = false;
@@ -132,9 +136,10 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         for (final extra in _extras.values) extra.text,
       ];
 
-  /// 나가면 사라지는 것이 있는지(글자, 투표, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
+  /// 나가면 사라지는 것이 있는지(글자, 투표, 나눔, 붙인 파일, 뺀 첨부, 비밀글 고르기). 편집기 안의 글자는 물어봐야 압니다.
   bool get _changed =>
       _poll != null ||
+      _giveaway != null ||
       _files.isNotEmpty ||
       _removed.isNotEmpty ||
       _bodyChanged ||
@@ -251,6 +256,46 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   Future<void> _fillPoll() async {
     final poll = await PollFormScreen.fill(context, _poll);
     if (mounted && poll != null) setState(() => _poll = poll);
+  }
+
+  Future<void> _fillGiveaway({required bool ladder}) async {
+    try {
+      final giveaway = await GiveawayFormScreen.fill(
+          context, widget.session.api, '/api/v1/boards/${widget.boardCode}',
+          ladder: ladder, draft: _giveaway);
+      if (mounted && giveaway != null) setState(() => _giveaway = giveaway);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  /// 지금 글에 넣을 수 있는 것(그림, 이름, 하는 일). 올린 글에는 새로 넣지 못하고, 종류마다 하나입니다.
+  List<(IconData, String, VoidCallback)> get _parts => [
+        if (_editing == null) ...[
+          if (widget.board.polls && _poll == null)
+            (Icons.poll_outlined, '투표', _fillPoll),
+          if (widget.board.giveaways && _giveaway == null) ...[
+            (Icons.card_giftcard, '나눔', () => _fillGiveaway(ladder: false)),
+            (Icons.stairs_outlined, '사다리', () => _fillGiveaway(ladder: true)),
+          ],
+        ],
+      ];
+
+  /// 넣을 것이 여럿이면 아이콘을 늘어놓지 않고(좁은 폰에서 넘침) 이름과 함께 골라 넣습니다.
+  Future<void> _choosePart() async {
+    final add = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (icon, name, add) in _parts)
+            ListTile(
+                leading: Icon(icon),
+                title: Text(name),
+                onTap: () => Navigator.of(context).pop(add)),
+        ]),
+      ),
+    );
+    if (mounted) add?.call();
   }
 
   static Future<List<UploadFile>> _pick() async {
@@ -388,6 +433,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
               entry.key: entry.value.text.trim(),
         },
       if (_poll case final poll?) 'poll': poll,
+      if (_giveaway case final giveaway?) 'giveaway': giveaway,
       if (_removed.isNotEmpty) 'removeFiles': _removed.toList(),
     };
     final base = '/api/v1/boards/${widget.boardCode}/articles';
@@ -511,8 +557,14 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                 ),
               if (files)
                 (Icons.attach_file, '파일', canTouch ? _pickFiles : null),
-              if (widget.board.polls && _editing == null && _poll == null)
-                (Icons.poll_outlined, '투표', canTouch ? _fillPoll : null),
+              if (_parts case [final only])
+                (only.$1, only.$2, canTouch ? only.$3 : null)
+              else if (_parts.isNotEmpty)
+                (
+                  Icons.add_circle_outline,
+                  _parts.map((part) => part.$2).join('·'),
+                  canTouch ? _choosePart : null
+                ),
             ],
             attached: _kept.length + _files.length,
             maxFiles: widget.board.maxFiles,
@@ -529,6 +581,20 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         ]),
       ),
     );
+  }
+
+  PartRow _giveawayRow(Map<String, dynamic> giveaway) {
+    final ladder = GiveawayFormScreen.isLadder(giveaway);
+    final winners = giveaway['winners'] as int;
+    return PartRow(
+        icon: ladder ? Icons.stairs_outlined : Icons.card_giftcard,
+        name: ladder ? '사다리' : '나눔',
+        title: ladder
+            ? '사다리: ${ladderWords('${giveaway['ladderResults']}', winners)}'
+            : '나눔: ${giveaway['method'] == 'RANDOM' ? '추첨' : '선착순'}',
+        about: '$winners명',
+        onChange: _busy ? null : () => _fillGiveaway(ladder: ladder),
+        onRemove: _busy ? null : () => setState(() => _giveaway = null));
   }
 
   /// 편집기는 자기 안에서만 내려가므로 남는 높이를 모두 줍니다. 본문을 쓰는 동안([typing])에는 제목만 남기고 나머지
@@ -648,15 +714,20 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
             null => null,
           }),
       line,
-      if (_poll case final poll?)
+      for (final part in [
+        if (_poll case final poll?)
+          PartRow(
+              icon: Icons.poll_outlined,
+              name: '투표',
+              title: '${poll['title']}',
+              about: '항목 ${(poll['options'] as List).length}개',
+              onChange: _busy ? null : _fillPoll,
+              onRemove: _busy ? null : () => setState(() => _poll = null)),
+        if (_giveaway case final giveaway?) _giveawayRow(giveaway),
+      ])
         Offstage(
           offstage: hidden,
-          child: Column(children: [
-            PollRow(poll,
-                onChange: _busy ? null : _fillPoll,
-                onRemove: _busy ? null : () => setState(() => _poll = null)),
-            line,
-          ]),
+          child: Column(children: [part, line]),
         ),
       for (final field in _fields.where((f) => f['name'] != 'category'))
         input(field),

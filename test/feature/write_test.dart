@@ -160,6 +160,65 @@ void main() {
     });
   });
 
+  testWidgets('글쓰기: 넣을 것이 여럿이면 버튼 하나에서 골라 넣고, 사다리를 글과 함께 보낸다', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    http.Request? sent;
+    final session = await signedIn((req) async {
+      if (req.url.path == '/api/v1/boards/free/giveaway/limits') {
+        return json({'minLanes': 2, 'maxLanes': 10, 'pointsOn': false});
+      }
+      sent = req;
+      return json({'id': 77}, 201);
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleWriteScreen(
+            session: session,
+            boardCode: 'free',
+            board: BoardInfo.from({
+              ..._board,
+              'board': {
+                'secretMode': 'OPTIONAL',
+                'listScope': 'ALL',
+                'attachment': true,
+                'polls': true,
+                'giveaways': true
+              },
+            }))));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '커피');
+    await tester.enterText(find.byType(TextField).last, '타요');
+    await tester.pump();
+    await tester.tap(find.byTooltip('투표·나눔·사다리'));
+    await tester.pumpAndSettle();
+    expect(find.text('나눔'), findsOneWidget);
+    await tester.tap(find.text('사다리'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '커피\n치킨');
+    tester
+        .widget<DateTimeField>(find.byWidgetPredicate(
+            (w) => w is DateTimeField && w.label == '끝나는 일시',
+            skipOffstage: false))
+        .controller
+        .text = '2030-01-02T18:30';
+    final days =
+        find.widgetWithText(TextField, '가입한 지 며칠 이상', skipOffstage: false);
+    await tester.ensureVisible(days);
+    await tester.enterText(days, '1');
+    await tester.tap(find.text('넣기'));
+    await tester.pumpAndSettle();
+    expect(find.text('사다리: 커피, 치킨, 꽝 3개'), findsOneWidget);
+    expect(find.text('5명'), findsOneWidget);
+    expect(find.byTooltip('투표'), findsOneWidget, reason: '남은 것은 투표뿐');
+    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
+    await tester.pumpAndSettle();
+    final giveaway = (jsonDecode(sent!.body) as Map)['giveaway'] as Map;
+    expect(giveaway['method'], 'LADDER');
+    expect(giveaway['winners'], 5);
+    expect(giveaway['ladderResults'], '커피\n치킨');
+  });
+
   testWidgets('글쓰기: 쓰던 글이 있으면 뒤로 가기 전에 묻고, 없으면 그냥 나간다', (tester) async {
     final session = await signedIn((req) async => json(null, 204));
     await tester.pumpWidget(MaterialApp(
