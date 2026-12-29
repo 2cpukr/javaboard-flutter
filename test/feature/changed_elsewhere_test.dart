@@ -415,8 +415,7 @@ void main() {
         tester,
         Builder(
             builder: (context) => TextButton(
-                onPressed: () =>
-                    PollFormScreen.open(context, api, '/a/7', edit: true),
+                onPressed: () => PollFormScreen.edit(context, api, '/a/7'),
                 child: const Text('열기'))));
     await tap(tester, find.text('열기'));
     await tap(tester, find.text('수정'));

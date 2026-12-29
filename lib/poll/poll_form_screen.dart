@@ -1,34 +1,42 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../api/request_key.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/required_mark.dart';
 
-/// 투표 만들기·수정(웹의 투표 만들기 화면과 같은 칸). 참여한 회원이 있으면 마감 일시만 바꿀 수 있습니다.
-/// 저장하면 서버의 답(`message`, `state`)을 돌려주며 닫힙니다.
+/// 투표 넣기·수정(웹의 투표 창과 같은 칸). 새 투표는 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과 함께
+/// 보냅니다. 올린 투표를 고치면 저장하고 서버의 답(`message`, `state`)을 돌려줍니다. 참여한 회원이 있거나 고칠 수 있는
+/// 시간이 지났으면(`locked`) 마감 일시만 바꿀 수 있습니다.
 class PollFormScreen extends StatefulWidget {
   const PollFormScreen(
-      {super.key, required this.api, required this.articlePath, this.editing});
+      {super.key, this.api, this.articlePath, this.editing, this.draft});
 
-  final ApiClient api;
-  final String articlePath;
+  /// 고칠 때만: 투표가 있는 글.
+  final ApiClient? api;
+  final String? articlePath;
 
   /// 고칠 때의 값(`GET .../poll/form`: form, locked). 없으면 새 투표.
   final Map<String, dynamic>? editing;
 
-  /// 고칠 값을 받아 화면을 엽니다.
-  static Future<Map<String, dynamic>?> open(
-      BuildContext context, ApiClient api, String articlePath,
-      {bool edit = false}) async {
-    final editing = edit
-        ? await api.get('$articlePath/poll/form') as Map<String, dynamic>
-        : null;
+  /// 쓰고 있는 글에 이미 넣은 투표(그 값을 채워 엶).
+  final Map<String, dynamic>? draft;
+
+  /// 올린 글의 투표를 고칠 값을 받아 화면을 엽니다.
+  static Future<Map<String, dynamic>?> edit(
+      BuildContext context, ApiClient api, String articlePath) async {
+    final editing =
+        await api.get('$articlePath/poll/form') as Map<String, dynamic>;
     if (!context.mounted) return null;
     return Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => PollFormScreen(
             api: api, articlePath: articlePath, editing: editing)));
   }
+
+  /// 쓰고 있는 글에 넣을 투표의 값을 받습니다. 넣지 않고 나가면 null.
+  static Future<Map<String, dynamic>?> fill(
+          BuildContext context, Map<String, dynamic>? draft) =>
+      Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => PollFormScreen(draft: draft)));
 
   @override
   State<PollFormScreen> createState() => _PollFormScreenState();
@@ -43,7 +51,8 @@ class _PollFormScreenState extends State<PollFormScreen> {
   ];
 
   late final Map<String, dynamic> _form =
-      ((widget.editing?['form'] as Map?) ?? const {}).cast<String, dynamic>();
+      ((widget.editing?['form'] as Map?) ?? widget.draft ?? const {})
+          .cast<String, dynamic>();
   late final bool _locked = widget.editing?['locked'] == true;
 
   late final _title = TextEditingController(text: '${_form['title'] ?? ''}');
@@ -60,7 +69,6 @@ class _PollFormScreenState extends State<PollFormScreen> {
   late String _visibility =
       (_form['resultVisibility'] as String?) ?? 'AFTER_VOTE';
   bool _touched = false;
-  final _once = RequestKey();
 
   bool get _editing => widget.editing != null;
 
@@ -94,7 +102,7 @@ class _PollFormScreenState extends State<PollFormScreen> {
         _options.removeAt(index).dispose();
       });
 
-  Future<Object?> _send() {
+  Future<Object?> _send() async {
     final options = [
       for (final option in _options)
         if (option.text.trim().isNotEmpty) option.text.trim(),
@@ -115,18 +123,17 @@ class _PollFormScreenState extends State<PollFormScreen> {
       // 고칠 값을 받은 뒤 다른 곳에서 투표가 바뀌었으면 서버가 저장하지 않고 알립니다.
       if (_form['shown'] case final shown?) 'shown': shown,
     };
-    final path = '${widget.articlePath}/poll';
     return _editing
-        ? widget.api.put(path, body)
-        : widget.api.postOnce(_once, path, body);
+        ? widget.api!.put('${widget.articlePath}/poll', body)
+        : body;
   }
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: _editing ? '투표 수정' : '투표 만들기',
-        action: _editing ? '수정' : '만들기',
+        title: _editing ? '투표 수정' : '투표 넣기',
+        action: _editing ? '수정' : '넣기',
         changed: () => _touched,
-        send: () async => _send(),
+        send: _send,
         children: [
           if (_locked)
             ..._lockedSummary()
@@ -214,14 +221,15 @@ class _PollFormScreenState extends State<PollFormScreen> {
             ),
             const SizedBox(height: 12),
             const FormHelp('투표는 무기명입니다. 누가 어떤 항목을 골랐는지는 아무에게도 보이지 않고, '
-                '한 번 투표하면 바꿀 수 없습니다. 참여한 회원이 생기면 마감 일시만 바꿀 수 있습니다.'),
+                '한 번 투표하면 바꿀 수 없습니다. 글을 올린 뒤 고칠 수 있는 시간이 지나거나 참여한 회원이 생기면 '
+                '마감 일시만 바꿀 수 있습니다.'),
           ],
           const RequiredNote(),
         ],
       );
 
   List<Widget> _lockedSummary() => [
-        const Text('참여한 회원이 있어 마감 일시만 바꿀 수 있습니다.'),
+        const Text('참여한 회원이 있거나 고칠 수 있는 시간이 지나 마감 일시만 바꿀 수 있습니다.'),
         const SizedBox(height: 12),
         Text('제목: ${_title.text}'),
         Text('항목: ${_options.map((o) => o.text).join(', ')}'),

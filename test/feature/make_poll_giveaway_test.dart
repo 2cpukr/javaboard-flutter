@@ -57,15 +57,13 @@ void main() {
       .controller
       .text = value;
 
-  testWidgets('투표를 만든다: 빈 칸은 빼고 보낸다', (tester) async {
-    answers['POST /a/7/poll'] = () => json({'message': '투표를 만들었습니다.'}, 201);
-    final done = await open(
-        tester, (context) => PollFormScreen.open(context, api, '/a/7'));
+  testWidgets('투표를 넣는다: 빈 칸은 빼고 값만 돌려주고 보내지 않는다', (tester) async {
+    final done =
+        await open(tester, (context) => PollFormScreen.fill(context, null));
 
-    await tester.tap(find.text('만들기'));
+    await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
     expect(find.text('투표 제목을 입력해 주세요.'), findsOneWidget);
-    expect(sent, isEmpty);
 
     await tester.enterText(find.byType(TextField).at(0), '점심은?');
     await tester.enterText(find.byType(TextField).at(1), '김밥');
@@ -77,11 +75,10 @@ void main() {
     await tester.tap(find.text('마감 후 공개'));
     await tester.pumpAndSettle();
     expect(find.text('2030-01-02 18:30'), findsOneWidget);
-    await tester.tap(find.text('만들기'));
+    await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
 
-    expect(sent.single.$1, 'POST /a/7/poll');
-    expect(sent.single.$2, {
+    expect(done(), {
       'title': '점심은?',
       'startsAt': '',
       'endsAt': '2030-01-02T18:30',
@@ -90,7 +87,18 @@ void main() {
       'maxChoices': 2,
       'resultVisibility': 'AFTER_CLOSE',
     });
-    expect(done()?['message'], '투표를 만들었습니다.');
+    expect(sent, isEmpty);
+
+    // 다시 열면 넣은 값이 그대로 있습니다.
+    final again =
+        await open(tester, (context) => PollFormScreen.fill(context, done()));
+    expect(find.text('점심은?'), findsOneWidget);
+    expect(find.text('국수'), findsOneWidget);
+    expect(find.text('최대'), findsOneWidget);
+    await tester.tap(find.text('넣기'));
+    await tester.pumpAndSettle();
+    expect(again()?['options'], ['김밥', '국수']);
+    expect(again()?['resultVisibility'], 'AFTER_CLOSE');
   });
 
   testWidgets('참여한 회원이 있는 투표는 마감 일시만 고친다', (tester) async {
@@ -107,8 +115,7 @@ void main() {
           }
         });
     answers['PUT /a/7/poll'] = () => json({'message': '바꿨습니다.'});
-    await open(tester,
-        (context) => PollFormScreen.open(context, api, '/a/7', edit: true));
+    await open(tester, (context) => PollFormScreen.edit(context, api, '/a/7'));
     expect(find.textContaining('마감 일시만 바꿀 수 있습니다.'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     setTime(tester, '마감 일시', '2030-01-03T18:30');
@@ -154,17 +161,26 @@ void main() {
   });
 
   testWidgets('서버가 거부하면 이유를 보이고 입력은 남는다', (tester) async {
-    answers['POST /a/7/poll'] =
+    answers['GET /a/7/poll/form'] = () => json({
+          'locked': false,
+          'form': {
+            'title': '점심은?',
+            'startsAt': '',
+            'endsAt': '2030-01-02T18:30',
+            'options': ['김밥', '국수'],
+            'multiple': false,
+            'resultVisibility': 'ALWAYS',
+          }
+        });
+    answers['PUT /a/7/poll'] =
         () => json({'detail': '마감 일시는 지금보다 뒤여야 합니다.'}, 409);
-    await open(tester, (context) => PollFormScreen.open(context, api, '/a/7'));
-    await tester.enterText(find.byType(TextField).at(0), '점심은?');
-    await tester.enterText(find.byType(TextField).at(1), '김밥');
-    await tester.enterText(find.byType(TextField).at(2), '국수');
+    await open(tester, (context) => PollFormScreen.edit(context, api, '/a/7'));
+    await tester.enterText(find.byType(TextField).at(0), '저녁은?');
     setTime(tester, '마감 일시', '2020-01-02T18:30');
-    await tester.tap(find.text('만들기'));
+    await tester.tap(find.text('수정'));
     await tester.pumpAndSettle();
     expect(find.text('마감 일시는 지금보다 뒤여야 합니다.'), findsOneWidget);
-    expect(find.text('점심은?'), findsOneWidget);
+    expect(find.text('저녁은?'), findsOneWidget);
 
     // 쓰던 것이 있으면 나갈 때 묻습니다.
     await tester.binding.handlePopRoute();
