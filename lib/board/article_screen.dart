@@ -11,6 +11,7 @@ import '../auth/login_screen.dart';
 import '../auth/session.dart';
 import '../editor/article_write_screen.dart';
 import '../giveaway/giveaway_form_screen.dart';
+import '../giveaway/giveaway_line.dart';
 import '../giveaway/giveaway_panel.dart';
 import '../home/site_banners.dart';
 import '../member/member_name.dart';
@@ -785,6 +786,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                                 articleId: article.id),
                             onOpen: (id) => _openArticle(id)),
                         if (article.giveaway != null) ...[
+                          const GiveawayLine(),
                           GiveawayPanel(
                               api: widget.session.api,
                               articlePath: _path,

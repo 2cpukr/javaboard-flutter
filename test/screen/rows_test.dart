@@ -7,6 +7,8 @@ import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/board/read_posts.dart';
+import 'package:javaboard_app/giveaway/giveaway_line.dart';
+import 'package:javaboard_app/giveaway/giveaway_panel.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
@@ -273,6 +275,39 @@ void main() {
       }
     });
   }
+
+  testWidgets('글과 추첨은 점선으로만 나뉜다', (tester) async {
+    phone(tester, size: const Size(360, 1200));
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/articles/7': {
+        'article': {
+          'id': 7,
+          'title': '나눔합니다',
+          'content': '본문입니다',
+          'author': '가람',
+          'writtenAt': '2026-12-27',
+          'views': 1,
+        },
+        'giveaway': {
+          'methodLabel': '랜덤',
+          'winners': 1,
+          'state': 'OPEN',
+          'stateLabel': '신청 중',
+          'endsAt': '2026-12-31 18:00',
+          'canApply': true,
+        },
+        'comments': {'items': [], 'count': 0},
+      },
+    });
+    await show(tester,
+        ArticleScreen(session: session, boardCode: 'free', articleId: 7));
+    final line = tester.getRect(find.byType(GiveawayLine));
+    expect(line.top,
+        greaterThanOrEqualTo(tester.getRect(find.text('본문입니다')).bottom));
+    expect(line.bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(GiveawayPanel)).top));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('첫 화면: 한 탭을 내린 채 다른 탭을 열어도 첫 글이 탭 줄에 가리지 않는다', (tester) async {
     phone(tester);

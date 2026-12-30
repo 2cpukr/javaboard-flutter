@@ -15,14 +15,12 @@ class GiveawayTable extends StatelessWidget {
     final line = BorderSide(color: theme.colorScheme.outlineVariant);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      // 상자가 넓어도 표는 내용만큼만.
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (title != null) ...[
           Text(title!, style: small?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
         ],
-        IntrinsicWidth(
-            child: DecoratedBox(
+        DecoratedBox(
           decoration: BoxDecoration(
               border: Border.fromBorderSide(line),
               borderRadius: BorderRadius.circular(8)),
@@ -38,7 +36,7 @@ class GiveawayTable extends StatelessWidget {
                 ),
               ),
           ]),
-        )),
+        ),
       ]),
     );
   }

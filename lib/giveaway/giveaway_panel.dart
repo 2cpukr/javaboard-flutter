@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
@@ -12,7 +14,7 @@ import 'ladder_board.dart';
 /// 글의 추첨: 조건과 마감을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 선착순은 신청한 순서대로
 /// 번호 자리에 닉네임이 바로 보입니다. 사다리면
 /// 시작 자리를 골라 신청하고, 당첨자 대신 사다리와 결과를 봅니다.
-/// 신청한 회원에게는 "신청 완료!" 도장이 보입니다. 취소한 추첨은 상자가 그대로 남고 그 위에 "취소" 도장이 찍힙니다(웹과 같음).
+/// 신청한 회원에게는 "신청 완료!" 도장이 보입니다. 취소한 추첨은 내용이 그대로 남고 그 위에 "취소" 도장이 찍힙니다(웹과 같음).
 /// 글쓴이는 결과가 나오기 전에 추첨을 취소할 수 있습니다.
 class GiveawayPanel extends StatefulWidget {
   const GiveawayPanel(
@@ -195,23 +197,30 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         ),
       ],
     );
-    if (!canceled) return box;
-    // 사다리는 비어 있는 가운데에, 나머지는 오른쪽 아래에 찍습니다.
+    final shown = !canceled ? box : _canceled(box, ladder);
+    // 표, 자리, 버튼의 오른쪽 끝을 맞춤. 휴대폰은 글의 폭만큼, 넓은 화면은 정해진 폭까지(웹과 같음).
     return LayoutBuilder(
-      builder: (_, room) => Stack(children: [
+        builder: (_, room) => room.maxWidth < 600
+            ? shown
+            : Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                    width: max(352, (ladder?.results.length ?? 0) * 116),
+                    child: shown)));
+  }
+
+  /// 취소 도장: 사다리는 비어 있는 가운데에, 나머지는 오른쪽 아래에 찍습니다.
+  Widget _canceled(Widget box, Ladder? ladder) => Stack(children: [
         Opacity(opacity: 0.55, child: box),
         if (ladder != null)
           Positioned(
-              left: 13,
-              width: LadderBoard.widthIn(
-                  room.maxWidth - 26, ladder.results.length),
+              left: 0,
+              right: 0,
               bottom: 12 + LadderBoard.coverBottom,
               height: LadderBoard.coverHeight,
               child: const Center(child: GiveawayStamp.canceled(size: 34)))
         else
           const Positioned(
-              right: 12, bottom: 11, child: GiveawayStamp.canceled(size: 20)),
-      ]),
-    );
-  }
+              right: 0, bottom: 11, child: GiveawayStamp.canceled(size: 20)),
+      ]);
 }

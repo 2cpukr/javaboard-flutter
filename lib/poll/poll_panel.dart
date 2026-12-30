@@ -116,7 +116,7 @@ class _PollPanelState extends State<PollPanel> {
       if (max > 1) '최대 $max개 선택',
     ];
     return PanelBox(
-      framed: false,
+      quiet: true,
       title: '${_poll['title'] ?? '투표'}',
       // 참여 인원은 숫자만 보입니다(사용자 결정 2026-12-29).
       state: [...facts, '$voters'].join('   '),
