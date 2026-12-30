@@ -79,12 +79,11 @@ void main() {
     await tester.tapOn(find.byTooltip('게시판'));
     await tester.tapOn(find.text('앱 시험 게시판'));
     await tester.tapOn(_listed(title));
-    await tester.tapOn(find.byTooltip('수정'));
+    await tester.tapOn(find.byTooltip('수정'), scroll: true);
     await tester.type('내용', '고쳐 쓴 본문입니다.');
     await tester.tapOn(find.text('수정'));
     await tester.see(find.text('고쳐 쓴 본문입니다.'));
-    await tester.tapOn(find.byTooltip('글 메뉴'));
-    await tester.tapOn(find.text('삭제'));
+    await tester.tapOn(find.byTooltip('삭제'), scroll: true);
     await tester.tapOn(find.widgetWithText(FilledButton, '삭제'));
     await tester.see(find.byTooltip('글쓰기'));
     await tester.gone(_listed(title));

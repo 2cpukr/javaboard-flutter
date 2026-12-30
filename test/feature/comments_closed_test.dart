@@ -61,10 +61,8 @@ void main() {
     return sent;
   }
 
-  Future<void> menu(WidgetTester tester, String item) async {
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(item));
+  Future<void> press(WidgetTester tester, String button) async {
+    await tester.tap(find.byTooltip(button));
     await tester.pumpAndSettle();
   }
 
@@ -81,13 +79,13 @@ void main() {
       },
     });
     expect(find.byType(CommentBox), findsOneWidget);
-    await menu(tester, '댓글 닫기');
+    await press(tester, '댓글 닫기');
     expect(find.textContaining('아무도 댓글과 답글을'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(sent, isEmpty);
 
-    await menu(tester, '댓글 닫기');
+    await press(tester, '댓글 닫기');
     await tester.tap(find.widgetWithText(FilledButton, '댓글 닫기'));
     await tester.pumpAndSettle();
     expect(sent.single,
@@ -96,7 +94,7 @@ void main() {
     expect(find.byType(CommentBox), findsNothing);
     expect(find.byTooltip('답글'), findsNothing);
 
-    await menu(tester, '댓글 열기');
+    await press(tester, '댓글 열기');
     expect(sent.last, startsWith('DELETE '));
     expect(find.text('글쓴이가 댓글을 닫았습니다.'), findsNothing);
     expect(find.byType(CommentBox), findsOneWidget);
@@ -105,25 +103,22 @@ void main() {
   testWidgets('다른 회원의 댓글이 모자라면 까닭만 알리고, 그 사이 다 찼으면 묻는다', (tester) async {
     var few = true;
     final sent = await open(tester, () => article(few: few));
-    await menu(tester, '댓글 닫기');
+    await press(tester, '댓글 닫기');
     expect(find.text(why), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
 
     few = false;
-    await menu(tester, '댓글 닫기');
+    await press(tester, '댓글 닫기');
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(sent, isEmpty);
   });
 
-  testWidgets('관리자가 닫은 글은 글쓴이에게도 여는 메뉴가 없고, 내 댓글은 지우기만 된다', (tester) async {
+  testWidgets('관리자가 닫은 글은 글쓴이에게도 여는 버튼이 없고, 내 댓글은 지우기만 된다', (tester) async {
     await open(tester, () => article(closed: 'MANAGER', may: false));
     expect(find.text('관리자가 댓글을 닫았습니다.'), findsOneWidget);
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    expect(find.text('댓글 열기'), findsNothing);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('삭제'), findsOneWidget);
+    expect(find.byTooltip('댓글 열기'), findsNothing);
     await tester.tap(find.byTooltip('댓글 메뉴'));
     await tester.pumpAndSettle();
     expect(find.text('삭제'), findsOneWidget);
@@ -137,12 +132,9 @@ void main() {
     expect(find.textContaining('댓글을 쓰려면'), findsNothing);
   });
 
-  testWidgets('남의 글에는 닫는 메뉴가 없다(앱에는 관리 기능이 없음)', (tester) async {
+  testWidgets('남의 글에는 닫는 버튼이 없다(앱에는 관리 기능이 없음)', (tester) async {
     await open(tester, () => article(mine: false));
-    if (find.byTooltip('글 메뉴').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('글 메뉴'));
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('댓글 닫기'), findsNothing);
+    expect(find.byTooltip('댓글 닫기'), findsNothing);
+    expect(find.byTooltip('삭제'), findsNothing);
   });
 }

@@ -56,18 +56,14 @@ void main() {
     expect(find.byType(ArticleWriteScreen), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
 
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('비밀글로'));
+    await tester.tap(find.byTooltip('비밀글로'));
     await tester.pumpAndSettle();
     expect(find.textContaining(readers), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '비밀글로'));
     await tester.pumpAndSettle();
     expect(
         sent.last, 'PUT /api/v1/boards/free/articles/7/secret {"secret":true}');
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    expect(find.text('비밀글 해제'), findsOneWidget);
+    expect(find.byTooltip('비밀글 해제'), findsOneWidget);
   });
 
   testWidgets('글쓰기의 물음표가 비밀글을 볼 사람을 말한다', (tester) async {
