@@ -340,6 +340,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
+  /// 해외 링크의 "한국어로 자세히 보기". 처음 편 사람은 서버가 원문을 읽고 AI가 정리하는 동안 기다립니다.
+  Future<LinkDetail> _openLink(LinkSummary summary) async =>
+      LinkDetail.from(await widget.session.api.get(
+          '$_path/link-detail?address=${Uri.encodeQueryComponent(summary.address)}',
+          within: const Duration(seconds: 100)));
+
   Future<void> _deleteComment(Comment c) async {
     if (!await confirm(context, '이 댓글을 삭제할까요?')) return;
     try {
@@ -956,7 +962,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
       ArticleBody(
           article: article,
           api: widget.session.api,
-          onRemoveSummary: _removeSummary),
+          onRemoveSummary: _removeSummary,
+          onOpenLink: _openLink),
       const SizedBox(height: 24),
     ];
   }

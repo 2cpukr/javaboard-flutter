@@ -15,7 +15,8 @@ class ArticleBody extends StatelessWidget {
       {super.key,
       required this.article,
       required this.api,
-      this.onRemoveSummary});
+      this.onRemoveSummary,
+      this.onOpenLink});
 
   /// 본문 글자: 16에 줄 간격을 넉넉히(긴 글을 편하게 읽게).
   static TextStyle? _bodyStyle(ThemeData theme) =>
@@ -26,6 +27,9 @@ class ArticleBody extends StatelessWidget {
 
   /// 내 글의 링크 요약을 지웁니다.
   final void Function(LinkSummary summary)? onRemoveSummary;
+
+  /// 해외 링크의 "한국어로 자세히 보기"를 펼 때 묻습니다.
+  final OpenLinkDetail? onOpenLink;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +54,7 @@ class ArticleBody extends StatelessWidget {
     ];
     final html = article.html;
     final summaries = LinkSummaries(article.links,
-        onRemove: article.mine ? onRemoveSummary : null);
+        onOpen: onOpenLink, onRemove: article.mine ? onRemoveSummary : null);
     final text = SelectionArea(
         child: html == null
             ? TextWithSummaries(article.body,

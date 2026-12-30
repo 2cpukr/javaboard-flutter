@@ -86,7 +86,9 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String path) => _send('GET', path);
+  /// [within]은 서버가 답을 만드는 데 오래 걸리는 것만 넉넉히.
+  Future<dynamic> get(String path, {Duration? within}) =>
+      _send('GET', path, within: within);
 
   /// 5분([RecentAnswers.keepFor]) 안에 물은 것이면 그때의 답을 줍니다. [fresh]면 새로 묻습니다.
   Future<dynamic> getRecent(String path, {bool fresh = false}) =>
@@ -276,6 +278,7 @@ class ApiClient {
       {Object? body,
       bool retried = false,
       String? key,
+      Duration? within,
       Map<String, String> headers = const {}}) async {
     final request = http.Request(method, Uri.parse(resolve(path)));
     request.headers['Accept'] = 'application/json';
@@ -288,11 +291,15 @@ class ApiClient {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
-    final res = await _answer(request);
+    final res = await _answer(request, sending: within);
     if (res.statusCode == 401 && access != null && !retried) {
       if (await _renewed(access)) {
         return _send(method, path,
-            body: body, retried: true, key: key, headers: headers);
+            body: body,
+            retried: true,
+            key: key,
+            within: within,
+            headers: headers);
       }
     }
     final text = utf8.decode(res.bodyBytes);
