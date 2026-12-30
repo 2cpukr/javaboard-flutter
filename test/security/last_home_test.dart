@@ -39,11 +39,11 @@ void main() {
           : null;
     });
     // 아직 끊긴 줄 모르는 동안에는 지난번 글입니다.
-    expect(find.text('회원 글 1'), findsOneWidget);
+    expect(findTitle('회원 글 1'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(find.textContaining('회원 글'), findsNothing);
-    expect(find.text('방문자 글 1'), findsOneWidget);
+    expect(findTitle('방문자 글 1'), findsOneWidget);
     expect(find.byTooltip('스크랩'), findsNothing);
     expect(phone.mine, isEmpty);
 

@@ -78,7 +78,7 @@ void main() {
     // 쓴 글을 열어 고치고 지웁니다.
     await tester.tapOn(find.byTooltip('게시판'));
     await tester.tapOn(find.text('앱 시험 게시판'));
-    await tester.tapOn(find.text(title));
+    await tester.tapOn(_listed(title));
     await tester.tapOn(find.byTooltip('수정'));
     await tester.type('내용', '고쳐 쓴 본문입니다.');
     await tester.tapOn(find.text('수정'));
@@ -87,7 +87,7 @@ void main() {
     await tester.tapOn(find.text('삭제'));
     await tester.tapOn(find.widgetWithText(FilledButton, '삭제'));
     await tester.see(find.byTooltip('글쓰기'));
-    await tester.gone(find.text(title));
+    await tester.gone(_listed(title));
 
     // 웹편집기 게시판: 새 글을 쓰면 폰의 웹뷰에 서버의 편집기가 진짜로 열립니다(열려야 "글쓰기"를
     // 누를 수 있음). 웹뷰 안의 글자는 여기서 칠 수 없어, 간단히 쓰기로 바꿔 씁니다.
@@ -109,6 +109,15 @@ void main() {
     await tester.see(find.textContaining('$title 편집기', findRichText: true));
   });
 }
+
+/// 목록의 글 제목. 뒤에 댓글 수가 붙고 글자 사이에 보이지 않는 글자가 있어 `find.text`로는 못 찾습니다.
+Finder _listed(String title) => find.byWidgetPredicate(
+    (w) =>
+        w is Text &&
+        (w.data ?? w.textSpan?.toPlainText() ?? '')
+                .replaceAll(RegExp('[\u2060\uFFFC]'), '') ==
+            title,
+    description: '목록의 "$title"');
 
 /// 화면 전환과 서버 답을 기다리며 누르고 씁니다. 30초 안에 안 되면 지금 화면의 글자를 알리고 실패합니다.
 extension on WidgetTester {

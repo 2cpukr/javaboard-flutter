@@ -224,6 +224,49 @@ void main() {
     expect(values(), ['2', '30']);
   });
 
+  testWidgets('추첨 미리보기: 모자란 칸을 알리고, 다 채우면 글에서 보일 상자를 보낸 것 없이 보인다',
+      (tester) async {
+    answers['GET /b/giveaway/limits'] = () => json({
+          'maxWinners': 100,
+          'minLanes': 2,
+          'maxLanes': 10,
+          'pointsOn': true,
+          'feePercent': 20,
+          'maxCost': 10000,
+        });
+    await open(
+        tester, (context) => GiveawayFormScreen.fill(context, api, '/b'));
+    await tester.tap(find.text('사다리'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('미리보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('결과를 하나 이상 입력해 주세요.'), findsOneWidget);
+    expect(find.byType(GiveawayPanel), findsNothing);
+
+    await tester.tap(find.text('랜덤'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find
+            .descendant(
+                of: find.bySemanticsLabel(RegExp('^차감 포인트')),
+                matching: find.byType(TextField))
+            .first,
+        '100');
+    sent.clear();
+    await tester.tap(find.text('미리보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('추첨 랜덤 1명'), findsOneWidget);
+    expect(find.text('당첨되면 100점, 안 되면 20점'), findsOneWidget);
+    expect(find.text('7일 이상'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '신청'),
+        warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('추첨 넣기'), findsOneWidget);
+  });
+
   testWidgets('올린 추첨을 고친다: 지금 값으로 열고, 그사이 바뀐 것을 알 표시를 함께 보낸다', (tester) async {
     answers['GET /b/giveaway/limits'] = () => json(limits);
     answers['GET /a/7/giveaway/form'] = () => json({

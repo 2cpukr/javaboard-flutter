@@ -68,9 +68,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('로그인하면 게임을 할 수 있습니다.'), findsOneWidget);
     expect(find.text('출발'), findsNothing);
-    expect(find.text('• 1등이면 입력한 포인트의 2.5배를 받아요.'), findsOneWidget);
-    expect(find.text('• 2등이면 입력한 포인트를 그대로 돌려받아요.'), findsOneWidget);
-    expect(find.text('• 3등이면 입력한 포인트의 0.5배를 돌려받아요.'), findsOneWidget);
+    expect(find.textContaining('2.5배'), findsNothing, reason: '물음표 안');
+    await tester.tap(find.byTooltip('게임 방법 설명'));
+    await tester.pumpAndSettle();
+    for (final rule in [
+      '1등이면 입력한 포인트의 2.5배를 받아요.',
+      '2등이면 입력한 포인트를 그대로 돌려받아요.',
+      '3등이면 입력한 포인트의 0.5배를 돌려받아요.',
+    ]) {
+      expect(find.textContaining(rule), findsOneWidget);
+    }
   });
 
   testWidgets('걸면 서버 순위대로 달리고 결과를 보여 준다', (tester) async {
@@ -192,7 +199,7 @@ void main() {
           MaterialApp(home: SnailScreen(key: UniqueKey(), session: session)));
       await tester.pumpAndSettle();
       expect(find.text('게임 순위'), findsNothing);
-      expect(find.text('게임 방법'), findsOneWidget);
+      expect(find.byTooltip('게임 방법 설명'), findsOneWidget);
       expect(asked.contains('/api/v1/games/snail/ranking'), signedIn);
     }
   });

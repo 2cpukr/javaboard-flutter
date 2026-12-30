@@ -38,8 +38,10 @@ Map<String, Object?> _server(List<Map<String, Object?>> comments,
       },
     };
 
-Color? _titleColor(WidgetTester tester, String title) =>
-    tester.widget<Text>(find.text(title)).style?.color;
+Color? _titleColor(WidgetTester tester, String title) {
+  final text = tester.widget<Text>(findTitle(title));
+  return text.style?.color ?? text.textSpan?.style?.color;
+}
 
 void main() {
   setUp(() => ReadPosts.store = MemoryReadPostStore());
@@ -54,7 +56,7 @@ void main() {
     final session = await sessionWith(_server([_comment(1)]));
     await show(tester, list(session));
     final fresh = _titleColor(tester, '일곱째 글');
-    await tester.tap(find.text('일곱째 글'));
+    await tester.tap(findTitle('일곱째 글'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

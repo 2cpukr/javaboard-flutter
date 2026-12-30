@@ -13,6 +13,7 @@ import '../widgets/toast.dart';
 import '../widgets/word_text.dart';
 import '../widgets/write_icon.dart';
 import 'home_data.dart';
+import 'read_only_note.dart';
 import 'site_banners.dart';
 
 /// 첫 화면(홈 탭): 배너, 인기·최근·내 게시판 탭으로 나눈 글 목록.
@@ -103,6 +104,12 @@ class HomeScreen extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        ListenableBuilder(
+                          listenable: session,
+                          builder: (context, _) => session.readOnly
+                              ? ReadOnlyNote(session.readOnlyReason)
+                              : const SizedBox.shrink(),
+                        ),
                         SiteBanners(
                             session: session,
                             slot: 'HOME_TOP',

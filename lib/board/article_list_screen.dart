@@ -405,13 +405,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     await _more();
   }
 
-  /// 글 한 줄(갤러리 게시판에서는 공지만).
+  /// 글 한 줄(갤러리 게시판에서는 공지만). 공지도 같은 모양이고 제목 앞의 표시만 다릅니다.
   Widget _tile(BuildContext context, ArticleRow row) {
     final api = widget.session.api;
     final small = ArticleTile.metaStyle(context);
-    if (row.notice) {
-      return NoticeRow(row.title, onTap: () => _open(row.id, row.boardCode));
-    }
     final oneLine = _info.oneLine;
     return ReadBuilder(
         reads: widget.session.reads,
@@ -428,6 +425,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               },
               comments: row.comments,
               secret: row.secret,
+              notice: row.notice,
               category: _info.categoryName(row.categoryId),
               depth: row.depth,
               meta: Row(children: [
@@ -436,14 +434,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                         api: api,
                         // 글이 열리는 줄에서는 닉네임도 글을 엽니다(회원 메뉴는 글
                         // 안에서). 글 화면이 없는 한줄 게시판에서만 메뉴를 엽니다.
-                        signedIn: oneLine && widget.session.signedIn,
+                        signedIn:
+                            oneLine && !row.notice && widget.session.signedIn,
                         session: widget.session,
                         board: widget.board,
                         besideIcon: _info.namesBesideIcons,
                         style: small)),
                 Text('  ${row.date}', style: small),
               ]),
-              trailing: oneLine && row.mine
+              trailing: oneLine && row.mine && !row.notice
                   ? PopupMenuButton<String>(
                       tooltip: '내 글',
                       onSelected: (v) => v == 'edit'
@@ -455,8 +454,10 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       ],
                     )
                   : null,
-              // 한줄 게시판은 글 화면이 없습니다.
-              onTap: oneLine ? null : () => _open(row.id),
+              // 한줄 게시판은 공지만 글 화면이 있습니다.
+              onTap: oneLine && !row.notice
+                  ? null
+                  : () => _open(row.id, row.boardCode),
             ));
   }
 

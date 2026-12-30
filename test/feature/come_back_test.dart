@@ -84,7 +84,7 @@ void main() {
       'content': '내용',
       'sentAt': '2026-12-21 10:00:12',
     };
-    await tester.tap(find.text('글 제목 1'));
+    await tester.tap(findTitle('글 제목 1'));
     await tester.pumpAndSettle();
     expect(find.text('안녕하세요'), findsOneWidget);
 

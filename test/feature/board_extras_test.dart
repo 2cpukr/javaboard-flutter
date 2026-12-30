@@ -34,18 +34,18 @@ void main() {
                 'totalPages': 1,
               },
             })));
-    expect(find.byType(NoticeRow), findsOneWidget);
+    expect(find.byType(NoticeMark), findsOneWidget);
     expect(find.byType(GalleryCard), findsNWidgets(3));
     expect(tester.widget<AuthImage>(find.byType(AuthImage)).url,
         '/api/v1/boards/free/2/files/5/image?size=small',
         reason: '목록에서는 작은 사진을 받음');
     // 두 칸이라 셋째 글은 다음 줄.
-    expect(tester.getTopLeft(find.text('사진 있는 글')).dy,
-        tester.getTopLeft(find.text('사진 없는 글')).dy);
-    expect(tester.getTopLeft(find.text('셋째 글')).dy,
-        greaterThan(tester.getTopLeft(find.text('사진 있는 글')).dy));
+    expect(tester.getTopLeft(findTitle('사진 있는 글')).dy,
+        tester.getTopLeft(findTitle('사진 없는 글')).dy);
+    expect(tester.getTopLeft(findTitle('셋째 글')).dy,
+        greaterThan(tester.getTopLeft(findTitle('사진 있는 글')).dy));
 
-    await tester.tap(find.text('셋째 글'));
+    await tester.tap(findTitle('셋째 글'));
     await tester.pumpAndSettle();
     expect(find.byType(ArticleScreen), findsOneWidget);
   });

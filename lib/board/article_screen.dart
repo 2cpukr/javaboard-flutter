@@ -35,6 +35,7 @@ import 'chosen_answer.dart';
 import 'comment_box.dart';
 import 'comment_row.dart';
 import 'feed_row.dart';
+import 'held_ad.dart';
 import 'read_posts.dart';
 import 'relist.dart';
 import 'reward_mark.dart';
@@ -650,7 +651,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
               (_board?.canReply ?? false))
             IconButton(
               tooltip: '답글',
-              icon: const Icon(Icons.reply),
+              icon: const Icon(Icons.subdirectory_arrow_right),
               onPressed: () => _write(replyTo: article.id),
             ),
           if (article != null && article.mine)
@@ -757,11 +758,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               canDownload: article.canDownload),
                           const SizedBox(height: 16),
                         ],
-                        if (article.extras.isNotEmpty)
+                        if (_extras(article) case final extras
+                            when extras.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 16),
                             child: Wrap(spacing: 16, runSpacing: 4, children: [
-                              for (final extra in article.extras)
+                              for (final extra in extras)
                                 Text('${extra['label']}: ${extra['value']}',
                                     style: Theme.of(context)
                                         .textTheme
@@ -895,6 +897,32 @@ class _ArticleScreenState extends State<ArticleScreen> {
     );
   }
 
+  /// 스킨 칸의 값. 제목 아래의 채택 포인트와 구인 줄의 마감일은 이미 보여서 뺍니다.
+  static List<Map<String, dynamic>> _extras(ArticleDetail article) {
+    final shown = {
+      if (SkinPanel.reward(article.skin) > 0 ||
+          SkinPanel.overReward(article.skin) > 0)
+        '채택 포인트',
+      if (article.skin['job'] != null) '마감일',
+    };
+    return [
+      for (final extra in article.extras)
+        if (!shown.contains(extra['label'])) extra,
+    ];
+  }
+
+  /// AI가 광고로 보고 닫은 내 글: 광고가 아니라고 관리자에게 알립니다.
+  Future<void> _notAd() async {
+    try {
+      await widget.session.api.post('$_path/not-ad');
+      if (!mounted) return;
+      _toast('관리자에게 알렸습니다.');
+      await _load();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
   List<Widget> _header(BuildContext context, ArticleDetail article) {
     final theme = Theme.of(context);
     final small = ArticleTile.metaStyle(context);
@@ -918,14 +946,15 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
           ),
         ),
-        if (reward > 0)
-          Padding(
-            padding: const EdgeInsets.only(left: 12, top: 6),
-            child: RewardLine(commas(reward),
-                note: SkinPanel.rewardNote(article.skin),
-                done: over > 0 || SkinPanel.chosenId(article.skin) != null),
-          ),
       ]),
+      // 제목이 좁아지지 않게 제 줄에.
+      if (reward > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: RewardLine(commas(reward),
+              note: SkinPanel.rewardNote(article.skin),
+              done: over > 0 || SkinPanel.chosenId(article.skin) != null),
+        ),
       if (!signedIn) const SizedBox(height: 8),
       // 한 줄에 다 안 들어가면(작은 폰, 큰 글자) 다음 줄로 내립니다.
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -949,6 +978,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
       Divider(
           height: signedIn ? 14 : 28,
           color: theme.colorScheme.surfaceContainerHigh),
+      if (article.heldAd case final held?) HeldAdBox(held, onNotAd: _notAd),
       // 투표는 놓치지 않게 본문보다 먼저(웹과 같음).
       if (article.poll != null) ...[
         PollPanel(

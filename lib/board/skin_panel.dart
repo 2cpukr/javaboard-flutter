@@ -75,6 +75,9 @@ class SkinPanel extends StatelessWidget {
   /// 거래를 마감하기 전에 묻는 말(웹과 같음).
   static const _closing = '거래를 마감할까요? 글이 비밀글이 되어 글쓴이와 댓글을 단 회원만 볼 수 있습니다.';
 
+  /// "모집중"의 색(웹과 같음).
+  static const _hiring = Color(0xFF047857);
+
   Future<void> _run(BuildContext context, Future<Object?> Function() call,
       String done) async {
     try {
@@ -111,8 +114,7 @@ class SkinPanel extends StatelessWidget {
               onPressed: () async {
                 final label = marketLabels[next]!;
                 final last = next == 'SOLD' || next == 'UNSOLD';
-                if (last &&
-                    !await confirm(context, _closing, action: label)) {
+                if (last && !await confirm(context, _closing, action: label)) {
                   return;
                 }
                 if (!context.mounted) return;
@@ -130,7 +132,8 @@ class SkinPanel extends StatelessWidget {
         children.add(OutlinedButton(
           onPressed: () => _run(
               context,
-              () => api.put('$articlePath/market-status', {'status': 'SELLING'}),
+              () =>
+                  api.put('$articlePath/market-status', {'status': 'SELLING'}),
               '거래 상태를 "판매중"(으)로 바꿨습니다.'),
           child: const Text('판매중으로 되돌리기'),
         ));
@@ -169,37 +172,46 @@ class SkinPanel extends StatelessWidget {
       final closed = job['closed'] == true;
       final expired = job['expired'] == true;
       final owner = job['poster'] == true || manage;
-      children.add(Row(children: [
-        const Icon(Icons.work_outline),
-        const SizedBox(width: 8),
-        Expanded(
-            child: Text(
-                job['deadline'] == null ? '마감일 없음' : '마감일 ${job['deadline']}')),
-        _Badge(
-            closed
-                ? '마감'
-                : expired
-                    ? '기간 만료'
-                    : '모집 중',
-            strong: !closed && !expired),
-      ]));
-      if (owner && !closed && !expired) {
-        children.add(Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton(
-            onPressed: () async {
-              if (!await confirm(context, '공고를 마감할까요? 마감하면 되돌릴 수 없습니다.',
-                  action: '마감')) {
-                return;
-              }
-              if (!context.mounted) return;
-              await _run(
-                  context, () => api.post('$articlePath/close'), '공고를 마감했습니다.');
-            },
-            child: const Text('마감'),
+      final open = !closed && !expired;
+      final muted = theme.colorScheme.onSurfaceVariant;
+      children.add(ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Row(children: [
+          Expanded(
+            // 큰 글자에서 자리가 모자라면 상태를 다음 줄로.
+            child: Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('마감일', style: TextStyle(color: muted)),
+                  Text('${job['deadline'] ?? '없음'}'),
+                  Text(
+                      closed
+                          ? '마감됨'
+                          : expired
+                              ? '기간 만료'
+                              : '모집중',
+                      style: TextStyle(color: open ? _hiring : muted)),
+                ]),
           ),
-        ));
-      }
+          if (owner && open)
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 14)),
+              onPressed: () async {
+                if (!await confirm(context, '공고를 마감할까요? 마감하면 되돌릴 수 없습니다.',
+                    action: '마감')) {
+                  return;
+                }
+                if (!context.mounted) return;
+                await _run(context, () => api.post('$articlePath/close'),
+                    '공고를 마감했습니다.');
+              },
+              child: const Text('마감'),
+            ),
+        ]),
+      ));
     }
     if (children.isEmpty) return const SizedBox.shrink();
     return Card(

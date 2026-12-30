@@ -68,6 +68,10 @@ class Session extends ChangeNotifier {
   /// 않고 숨깁니다(이미 차단한 회원은 차단 관리에서 풀 수 있음).
   bool get memberBlocks => _appInfo?['memberBlocks'] == true;
 
+  /// 관리자가 사이트를 읽기 전용으로 두었는지와, 적어 둔 까닭(없으면 빈 문자열).
+  bool get readOnly => _appInfo?['readOnly'] == true;
+  String get readOnlyReason => (_appInfo?['readOnlyReason'] as String?) ?? '';
+
   /// 이용약관·개인정보처리방침 주소(사이트 기준 경로). 없으면 null.
   String? get termsUrl => _appInfo?['termsUrl'] as String?;
   String? get privacyUrl => _appInfo?['privacyUrl'] as String?;

@@ -4,6 +4,7 @@ import '../auth/session.dart';
 import '../member/member_name.dart';
 import '../widgets/faint_color.dart';
 import '../widgets/linked_text.dart';
+import 'answer_stamp.dart';
 import 'article_models.dart';
 import 'board_models.dart';
 import 'comment_media.dart';
@@ -107,14 +108,6 @@ class CommentRow extends StatelessWidget {
                                   color: colors.onSurface)),
                         ),
                         if (isNew) const NewMark('N', label: '새 댓글'),
-                        if (chosen)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text('채택된 답변',
-                                style: small?.copyWith(
-                                    color: colors.primary,
-                                    fontWeight: FontWeight.w600)),
-                          ),
                       ]),
                       Text(
                           '${c.edited ? '수정됨  ' : ''}${withoutThisYear(c.writtenAt)}',
@@ -122,20 +115,14 @@ class CommentRow extends StatelessWidget {
                               small?.copyWith(color: faintTextColor(context))),
                     ]),
               ),
-              if (onChoose != null)
-                TextButton(
-                  onPressed: onChoose,
-                  style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(48, 48),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  child: Text('채택',
-                      style: small?.copyWith(
-                          color: colors.primary, fontWeight: FontWeight.w600)),
-                ),
+              if (onChoose != null) AnswerStamp(onChoose: onChoose),
+              if (chosen)
+                const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 7),
+                    child: AnswerStamp()),
               if (onReply != null)
                 _CommentIcon(
-                  icon: Icons.reply,
+                  icon: Icons.subdirectory_arrow_right,
                   tooltip: '답글',
                   onTap: onReply!,
                 ),
@@ -189,7 +176,7 @@ class _CommentIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: tooltip,
-      iconSize: 18,
+      iconSize: 20,
       style: IconButton.styleFrom(
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap),

@@ -36,6 +36,7 @@ const _savers = {
   'giveaway/giveaway_form_screen.dart': '받은 표시(shown)도 보내, 그사이 바뀌었으면 서버가 거절함',
   'notification/notification_settings_screen.dart': '누른 종류 하나만 보냄',
   'notification/push_alerts.dart': '누른 스위치 하나만 보냄',
+  'minigame/vote_screen.dart': '아직 걸리지 않은 내 vs의 두 칸뿐이고, 칸마다 보이는 대로 저장함',
 };
 
 /// PC에서 바꾼 뒤 앱에서 고치기: 앱에 남은 옛 값이 PC에서 그사이 저장한 것을 되돌리지 않습니다. 앱에서 고친 글은
@@ -479,12 +480,12 @@ void main() {
       await show(tester, list(await signIn()));
       expect(asked, contains(startsWith(address)));
       asked.clear();
-      await tap(tester, find.text(row).first);
+      await tap(tester, findTitle(row).first);
       await edit();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.byType(ArticleScreen), findsNothing);
-      expect(find.text(row), findsNothing);
+      expect(findTitle(row), findsNothing);
       expect(asked, isNot(contains(startsWith(address))));
     }
 
@@ -497,7 +498,7 @@ void main() {
         await tester.enterText(find.byType(TextField).first, '새 제목');
         await tap(tester, find.widgetWithText(FilledButton, '수정'));
       });
-      expect(find.text('새 제목'), findsWidgets);
+      expect(findTitle('새 제목'), findsWidgets);
     }
 
     testWidgets('게시판 글 목록', (tester) async {
@@ -551,12 +552,12 @@ void main() {
       phone(tester);
       await show(tester, HomeShell(session: await signIn()));
       final row = find.ancestor(
-          of: find.text('글 제목 1'), matching: find.byType(ArticleTile));
+          of: findTitle('글 제목 1'), matching: find.byType(ArticleTile));
       Finder count(int n) =>
-          find.descendant(of: row, matching: find.text('$n'));
+          find.descendant(of: row, matching: find.text('[$n]'));
       expect(count(12), findsOneWidget);
       asked.clear();
-      await tap(tester, find.text('글 제목 1').first);
+      await tap(tester, findTitle('글 제목 1').first);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(count(12), findsNothing);

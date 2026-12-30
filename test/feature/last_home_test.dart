@@ -25,13 +25,13 @@ void main() {
     final answer = Completer<void>();
     await phone.open(late(answer.future), settle: false);
     expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
-    expect(find.text('지난 글 1'), findsOneWidget);
-    final before = tester.getTopLeft(find.text('지난 글 1'));
+    expect(findTitle('지난 글 1'), findsOneWidget);
+    final before = tester.getTopLeft(findTitle('지난 글 1'));
 
     answer.complete();
     await tester.pumpAndSettle();
     expect(find.textContaining('지난 글'), findsNothing);
-    expect(tester.getTopLeft(find.text('새 글 1')), before);
+    expect(tester.getTopLeft(findTitle('새 글 1')), before);
     expect(find.byTooltip('글쓰기'), findsOneWidget);
   });
 
@@ -49,16 +49,16 @@ void main() {
           ],
         };
     await phone.open(FakeServer(), home: home([5, 4, 3, 2, 1]));
-    expect(find.text('글 2'), findsOneWidget);
+    expect(findTitle('글 2'), findsOneWidget);
     await phone.close();
 
     // 2가 지워지고 6, 7이 올라왔습니다.
     await phone.open(FakeServer(), home: home([7, 6, 5, 4, 3]));
     for (final id in [7, 6, 5, 4, 3]) {
-      expect(find.text('글 $id'), findsOneWidget);
+      expect(findTitle('글 $id'), findsOneWidget);
     }
-    expect(find.text('글 2'), findsNothing);
-    expect(find.text('글 1'), findsNothing);
+    expect(findTitle('글 2'), findsNothing);
+    expect(findTitle('글 1'), findsNothing);
   });
 
   testWidgets('서버에 닿지 못하면 지난번 글을 두고 알리며, 앱으로 돌아오면 다시 받는다', (tester) async {
@@ -72,7 +72,7 @@ void main() {
       if (offline) throw http.ClientException('no network');
       return null;
     });
-    expect(find.text('지난 글 1'), findsOneWidget);
+    expect(findTitle('지난 글 1'), findsOneWidget);
     expect(find.text('새 글을 받지 못해 지난번 글을 보여 드립니다.'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
@@ -86,7 +86,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
-    expect(find.text('새 글 1'), findsOneWidget);
+    expect(findTitle('새 글 1'), findsOneWidget);
   });
 
   testWidgets('지난번에 점검 중이었어도 이번 답이 오기 전에는 막지 않는다', (tester) async {
@@ -108,7 +108,7 @@ void main() {
     phone.kept['login'] = _Broken();
     phone.kept['site'] = _Broken();
     await phone.open(FakeServer());
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
   });
 
   testWidgets('기기에서 읽는 것이 멈춰도 새 글은 보인다', (tester) async {
@@ -116,7 +116,7 @@ void main() {
     phone.kept['login'] = _Stuck();
     phone.kept['site'] = _Stuck();
     await phone.open(FakeServer());
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
   });
 }
 

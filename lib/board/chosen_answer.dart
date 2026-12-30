@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/linked_text.dart';
+import 'answer_stamp.dart';
 import 'article_models.dart';
 import 'feed_row.dart';
 
@@ -24,10 +25,8 @@ class ChosenAnswer extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('채택된 답변',
-              style: small?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600)),
+          const Padding(
+              padding: EdgeInsets.symmetric(vertical: 7), child: AnswerStamp()),
           const SizedBox(width: 8),
           Expanded(
               child: Text(comment.author.name,

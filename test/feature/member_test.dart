@@ -16,7 +16,7 @@ import 'package:javaboard_app/point/point_gift_screen.dart';
 import 'package:javaboard_app/point/points_screen.dart';
 import 'package:javaboard_app/point/rankings_screen.dart';
 
-import '../support/fake_server.dart' show json, loggedSession;
+import '../support/fake_server.dart' show findTitle, json, loggedSession;
 
 Map<String, dynamic> _page(List<Map<String, dynamic>> rows) =>
     {'rows': rows, 'page': 1, 'totalPages': 1, 'total': rows.length};
@@ -581,7 +581,7 @@ void main() {
     await tester
         .pumpWidget(MaterialApp(home: MyActivityScreen(session: session)));
     await tester.pumpAndSettle();
-    expect(find.text('내가 쓴 글'), findsOneWidget);
+    expect(findTitle('내가 쓴 글'), findsOneWidget);
     expect(log, contains('GET /api/v1/me/articles?page=1'));
 
     await tester.pumpWidget(MaterialApp(home: PointsScreen(session: session)));

@@ -46,7 +46,7 @@ class ArticleTile extends StatelessWidget {
   final ReadPost? read;
   final bool secret;
 
-  /// 다른 글 사이에 있는 공지(첫 화면): 제목 앞에 [NoticeMark].
+  /// 공지: 제목 앞에 [NoticeMark].
   final bool notice;
   final int depth;
 
@@ -114,7 +114,7 @@ class ArticleTile extends StatelessWidget {
   }
 }
 
-/// 공지 표시: 웹과 같은 i. 목록의 공지 줄과 첫 화면의 글 제목 앞에 같은 것을 씁니다(사용자 결정 2026-12-29).
+/// 공지 표시: 웹과 같은 i. 목록과 첫 화면의 공지 제목 앞에 같은 것을 씁니다(사용자 결정 2026-12-29).
 class NoticeMark extends StatelessWidget {
   const NoticeMark({super.key});
 
@@ -125,35 +125,7 @@ class NoticeMark extends StatelessWidget {
       color: Theme.of(context).colorScheme.primary);
 }
 
-/// 공지 한 줄: [NoticeMark]와 제목.
-class NoticeRow extends StatelessWidget {
-  const NoticeRow(this.title, {super.key, required this.onTap});
-
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            const NoticeMark(),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  strutStyle: PostHeading.strut,
-                  style: PostHeading.textStyle(context)),
-            ),
-          ]),
-        ),
-      );
-}
-
-/// 목록의 글 제목(글 한 줄, 갤러리 카드): 앞에 아이콘과 분류, 뒤에 댓글 수. 제목은 [lines]줄까지.
+/// 목록의 글 제목(글 한 줄, 갤러리 카드): 앞에 아이콘과 분류, 마지막 낱말 바로 뒤에 댓글 수. 제목은 [lines]줄까지.
 class PostHeading extends StatelessWidget {
   const PostHeading(
     this.title, {
@@ -217,20 +189,12 @@ class PostHeading extends StatelessWidget {
             right: 4),
       if (category != null) onFirstLine(CategoryMark(category!)),
       Expanded(
-        child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: WordText(title,
-                    maxLines: lines,
-                    strut: strut,
-                    style: postTitleStyle(context, textStyle(context),
-                        read: read != null)),
-              ),
-              CommentCount(comments,
-                  read: read, style: theme.textTheme.bodyMedium),
-            ]),
+        child: WordText(title,
+            maxLines: lines,
+            strut: strut,
+            tail: CommentCount(comments, read: read).tail(context),
+            style: postTitleStyle(context, textStyle(context),
+                read: read != null)),
       ),
     ]);
   }

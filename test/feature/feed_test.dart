@@ -34,12 +34,12 @@ void main() {
     for (var i = 0; i < 12; i++) {
       for (final text in tester.widgetList<Text>(find.descendant(
           of: find.byType(ListView), matching: find.byType(Text)))) {
-        final title = text.data ?? text.textSpan!.toPlainText();
+        final title = shownTitle(text);
         if (title.startsWith('글 제목 ') && !titles.contains(title)) {
           titles.add(title);
         }
       }
-      expect(find.text('글 제목 10').evaluate(), hasLength(lessThan(2)));
+      expect(findTitle('글 제목 10').evaluate(), hasLength(lessThan(2)));
       await scroll(tester);
     }
     expect(titles, [for (var i = 1; i <= 60; i++) '글 제목 $i']);
@@ -54,7 +54,7 @@ void main() {
     await openRecent(tester);
     expect(
         asked.where((a) => a.contains('/recent')), ['/api/v1/recent?page=1']);
-    expect(find.text('글 제목 11'), findsOneWidget);
+    expect(findTitle('글 제목 11'), findsOneWidget);
   });
 
   testWidgets('최근: 이어 받지 못하면 알리고, 다시 시도하면 이어진다', (tester) async {
@@ -81,14 +81,14 @@ void main() {
     await scroll(tester);
     await scroll(tester);
     expect(find.text('글을 더 불러오지 못했습니다.'), findsOneWidget);
-    expect(find.text('글 제목 10'), findsOneWidget);
+    expect(findTitle('글 제목 10'), findsOneWidget);
     // 실패한 채로 내려도 서버에 거듭 묻지 않습니다.
     expect(asked.where((a) => a.contains('/recent')), hasLength(1));
 
     down = false;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
-    expect(find.text('이어 받은 글'), findsOneWidget);
+    expect(findTitle('이어 받은 글'), findsOneWidget);
     expect(find.text('글을 더 불러오지 못했습니다.'), findsNothing);
   });
 
@@ -122,7 +122,7 @@ void main() {
     int tab() =>
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
     Future<void> pick() async {
-      await tester.longPress(find.text('글 제목 1'));
+      await tester.longPress(findTitle('글 제목 1'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('고르기 끝내기'), findsOneWidget);
     }
@@ -203,10 +203,10 @@ void main() {
     await session.login('me', 'pw');
     await tester.pump();
     expect(server.asked, contains('GET /api/v1/home'));
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
     expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
     answer.complete();
     await tester.pumpAndSettle();
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
   });
 }

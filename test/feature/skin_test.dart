@@ -362,7 +362,7 @@ void main() {
         home:
             ArticleScreen(session: session, boardCode: 'jobs', articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.text('모집 중'), findsOneWidget);
+    expect(find.text('모집중'), findsOneWidget);
     await tester.tap(find.text('마감'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '마감'));
@@ -378,6 +378,25 @@ void main() {
             articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.text('마감'), findsNothing);
+  });
+
+  testWidgets('AI가 광고로 보고 닫은 내 글: 까닭을 보이고, 광고가 아니라고 알린다', (tester) async {
+    phone(tester, size: const Size(360, 1600));
+    final sent = <String>[];
+    var state = 'CLOSED';
+    final session =
+        await _session(sent, (_) => {..._article({}), 'heldAd': state});
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'free', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('AI가', findRichText: true), findsWidgets);
+    state = 'OBJECTED';
+    await tester.tap(find.text('광고가 아닙니다'));
+    await tester.pumpAndSettle();
+    expect(sent, ['POST /api/v1/boards/free/articles/12/not-ad ']);
+    expect(find.text('광고가 아닙니다'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('목록: 스킨 딱지를 보이고, 한줄 게시판은 아래 칸으로 바로 쓴다', (tester) async {
