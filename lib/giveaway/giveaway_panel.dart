@@ -5,6 +5,7 @@ import '../widgets/confirm.dart';
 import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 import 'canceled_stamp.dart';
+import 'giveaway_conditions.dart';
 import 'ladder_board.dart';
 
 /// 글의 추첨: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리면
@@ -107,6 +108,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     final winners = ((_giveaway['winnerList'] as List?) ?? const [])
         .map((w) => '${(w as Map)['name']}')
         .toList();
+    final checks = ((_giveaway['checks'] as List?) ?? const [])
+        .cast<Map<String, dynamic>>();
     final ladder = _ladder;
     final canceled = _giveaway['state'] == 'CANCELED';
     final waiting = ladder != null &&
@@ -125,8 +128,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         if (_cost > 0)
           Text('당첨 시 $_cost점 차감${_loserFee > 0 ? ', 미당첨 시 $_loserFee점' : ''}',
               style: small),
-        for (final condition in (_giveaway['conditions'] as List?) ?? const [])
-          Text('$condition', style: small),
+        if (checks.isNotEmpty) GiveawayConditions(checks),
         if (ladder != null) ...[
           LadderBoard(ladder,
               key: ladder.drawn ? ObjectKey(ladder) : null,
@@ -171,6 +173,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
                       : _lane == null
                           ? '자리를 고르세요'
                           : '${_lane! + 1}번으로 신청'))
+            else if (_giveaway['short'] == true)
+              const FilledButton(onPressed: null, child: Text('조건이 모자랍니다'))
             else if (_giveaway['canWithdraw'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : () => _send('withdraw'),
@@ -181,17 +185,21 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     );
     if (!canceled) return box;
     // 사다리는 비어 있는 가운데에, 나머지는 오른쪽 아래에 찍습니다.
-    return Stack(children: [
-      Opacity(opacity: 0.55, child: box),
-      if (ladder != null)
-        Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12 + LadderBoard.coverBottom,
-            height: LadderBoard.coverHeight,
-            child: const Center(child: CanceledStamp(size: 34)))
-      else
-        const Positioned(right: 12, bottom: 11, child: CanceledStamp(size: 20)),
-    ]);
+    return LayoutBuilder(
+      builder: (_, room) => Stack(children: [
+        Opacity(opacity: 0.55, child: box),
+        if (ladder != null)
+          Positioned(
+              left: 13,
+              width: LadderBoard.widthIn(
+                  room.maxWidth - 26, ladder.results.length),
+              bottom: 12 + LadderBoard.coverBottom,
+              height: LadderBoard.coverHeight,
+              child: const Center(child: CanceledStamp(size: 34)))
+        else
+          const Positioned(
+              right: 12, bottom: 11, child: CanceledStamp(size: 20)),
+      ]),
+    );
   }
 }

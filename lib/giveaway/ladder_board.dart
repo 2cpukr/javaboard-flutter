@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +13,7 @@ class Ladder {
     required this.rungs,
     required this.entries,
     this.seats = const {},
+    this.mine,
     this.drawn = true,
   });
 
@@ -30,9 +32,12 @@ class Ladder {
         ],
         seats: {
           for (final seat in (json['seats'] as List?) ?? const [])
-            ((seat as Map)['lane'] as num).toInt():
-                seat['mine'] == true ? '나' : '${seat['name']}'
+            ((seat as Map)['lane'] as num).toInt(): '${seat['name']}'
         },
+        mine: [
+          for (final seat in (json['seats'] as List?) ?? const [])
+            if ((seat as Map)['mine'] == true) (seat['lane'] as num).toInt()
+        ].firstOrNull,
       );
 
   /// 맨 아래 결과들(왼쪽부터). 결과 수가 줄 수입니다.
@@ -45,8 +50,11 @@ class Ladder {
   final Set<(int, int)> rungs;
   final List<LadderEntry> entries;
 
-  /// 신청한 회원이 고른 시작 자리와 닉네임(내 자리는 "나"). 여기 없는 자리는 비어 있습니다.
+  /// 신청한 회원이 고른 시작 자리와 닉네임. 여기 없는 자리는 비어 있습니다.
   final Map<int, String> seats;
+
+  /// 내가 고른 시작 자리(신청하지 않았으면 null).
+  final int? mine;
 
   /// 추첨이 끝나 가로대가 있는지. 그 전에는 [seats]와 [results]만 있습니다.
   final bool drawn;
@@ -110,6 +118,16 @@ class LadderBoard extends StatefulWidget {
   /// 추첨 전에 가리는 가운데의 높이와, 사다리 상자 맨 아래에서의 거리.
   static const coverHeight = 104.0, coverBottom = 60.0;
 
+  static const _minGap = 56.0, _maxGap = 110.0;
+
+  /// 줄 하나의 폭: 정해진 폭까지만 벌리고, 줄이 많으면 좁히다가 옆으로 밉니다.
+  static double _gap(double room, int lanes) =>
+      ((room - 18) / lanes).clamp(_minGap, _maxGap);
+
+  /// [room] 안에서 사다리 상자의 폭: 줄 수만큼만(웹과 같음).
+  static double widthIn(double room, int lanes) =>
+      min(room, lanes * _gap(room, lanes) + 18);
+
   final Ladder ladder;
 
   /// 가린 자리에 물음표를 보일지(취소한 추첨에서는 그 자리에 도장).
@@ -137,7 +155,6 @@ class _LadderBoardState extends State<LadderBoard>
     Color(0xffea580c),
     Color(0xff0284c7),
   ];
-  static const _minGap = 56.0, _maxGap = 110.0;
   static const _step = 20.0, _seat = 58.0, _top = _seat + 2;
   static const _prize = 28.0, _open = 140.0;
 
@@ -208,22 +225,20 @@ class _LadderBoardState extends State<LadderBoard>
     final lines = _ladder.drawn ? (_ladder.rows + 1) * _step : _open;
     final height = _top + lines + 4 + _prize;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Container(
-        margin: const EdgeInsets.only(top: 8),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border.all(color: colors.outlineVariant),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        // 추첨 뒤의 결과는 아래 목록이 글자로 읽어 줍니다.
-        child: ExcludeSemantics(
-          excluding: _ladder.drawn,
-          child: LayoutBuilder(builder: (context, box) {
-            // 줄이 적으면 폭에 맞춰 벌리고, 많으면 옆으로 밉니다.
-            final gap = ((box.maxWidth - 16) / lanes).clamp(_minGap, _maxGap);
-            return Center(
-                child: SingleChildScrollView(
+      LayoutBuilder(builder: (context, room) {
+        final gap = LadderBoard._gap(room.maxWidth, lanes);
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          width: LadderBoard.widthIn(room.maxWidth, lanes),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border.all(color: colors.outlineVariant),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          // 추첨 뒤의 결과는 아래 목록이 글자로 읽어 줍니다.
+          child: ExcludeSemantics(
+            excluding: _ladder.drawn,
+            child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(8),
               child: SizedBox(
@@ -274,10 +289,10 @@ class _LadderBoardState extends State<LadderBoard>
                     ),
                 ]),
               ),
-            ));
-          }),
-        ),
-      ),
+            ),
+          ),
+        );
+      }),
       if (mine != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -321,7 +336,7 @@ class _LadderBoardState extends State<LadderBoard>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final name = _ladder.seatOf(lane);
-    final mine = name == '나';
+    final mine = _ladder.mine == lane;
     final chosen = widget.chosen == lane;
     final choose = name == null ? widget.onChoose : null;
     final seat = Column(children: [
@@ -370,7 +385,8 @@ class _LadderBoardState extends State<LadderBoard>
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: '${lane + 1}번 자리${name == null ? '' : ', $name'}',
+      label:
+          '${lane + 1}번 자리${name == null ? '' : ', $name'}${mine ? ', 내 자리' : ''}',
       inMutuallyExclusiveGroup: choose != null ? true : null,
       checked: choose != null ? chosen : null,
       onTap: choose == null ? null : () => choose(lane),

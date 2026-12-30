@@ -58,6 +58,27 @@ void main() {
     reloads = 0;
   });
 
+  testWidgets('신청 조건을 한 줄씩, 모자란 것을 표시하고 신청을 막는다', (tester) async {
+    Map<String, dynamic> check(String label, bool? met, String? mine) =>
+        {'label': label, 'need': '1개 이상', 'met': met, 'mine': mine};
+    final giveaway = _giveaway()
+      ..['checks'] = [check('게시글', true, '12개'), check('댓글', false, '0개')]
+      ..['canApply'] = false
+      ..['short'] = true;
+    await show(tester, giveaway);
+    expect(find.text('1개 이상'), findsNWidgets(2));
+    expect(find.text('나는 12개'), findsOneWidget);
+    expect(find.text('나는 0개'), findsOneWidget);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+    await tester.tap(find.text('조건이 모자랍니다'));
+    expect(sent, isEmpty);
+
+    // 비회원·글쓴이에게는 조건만.
+    await show(tester, _giveaway()..['checks'] = [check('댓글', null, null)]);
+    expect(find.text('1개 이상'), findsOneWidget);
+    expect(find.textContaining('나는'), findsNothing);
+  });
+
   testWidgets('당첨될 때와 안 될 때 빠지는 포인트를 웹과 같은 말로 알리고 묻는다', (tester) async {
     await show(tester, _giveaway());
     expect(find.text('당첨 시 500점 차감, 미당첨 시 50점'), findsOneWidget);
@@ -181,7 +202,7 @@ void main() {
   testWidgets('취소한 추첨은 상자를 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
     await show(tester, ladder(drawn: false, state: 'CANCELED'));
     expect(find.byType(CanceledStamp), findsOneWidget);
-    for (final kept in ['나', '나무', '커피']) {
+    for (final kept in ['가람', '나무', '커피']) {
       expect(find.text(kept), findsOneWidget);
     }
     expect(find.text('?'), findsNothing);
@@ -192,6 +213,14 @@ void main() {
             .abs(),
         lessThan(2),
         reason: '도장은 가린 자리 한가운데');
+    expect(
+        (tester.getCenter(find.byType(CanceledStamp)).dx -
+                tester.getCenter(find.byKey(const ValueKey('cover'))).dx)
+            .abs(),
+        lessThan(2));
+    final cover = tester.getRect(find.byKey(const ValueKey('cover')));
+    expect(cover.width, lessThan(3 * 110 + 1), reason: '사다리는 줄 수만큼만 넓음');
+    expect(cover.left, lessThan(40), reason: '왼쪽 맞춤');
 
     await show(tester, {
       ..._giveaway(applied: true),
@@ -204,7 +233,8 @@ void main() {
 
   testWidgets('사다리: 추첨 전에는 자리와 결과만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
     await show(tester, ladder(drawn: false));
-    expect(find.text('나'), findsOneWidget);
+    expect(find.text('가람'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('1번 자리, 가람, 내 자리')), findsOneWidget);
     expect(find.text('신청 취소'), findsOneWidget);
     expect(find.textContaining('내 결과'), findsNothing);
 
