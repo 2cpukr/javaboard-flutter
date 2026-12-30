@@ -362,17 +362,17 @@ void main() {
     expect(find.text('자료.pdf'), findsOneWidget);
     expect(find.text('첨부 파일 1'), findsOneWidget);
 
-    // 자주 쓰는 답글과 수정은 아이콘으로 바로, 나머지는 메뉴 안에(웹의 글 아래 줄과 같음).
+    // 할 수 있는 것은 모두 글 아래 한 줄의 아이콘으로(웹과 같음).
     expect(find.byTooltip('답글'), findsOneWidget);
     // 글의 답글은 종이, 댓글에 답하는 것은 ↳.
     expect(find.widgetWithIcon(IconButton, Icons.note_add_outlined),
         findsOneWidget);
     expect(find.byTooltip('수정'), findsOneWidget);
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    expect(find.text('답글'), findsNothing);
-    expect(find.text('수정'), findsNothing);
-    await tester.tap(find.text('삭제'));
+    final row = tester.getCenter(find.byTooltip('수정')).dy;
+    expect(row, greaterThan(tester.getCenter(find.text('자료.pdf')).dy));
+    expect(tester.getCenter(find.byTooltip('답글')).dy, row);
+    expect(tester.getCenter(find.byTooltip('삭제')).dy, row);
+    await tester.tap(find.byTooltip('삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));
     await tester.pumpAndSettle();
@@ -391,7 +391,9 @@ void main() {
           board: const BoardInfo()),
     ));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('글 메뉴'), findsNothing);
+    expect(find.byTooltip('수정'), findsNothing);
+    expect(find.byTooltip('삭제'), findsNothing);
+    expect(find.byTooltip('신고'), findsNothing);
     expect(find.text('댓글을 입력하세요'), findsNothing);
   });
 

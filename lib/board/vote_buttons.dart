@@ -129,7 +129,7 @@ class _VoteButtonsState extends State<VoteButtons> {
     return Semantics(
       container: true,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (_votes.recommend)
             _button(

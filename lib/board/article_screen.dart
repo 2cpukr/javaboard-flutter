@@ -47,9 +47,8 @@ import 'write_wait.dart';
 import 'written_at.dart';
 
 /// 글 보기: 위에 게시판 이름(누르면 그 게시판), 본문(서식·사진), 첨부 파일, 추천·비추천(게시판이
-/// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 내 글이면
-/// 수정·삭제, 답글을 쓸 수 있으면 답글이 나옵니다(답글과 수정은 위 막대의 아이콘). 로그인하지 않았으면 로그인해야 되는 것을
-/// 그 자리에 알립니다. 글을 지우면 true를 돌려줍니다.
+/// 쓸 때), 글쓴이 공개 프로필(있을 때만), 댓글(스크롤하면 더 불러오기)과 댓글 쓰기. 수정·삭제·답글·신고처럼
+/// 글에 하는 것은 글 아래 한 줄의 아이콘입니다. 로그인하지 않았으면 로그인해야 되는 것을 그 자리에 알립니다. 글을 지우면 true를 돌려줍니다.
 class ArticleScreen extends StatefulWidget {
   const ArticleScreen({
     super.key,
@@ -646,50 +645,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
               icon: Icon(_scrapped! ? Icons.bookmark : Icons.bookmark_border),
               onPressed: _scrap,
             ),
-          // 자주 쓰는 답글과 수정은 웹의 글 아래 줄처럼 아이콘으로, 나머지는 메뉴 안에.
-          if (article != null &&
-              article.canReply &&
-              (_board?.canReply ?? false))
-            IconButton(
-              tooltip: '답글',
-              // 답글은 댓글이 아니라 글이라, 댓글의 ↳가 아닌 종이에 더하기(웹과 같음).
-              icon: const Icon(Icons.note_add_outlined),
-              onPressed: () => _write(replyTo: article.id),
-            ),
-          if (article != null && article.mine)
-            IconButton(
-              tooltip: '수정',
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: _editArticle,
-            ),
-          if (article != null && (article.mine || _canReport))
-            PopupMenuButton<String>(
-              tooltip: '글 메뉴',
-              onSelected: (value) => switch (value) {
-                'secret' => _turnSecret(article),
-                'comments' => _turnComments(),
-                'report' => showReportDialog(
-                    context, widget.session.api, '$_path/report'),
-                _ => _deleteArticle(),
-              },
-              itemBuilder: (_) => [
-                if (article.mine) ...[
-                  if (article.secretAsk != null)
-                    PopupMenuItem(
-                        value: 'secret',
-                        child: Text(article.secret ? '비밀글 해제' : '비밀글로')),
-                  if (article.canCloseComments)
-                    PopupMenuItem(
-                        value: 'comments',
-                        child: Text(article.commentsClosed == null
-                            ? '댓글 닫기'
-                            : '댓글 열기')),
-                  const PopupMenuItem(value: 'delete', child: Text('삭제')),
-                ],
-                if (!article.mine && _canReport)
-                  const PopupMenuItem(value: 'report', child: Text('신고')),
-              ],
-            ),
         ],
       ),
       bottomNavigationBar: article == null
@@ -784,14 +739,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               onReload: _load),
                           const SizedBox(height: 16),
                         ],
-                        if (article.votes != null) ...[
-                          VoteButtons(
-                              api: widget.session.api,
-                              articlePath: _path,
-                              votes: article.votes!,
-                              mine: article.mine),
-                          const SizedBox(height: 16),
-                        ],
                         if (article.signature.isNotEmpty) ...[
                           const Divider(height: 24),
                           LinkedText(article.signature,
@@ -807,7 +754,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           AuthorBio(
                               name: article.author.name,
                               parts: article.authorBio!),
-                        const SizedBox(height: 8),
+                        _postEnd(article),
                         _commentsTitle(context, article.comments.count),
                         for (final c in _comments) _comment(context, c),
                         if (_loadingComments)
@@ -863,6 +810,70 @@ class _ArticleScreenState extends State<ArticleScreen> {
         : _comments
             .where((c) => c.id == id && !c.deleted && !c.hidden)
             .firstOrNull;
+  }
+
+  /// 글 아래의 한 줄(웹과 같음): 왼쪽에 추천, 오른쪽 끝에 이 글에 할 수 있는 것의 아이콘. 자리가 모자라면 아이콘이
+  /// 다음 줄로 내려갑니다.
+  Widget _postEnd(ArticleDetail article) {
+    final actions = <(String, IconData, VoidCallback)>[
+      if (article.mine) ('삭제', Icons.delete_outline, _deleteArticle),
+      if (article.mine && article.canCloseComments)
+        article.commentsClosed == null
+            ? ('댓글 닫기', Icons.comments_disabled_outlined, _turnComments)
+            : ('댓글 열기', Icons.comment_outlined, _turnComments),
+      if (article.mine && article.secretAsk != null)
+        article.secret
+            ? ('비밀글 해제', Icons.lock_open_outlined, () => _turnSecret(article))
+            : ('비밀글로', Icons.lock_outline, () => _turnSecret(article)),
+      if (!article.mine && _canReport)
+        (
+          '신고',
+          Icons.flag_outlined,
+          () => showReportDialog(context, widget.session.api, '$_path/report')
+        ),
+      // 답글은 댓글이 아니라 글이라, 댓글의 ↳가 아닌 종이에 더하기(웹과 같음).
+      if (article.canReply && (_board?.canReply ?? false))
+        (
+          '답글',
+          Icons.note_add_outlined,
+          () => _write(replyTo: article.id),
+        ),
+      if (article.mine) ('수정', Icons.edit_outlined, _editArticle),
+    ];
+    if (article.votes == null && actions.isEmpty) {
+      return const SizedBox(height: 8);
+    }
+    return Column(children: [
+      SizedBox(
+        width: double.infinity,
+        child: OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          overflowAlignment: OverflowBarAlignment.end,
+          children: [
+            if (article.votes case final votes?)
+              VoteButtons(
+                  api: widget.session.api,
+                  articlePath: _path,
+                  votes: votes,
+                  mine: article.mine)
+            else
+              const SizedBox.shrink(),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (name, icon, press) in actions)
+                IconButton(
+                    tooltip: name,
+                    iconSize: 22,
+                    color: faintTextColor(context),
+                    icon: Icon(icon),
+                    onPressed: press),
+            ]),
+          ],
+        ),
+      ),
+      Divider(
+          height: 16,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh),
+    ]);
   }
 
   /// "댓글 6"과, 지난번에 읽은 뒤 달린 것이 있으면 "새 댓글 2"(누르면 그 가운데 첫 댓글로).

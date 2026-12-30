@@ -281,6 +281,54 @@ void main() {
     });
   }
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('글 아래 줄: 추천과 아이콘 다섯이 작은 폰에서도 넘치지 않고 오른쪽 끝에 맞는다(글자 $scale배)',
+        (tester) async {
+      phone(tester, size: const Size(320, 1200), textScale: scale);
+      final session = await sessionWith({
+        'GET /api/v1/boards/free': {
+          'board': {'secretMode': 'NONE', 'listScope': 'ALL'},
+          'permissions': {'write': true, 'reply': true, 'comment': true},
+          'postForm': true,
+        },
+        'GET /api/v1/boards/free/articles/7': {
+          'article': {
+            'id': 7,
+            'title': '제목',
+            'content': '본문입니다',
+            'author': '가람',
+            'writtenAt': '2026-12-27',
+            'views': 1,
+            'mine': true,
+            'canReply': true,
+            'canCloseComments': true,
+          },
+          'own': {'secretAsk': '비밀글로 바꿀까요?'},
+          'votes': {
+            'recommend': true,
+            'disrecommend': true,
+            'recommends': 1234,
+            'disrecommends': 56,
+            'canVote': false,
+          },
+          'permissions': {'comment': true, 'reply': true},
+          'comments': {'items': [], 'count': 0},
+        },
+      });
+      await show(tester,
+          ArticleScreen(session: session, boardCode: 'free', articleId: 7));
+      final icons = [
+        for (final name in ['삭제', '댓글 닫기', '비밀글로', '답글', '수정'])
+          tester.getRect(find.byTooltip(name))
+      ];
+      expect(icons.map((r) => r.top).toSet(), hasLength(1), reason: '한 줄');
+      expect(icons.last.right, greaterThan(296), reason: '오른쪽 끝');
+      expect(icons.first.top,
+          greaterThan(tester.getRect(find.text('본문입니다')).bottom));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('글과 추첨은 점선으로만 나뉜다', (tester) async {
     phone(tester, size: const Size(360, 1200));
     final session = await sessionWith({

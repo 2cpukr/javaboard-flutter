@@ -215,7 +215,8 @@ void main() {
           board: BoardInfo.from(_boardJson)),
     ));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('글 메뉴'), findsOneWidget);
+    expect(find.byTooltip('수정'), findsOneWidget);
+    expect(find.byTooltip('신고'), findsNothing);
     expect(find.byTooltip('스크랩'), findsNothing);
   });
 
@@ -311,9 +312,8 @@ void main() {
     expect(find.text('100%'), findsOneWidget);
     expect(find.textContaining('나의 선택'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('글 메뉴'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(PopupMenuItem<String>, '신고'));
+    await tester.ensureVisible(find.byTooltip('신고'));
+    await tester.tap(find.byTooltip('신고'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('기타'));
     await tester.tap(find.text('신고하기'));
