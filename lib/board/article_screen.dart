@@ -651,7 +651,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
               (_board?.canReply ?? false))
             IconButton(
               tooltip: '답글',
-              icon: const Icon(Icons.subdirectory_arrow_right),
+              // 답글은 댓글이 아니라 글이라, 댓글의 ↳가 아닌 종이에 더하기(웹과 같음).
+              icon: const Icon(Icons.note_add_outlined),
               onPressed: () => _write(replyTo: article.id),
             ),
           if (article != null && article.mine)

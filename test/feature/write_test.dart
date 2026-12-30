@@ -364,6 +364,9 @@ void main() {
 
     // 자주 쓰는 답글과 수정은 아이콘으로 바로, 나머지는 메뉴 안에(웹의 글 아래 줄과 같음).
     expect(find.byTooltip('답글'), findsOneWidget);
+    // 글의 답글은 종이, 댓글에 답하는 것은 ↳.
+    expect(find.widgetWithIcon(IconButton, Icons.note_add_outlined),
+        findsOneWidget);
     expect(find.byTooltip('수정'), findsOneWidget);
     await tester.tap(find.byTooltip('글 메뉴'));
     await tester.pumpAndSettle();
