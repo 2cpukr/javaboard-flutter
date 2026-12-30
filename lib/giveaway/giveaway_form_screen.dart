@@ -105,14 +105,16 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
   late final _lanes = _people(true, '5');
   late final _cost = _field('costPoints', '0');
   late final _results = _field('ladderResults');
+
+  /// 신청 조건. 새 추첨은 이 값으로 채워 열고(사용자 결정 2026-12-30, 웹과 같음), 있던 것은 그 값 그대로입니다.
   late final _conditions = {
-    for (final name in [
-      'minJoinDays',
-      'minPoints',
-      'minArticles',
-      'minComments'
+    for (final (name, start) in [
+      ('minJoinDays', '7'),
+      ('minPoints', '0'),
+      ('minArticles', '1'),
+      ('minComments', '1'),
     ])
-      name: _field(name),
+      name: _field(name, _form.isEmpty ? start : ''),
   };
 
   TextEditingController _field(String name, [String start = '']) =>
@@ -191,7 +193,9 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     if (_endsAt.text.isEmpty) throw FormProblem('끝나는 일시를 골라 주세요.');
     final conditions = {
       for (final entry in _conditions.entries)
-        if (int.tryParse(entry.value.text) case final n?) entry.key: n,
+        // 0은 조건이 아닙니다.
+        if (int.tryParse(entry.value.text) case final n? when n > 0)
+          entry.key: n,
     };
     if (conditions.isEmpty) throw FormProblem('신청 조건을 하나 이상 넣어 주세요.');
     final body = {
@@ -370,7 +374,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
               note: '올린 추첨은 수정할 수 없게 된 뒤에도 취소할 수 있습니다. '
                   '${_ladder ? '신청한 사람의 닉네임은 고른 자리에 바로 보이고, 결과는 사다리를 탄 뒤에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
                   '내가 차단한 회원은 신청할 수 없습니다. '
-                  '신청 조건은 하나 이상 넣고, 빈 칸은 조건이 아닙니다.'),
+                  '신청 조건은 하나 이상 넣고, 빈 칸이나 0은 조건이 아닙니다.'),
         ]),
       ],
     );

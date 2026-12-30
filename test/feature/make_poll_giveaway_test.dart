@@ -161,12 +161,19 @@ void main() {
     await refused('결과가 3개로 인원 2명보다 많습니다.');
     await tester.enterText(find.byType(TextField).first, '4');
     setTime(tester, '끝나는 일시', '2030-01-02T18:30');
+    // 신청 조건은 채워져 있고, 0은 조건이 아닙니다.
+    Finder condition(String about) => find.descendant(
+        of: find.bySemanticsLabel(about), matching: find.byType(TextField));
+    String filled(String about) =>
+        tester.widget<TextField>(condition(about)).controller!.text;
+    const abouts = ['가입한 지 며칠 이상', '포인트 얼마 이상', '게시글 몇 개 이상', '댓글 몇 개 이상'];
+    expect([for (final about in abouts) filled(about)], ['7', '0', '1', '1']);
+    for (final about in abouts) {
+      await tester.enterText(condition(about), '0');
+    }
     await refused('신청 조건을 하나 이상 넣어 주세요.');
-    await tester.enterText(
-        find.descendant(
-            of: find.bySemanticsLabel('가입한 지 며칠 이상'),
-            matching: find.byType(TextField)),
-        '30');
+    await tester.enterText(condition('가입한 지 며칠 이상'), '30');
+    await tester.enterText(condition('댓글 몇 개 이상'), '1');
     await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
     expect(done(), {
@@ -177,6 +184,7 @@ void main() {
       'endsAt': '2030-01-02T18:30',
       'costPoints': 0,
       'minJoinDays': 30,
+      'minComments': 1,
     });
     expect(sent.map((s) => s.$1), ['GET /b/giveaway/limits']);
   });
