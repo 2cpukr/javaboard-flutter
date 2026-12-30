@@ -127,7 +127,15 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
   }
 
   late final _startsAt = _field('startsAt');
-  late final _endsAt = _field('endsAt');
+
+  /// 새 추첨은 다음 정각부터 1주일 뒤에 끝납니다(웹과 같음).
+  late final _endsAt = _field('endsAt', _form.isEmpty ? _inAWeek() : '');
+
+  static String _inAWeek() {
+    final now = DateTime.now();
+    return DateTimeField.format(
+        DateTime(now.year, now.month, now.day + 7, now.hour + 1));
+  }
 
   /// 인원은 사다리와 나머지가 따로 갖습니다(한도와 처음 값이 다름).
   late final _winners = _people(false, _fresh ? '2' : '1');

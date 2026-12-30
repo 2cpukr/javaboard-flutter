@@ -205,6 +205,13 @@ void main() {
     }
 
     expect(values(), ['2', '10']);
+    final ends = DateTime.parse(tester
+        .widgetList<DateTimeField>(find.byType(DateTimeField))
+        .last
+        .controller
+        .text);
+    expect(ends.minute, 0);
+    expect(ends.difference(DateTime.now()).inHours, inInclusiveRange(166, 170));
     await tab('랜덤');
     expect(values(), ['1', '0']);
     await tab('사다리');
