@@ -9,7 +9,7 @@ import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
-      'methodLabel': '무작위',
+      'methodLabel': '랜덤',
       'stateLabel': '신청 중',
       'winners': 1,
       'applicants': applicants,
@@ -55,6 +55,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, ['/a/7/giveaway/apply']);
     expect(find.text('신청 취소'), findsOneWidget);
+  });
+
+  testWidgets('선착순은 당첨자만 내므로 안 될 때의 말이 없다', (tester) async {
+    await show(tester, {..._giveaway(), 'methodLabel': '선착순', 'loserFee': 0});
+    expect(find.text('당첨 시 500점 차감'), findsOneWidget);
+    await tester.tap(find.text('신청'));
+    await tester.pumpAndSettle();
+    expect(find.text('추첨에 신청할까요? 당첨되면 500점이 빠집니다.'), findsOneWidget);
   });
 
   testWidgets('글을 다시 불러오면 새 신청 수를 보인다', (tester) async {
