@@ -319,6 +319,20 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     if (mounted && widget.session.signedIn) await _refresh();
   }
 
+  /// 비회원의 글쓰기: 로그인하면 바로 글쓰기 화면을 엽니다(한줄 게시판은 목록 아래에 쓰는 칸이 생김).
+  Future<void> _logInToWrite() async {
+    await _logIn();
+    if (!mounted || !widget.session.signedIn) return;
+    final info = await BoardInfo.load(widget.session.api, widget.board.code);
+    if (!mounted) return;
+    setState(() => _info = info);
+    if (info.canWrite && !info.oneLine) {
+      await _write();
+    } else if (!info.canWriteLine) {
+      toast(context, '이 게시판에는 글을 쓸 수 없습니다.');
+    }
+  }
+
   bool _counted = false;
 
   /// 게시판을 연 것을 한 번 셉니다. 한 회원의 글만 모은 목록은 세지 않습니다.
@@ -532,6 +546,8 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             WriteIcon('글쓰기', onPressed: () => _openOnce(_write))
           else if (_info.canAsk)
             WriteIcon('문의', onPressed: () => _openOnce(_ask)),
+        if (!_searching && !widget.session.signedIn && _info.signInToWrite)
+          WriteIcon('글쓰기', onPressed: () => _openOnce(_logInToWrite)),
       ],
     ];
   }

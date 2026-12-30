@@ -97,6 +97,7 @@ class BoardInfo {
     this.photoFilter = false,
     this.openState,
     this.canAsk = false,
+    this.signInToWrite = false,
     this.maxFiles,
   });
 
@@ -138,6 +139,7 @@ class BoardInfo {
             ),
       maxFiles: (json['maxFiles'] as num?)?.toInt(),
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
+      signInToWrite: json['signInToWrite'] == true,
     );
   }
 
@@ -153,6 +155,9 @@ class BoardInfo {
 
   /// 상담 문의 게시판에 문의할 수 있는지(글쓰기 화면 대신 문의 폼으로 씀). 비회원에게 열린 게시판이면 로그인 전에도 참.
   final bool canAsk;
+
+  /// 비회원에게도 글쓰기 버튼을 보이고, 누르면 로그인부터 하는 게시판(서버 javaboard 0.7.53부터). 로그인했으면 거짓.
+  final bool signInToWrite;
 
   /// 글의 분류(글 목록 위의 단추). 안 쓰는 게시판은 빈 목록.
   final List<({int id, String name})> categories;
