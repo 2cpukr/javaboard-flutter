@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/auth/login_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
@@ -116,6 +117,57 @@ void main() {
     await logIn(tester);
     expect(find.text('회원 글'), findsOneWidget);
     expect(find.byTooltip('글쓰기'), findsOneWidget);
+  });
+
+  Map<String, Object?> board(bool visitor, {bool offered = true}) => {
+        'board': {'name': '자유게시판'},
+        'postForm': true,
+        'permissions': {'write': !visitor},
+        'signInToWrite': visitor && offered,
+      };
+
+  testWidgets('비회원의 글 목록: 글쓰기를 누르고 로그인하면 바로 글쓰기 화면이 열린다', (tester) async {
+    phone(tester);
+    final session = await sessionWith(
+        {'GET /api/v1/boards/free': (http.Request req) => board(visitor(req))},
+        login: false);
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    await tester.tap(find.byTooltip('글쓰기'));
+    await logIn(tester);
+    expect(find.byType(ArticleWriteScreen), findsOneWidget);
+  });
+
+  testWidgets('비회원이 글쓰기를 눌렀다가 로그인하지 않으면 목록 그대로다', (tester) async {
+    phone(tester);
+    final session = await sessionWith(
+        {'GET /api/v1/boards/free': (http.Request req) => board(visitor(req))},
+        login: false);
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    await tester.tap(find.byTooltip('글쓰기'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleListScreen), findsOneWidget);
+    expect(find.byType(ArticleWriteScreen), findsNothing);
+  });
+
+  testWidgets('회원도 못 쓰는 게시판의 목록에는 비회원에게 글쓰기가 없다', (tester) async {
+    phone(tester);
+    final session = await sessionWith({
+      'GET /api/v1/boards/free': (http.Request req) =>
+          board(visitor(req), offered: false)
+    }, login: false);
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    expect(find.byTooltip('글쓰기'), findsNothing);
   });
 
   testWidgets('댓글 아래: 비회원에게만 로그인 안내, 로그인하면 댓글 칸이 나온다', (tester) async {
