@@ -161,12 +161,19 @@ void main() {
     await refused('결과가 3개로 인원 2명보다 많습니다.');
     await tester.enterText(find.byType(TextField).first, '4');
     setTime(tester, '끝나는 일시', '2030-01-02T18:30');
+    // 신청 조건은 채워져 있고, 빈 칸은 조건이 아닙니다.
+    Finder condition(String about) => find.descendant(
+        of: find.bySemanticsLabel(about), matching: find.byType(TextField));
+    String filled(String about) =>
+        tester.widget<TextField>(condition(about)).controller!.text;
+    const abouts = ['가입한 지 며칠 이상', '포인트 얼마 이상', '게시글 몇 개 이상', '댓글 몇 개 이상'];
+    expect([for (final about in abouts) filled(about)], ['7', '1', '1', '1']);
+    for (final about in abouts) {
+      await tester.enterText(condition(about), '');
+    }
     await refused('신청 조건을 하나 이상 넣어 주세요.');
-    await tester.enterText(
-        find.descendant(
-            of: find.bySemanticsLabel('가입한 지 며칠 이상'),
-            matching: find.byType(TextField)),
-        '30');
+    await tester.enterText(condition('가입한 지 며칠 이상'), '30');
+    await tester.enterText(condition('댓글 몇 개 이상'), '1');
     await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
     expect(done(), {
@@ -177,8 +184,44 @@ void main() {
       'endsAt': '2030-01-02T18:30',
       'costPoints': 0,
       'minJoinDays': 30,
+      'minComments': 1,
     });
     expect(sent.map((s) => s.$1), ['GET /b/giveaway/limits']);
+  });
+
+  testWidgets('새 추첨: 선착순과 랜덤은 저마다의 값으로 시작하고, 고친 값은 탭을 바꿔도 남는다', (tester) async {
+    answers['GET /b/giveaway/limits'] = () => json(limits);
+    await open(
+        tester, (context) => GiveawayFormScreen.fill(context, api, '/b'));
+    Finder field(String about) => find.descendant(
+        of: find.bySemanticsLabel(about), matching: find.byType(TextField));
+    List<String> values() => [
+          for (final about in ['인원 (필수)', '차감 포인트'])
+            tester.widget<TextField>(field(about)).controller!.text
+        ];
+    Future<void> tab(String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    expect(values(), ['2', '10']);
+    final ends = DateTime.parse(tester
+        .widgetList<DateTimeField>(find.byType(DateTimeField))
+        .last
+        .controller
+        .text);
+    expect(ends.minute, 0);
+    expect(ends.difference(DateTime.now()).inHours, inInclusiveRange(166, 170));
+    await tab('랜덤');
+    expect(values(), ['1', '0']);
+    await tab('사다리');
+    await tab('선착순');
+    expect(values(), ['2', '10']);
+    await tester.enterText(field('차감 포인트'), '30');
+    await tab('랜덤');
+    expect(values(), ['1', '30']);
+    await tab('선착순');
+    expect(values(), ['2', '30']);
   });
 
   testWidgets('올린 추첨을 고친다: 지금 값으로 열고, 그사이 바뀐 것을 알 표시를 함께 보낸다', (tester) async {
