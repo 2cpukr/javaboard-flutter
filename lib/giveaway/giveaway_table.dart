@@ -51,8 +51,7 @@ class GiveawayTable extends StatelessWidget {
       child: Row(children: [
         SizedBox(width: 56, child: Text('${check['label']}', style: small)),
         Expanded(
-          child: Text('${check['need']}',
-              style: small?.copyWith(fontWeight: FontWeight.w600)),
+          child: Text('${check['need']}', style: small),
         ),
         if (met != null) ...[
           const SizedBox(width: 20),
