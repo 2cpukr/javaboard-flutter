@@ -460,7 +460,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 글 한 줄(갤러리 게시판에서는 공지만). 공지도 같은 모양이고 제목 앞의 표시만 다릅니다.
   Widget _tile(BuildContext context, ArticleRow row) {
     final api = widget.session.api;
-    final small = ArticleTile.metaStyle(context);
+    // 지나간 글(중고장터의 완료·보류·미판매, 서버 javaboard 0.7.60부터)은 제목 앞의 글자 상자로.
+    final letter = row.badge?['letter'] as String?;
+    final past =
+        letter == null ? null : PastBox(letter, label: '${row.badge!['text']}');
+    final small = past == null
+        ? ArticleTile.metaStyle(context)
+        : ArticleTile.metaStyle(context)?.copyWith(color: faintColor(context));
     final oneLine = _info.oneLine;
     return ReadBuilder(
         reads: widget.session.reads,
@@ -469,14 +475,18 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               read: read,
               title: row.title,
               whole: oneLine,
+              past: past,
               mark: switch (row.badge) {
                 null => null,
+                _ when past != null => null,
                 final badge when _info.skin == 'qna' =>
                   RewardMark('${badge['text']}', done: badge['done'] == true),
                 final badge => SmallMark('${badge['text']}'),
               },
               comments: row.comments,
-              secret: row.secret,
+              // 끝난 글에서는 상자가 자물쇠를 대신합니다.
+              secret:
+                  row.secret && !(past != null && row.badge!['done'] == true),
               notice: row.notice,
               category: _info.categoryName(row.categoryId),
               depth: row.depth,

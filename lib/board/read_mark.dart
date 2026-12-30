@@ -29,10 +29,13 @@ TextStyle? postTitleStyle(BuildContext context, TextStyle? style,
 
 /// 목록 제목 바로 뒤의 댓글 수: 위로 올린 작은 "[3]", 읽은 뒤 댓글이 늘었으면 이어서 "+2"(웹의 최신 글과 같음).
 class CommentCount extends StatelessWidget {
-  const CommentCount(this.count, {super.key, this.read});
+  const CommentCount(this.count, {super.key, this.read, this.faint = false});
 
   final int count;
   final ReadPost? read;
+
+  /// 지나간 글(중고장터)에서는 제목처럼 흐리게.
+  final bool faint;
 
   int get _since => read == null ? 0 : count - read!.comments;
 
@@ -58,7 +61,10 @@ class CommentCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _style.copyWith(color: Theme.of(context).colorScheme.primary);
+    final style = _style.copyWith(
+        color: faint
+            ? faintColor(context)
+            : Theme.of(context).colorScheme.primary);
     return Padding(
       padding: const EdgeInsets.only(left: _before, bottom: 6),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
