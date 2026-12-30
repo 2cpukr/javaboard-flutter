@@ -76,7 +76,8 @@ class SkinPanel extends StatelessWidget {
   static int? chosenId(Map<String, dynamic> skin) =>
       ((skin['question'] as Map?)?['chosenId'] as num?)?.toInt();
 
-  /// 거래를 마감하기 전에 묻는 말(웹과 같음).
+  /// 거래를 마감하기 전에 묻는 말. 되돌릴 수 없다는 것과 돌려받는 점수는 서버가 보냅니다(`closingQuestion`,
+  /// javaboard 0.7.64부터). 그보다 옛 서버에서는 이 말.
   static const _closing = '거래를 마감할까요? 글이 비밀글이 되어 글쓴이와 댓글을 단 회원만 볼 수 있습니다.';
 
   /// "모집중"의 색(웹과 같음).
@@ -96,7 +97,12 @@ class SkinPanel extends StatelessWidget {
   Future<void> _change(BuildContext context, String next) async {
     final label = marketLabels[next]!;
     final last = next == 'SOLD' || next == 'UNSOLD';
-    if (last && !await confirm(context, _closing, action: label)) return;
+    if (last &&
+        !await confirm(context,
+            '${(skin['trade'] as Map?)?['closingQuestion'] ?? _closing}',
+            action: label)) {
+      return;
+    }
     if (!context.mounted) return;
     await _run(
         context,
@@ -157,11 +163,6 @@ class SkinPanel extends StatelessWidget {
       final relist = (trade['relist'] as Map?) ?? const {};
       final again = (relist['postId'] as num?)?.toInt();
       final actions = [
-        if (owner && trade['reopens'] == true)
-          OutlinedButton(
-            onPressed: () => _change(context, 'SELLING'),
-            child: const Text('판매중으로 되돌리기'),
-          ),
         if (relist['now'] == true && onRelist != null)
           OutlinedButton(
             onPressed: () async {
