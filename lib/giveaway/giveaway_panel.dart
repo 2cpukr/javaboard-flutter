@@ -5,10 +5,12 @@ import '../widgets/confirm.dart';
 import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 import 'canceled_stamp.dart';
-import 'giveaway_conditions.dart';
+import 'first_come_places.dart';
+import 'giveaway_table.dart';
 import 'ladder_board.dart';
 
-/// 글의 추첨: 조건과 기간을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 사다리면
+/// 글의 추첨: 조건과 마감을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 선착순은 신청한 순서대로
+/// 번호 자리에 닉네임이 바로 보입니다. 사다리면
 /// 시작 자리를 골라 신청하고, 당첨자 대신 사다리와 결과를 봅니다.
 /// 취소한 추첨은 상자가 그대로 남고 그 위에 "취소" 도장이 찍힙니다(웹과 같음).
 /// 글쓴이는 결과가 나오기 전에 추첨을 취소할 수 있습니다.
@@ -56,10 +58,6 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     }
   }
 
-  /// 당첨되면 내는 포인트와 당첨되지 않아도 내는 포인트(신청할 때가 아니라 추첨 때 빠짐).
-  int get _cost => (_giveaway['costPoints'] as num?)?.toInt() ?? 0;
-  int get _loserFee => (_giveaway['loserFee'] as num?)?.toInt() ?? 0;
-
   /// 글을 다시 불러오면(당겨서 새로고침) 새 신청 수·상태를 보입니다.
   @override
   void didUpdateWidget(GiveawayPanel old) {
@@ -70,11 +68,11 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
   Future<void> _send(String action) async {
     final choosing = action == 'apply' && _ladder != null;
     final lane = choosing ? '?lane=$_lane' : '';
+    // 선착순은 닉네임이 바로 보인다는 것, 차감 포인트가 있으면 언제 얼마나 빠지는지(서버가 정한 말).
+    final question = _giveaway['confirmation'] as String?;
     if (action == 'apply' &&
-        _cost > 0 &&
-        !await confirm(context,
-            '추첨에 신청할까요? 당첨되면 $_cost점${_loserFee > 0 ? ', 안 되면 $_loserFee점' : ''}이 빠집니다.',
-            action: '신청')) {
+        question != null &&
+        !await confirm(context, question, action: '신청')) {
       return;
     }
     if (!mounted) return;
@@ -110,25 +108,30 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         .toList();
     final checks = ((_giveaway['checks'] as List?) ?? const [])
         .cast<Map<String, dynamic>>();
+    final places = _giveaway['places'] as List?;
     final ladder = _ladder;
     final canceled = _giveaway['state'] == 'CANCELED';
     final waiting = ladder != null &&
         const ['OPEN', 'UPCOMING'].contains(_giveaway['state']);
     final box = PanelBox(
       icon: Icons.card_giftcard,
-      title: '추첨: ${_giveaway['methodLabel'] ?? ''}',
+      title:
+          '추첨 ${_giveaway['methodLabel'] ?? ''} ${_giveaway['winners'] ?? 0}명',
       state: '${_giveaway['stateLabel'] ?? ''}',
       note: waiting ? '빈 번호를 골라 신청하세요. 가로줄은 신청이 끝나면 나옵니다.' : '',
       children: [
-        const SizedBox(height: 4),
-        Text(
-            '${_giveaway['winners'] ?? 0}명   신청 ${_giveaway['applicants'] ?? 0}명'
-            '${_giveaway['endsAt'] == null ? '' : '   마감 ${_giveaway['endsAt']}'}',
-            style: small),
-        if (_cost > 0)
-          Text('당첨 시 $_cost점 차감${_loserFee > 0 ? ', 미당첨 시 $_loserFee점' : ''}',
-              style: small),
-        if (checks.isNotEmpty) GiveawayConditions(checks),
+        GiveawayTable([
+          if (_giveaway['endsAt'] != null)
+            {'label': '마감', 'need': _giveaway['endsAt']},
+          {'label': '신청', 'need': '${_giveaway['applicants'] ?? 0}명'},
+          if (_giveaway['costText'] != null)
+            {'label': '포인트', 'need': _giveaway['costText']},
+        ]),
+        if (checks.isNotEmpty) GiveawayTable(checks, title: '신청 조건'),
+        if (places != null)
+          FirstComePlaces(
+              count: (_giveaway['winners'] as num?)?.toInt() ?? 0,
+              places: places.cast<Map<String, dynamic>>()),
         if (ladder != null) ...[
           LadderBoard(ladder,
               key: ladder.drawn ? ObjectKey(ladder) : null,
@@ -137,7 +140,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
               onChoose: _giveaway['canApply'] == true && !_busy
                   ? (lane) => setState(() => _lane = lane)
                   : null),
-        ] else if (winners.isNotEmpty)
+        ] else if (places == null && winners.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text('당첨: ${winners.join(', ')}'),
@@ -149,7 +152,7 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
               style: TextStyle(
                   color: theme.colorScheme.primary,
                   fontWeight: FontWeight.w600))
-        else if (_giveaway['applied'] == true)
+        else if (_giveaway['applied'] == true && places == null)
           Text('추첨에 신청했습니다.', style: small),
         if (ladder != null && !canceled) const SizedBox(height: 8),
         Align(

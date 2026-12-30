@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../widgets/faint_color.dart';
+import 'numbered_seat.dart';
 
 /// 서버의 사다리(추첨의 `ladder`): 차지한 시작 자리와 결과, 추첨 뒤에는 가로대와 사람마다의 결과.
 class Ladder {
@@ -333,68 +334,12 @@ class _LadderBoardState extends State<LadderBoard>
 
   /// 줄 위의 시작 자리: 닉네임과 번호. 빈 자리는 고를 수 있으면 누를 수 있습니다.
   Widget _start(int lane) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final name = _ladder.seatOf(lane);
-    final mine = _ladder.mine == lane;
-    final chosen = widget.chosen == lane;
-    final choose = name == null ? widget.onChoose : null;
-    final seat = Column(children: [
-      SizedBox(
-        height: 18,
-        child: Text(name ?? '',
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-                color: mine ? colors.primary : null,
-                fontWeight: mine ? FontWeight.w700 : null)),
-      ),
-      Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: mine
-              ? colors.primary
-              : chosen
-                  ? colors.primaryContainer
-                  : name != null
-                      ? colors.surfaceContainerHighest
-                      : colors.surface,
-          border: Border.all(
-              color: mine || choose != null
-                  ? colors.primary
-                  : colors.outlineVariant,
-              width: chosen ? 3 : 2),
-        ),
-        child: Text('${lane + 1}',
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: mine
-                    ? colors.onPrimary
-                    : chosen
-                        ? colors.onPrimaryContainer
-                        : choose != null
-                            ? colors.primary
-                            : colors.onSurfaceVariant)),
-      ),
-    ]);
-    return Semantics(
-      container: true,
-      excludeSemantics: true,
-      label:
-          '${lane + 1}번 자리${name == null ? '' : ', $name'}${mine ? ', 내 자리' : ''}',
-      inMutuallyExclusiveGroup: choose != null ? true : null,
-      checked: choose != null ? chosen : null,
-      onTap: choose == null ? null : () => choose(lane),
-      child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: choose == null ? null : () => choose(lane),
-          child: seat),
-    );
+    return NumberedSeat(lane,
+        name: name,
+        mine: _ladder.mine == lane,
+        chosen: widget.chosen == lane,
+        onChoose: name == null ? widget.onChoose : null);
   }
 
   /// 줄 아래의 결과. "꽝"은 흐리고 상품은 노랗습니다.

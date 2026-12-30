@@ -347,8 +347,9 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
                             '${widget.limits['maxCost']}점). 당첨되지 않은 신청자는 이것의 '
                             '${widget.limits['feePercent']}%를 내고, 그 포인트는 글쓴이에게 갑니다. '
                             '포인트가 모자라면 신청할 수 없습니다.'
-                        : '당첨된 사람에게서만 빠지는 포인트입니다(사라짐, 최대 '
-                            '${widget.limits['maxCost']}점). 포인트가 모자라면 신청할 수 없습니다.'),
+                        : '신청하는 순간 빠지는 포인트입니다(사라짐, 최대 '
+                            '${widget.limits['maxCost']}점). 신청을 취소하거나 당첨자가 정해지기 전에 '
+                            '추첨을 취소하면 돌려줍니다. 포인트가 모자라면 신청할 수 없습니다.'),
               ])),
         const _Line('신청 조건', required: true, child: SizedBox.shrink()),
         for (var i = 0; i < conditions.length; i += perLine)
@@ -368,7 +369,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
           NoteButton(
               about: '올린 뒤',
               note: '올린 추첨은 수정할 수 없게 된 뒤에도 취소할 수 있습니다. '
-                  '${_ladder ? '신청한 사람의 닉네임은 고른 자리에 바로 보이고, 결과는 사다리를 탄 뒤에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
+                  '${_ladder ? '신청한 사람의 닉네임은 고른 자리에 바로 보이고, 결과는 사다리를 탄 뒤에 보입니다. ' : _method == 'FIRST_COME' ? '신청한 사람의 닉네임은 신청하는 순간 글에 순서대로 보입니다. 주소 같은 정보는 쪽지로 주고받으세요. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
                   '내가 차단한 회원은 신청할 수 없습니다. '
                   '신청 조건은 하나 이상 넣고, 빈 칸은 조건이 아닙니다.'),
         ]),

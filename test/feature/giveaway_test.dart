@@ -16,6 +16,9 @@ Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
       'applicants': applicants,
       'costPoints': 500,
       'loserFee': 50,
+      'costText': '당첨되면 500점, 안 되면 50점',
+      'confirmation': '추첨에 신청할까요? 당첨되면 500점, 안 되면 50점이 빠집니다.',
+      'endsAt': '2026-12-31 18:00',
       'canApply': !applied,
       'canWithdraw': applied,
       'applied': applied,
@@ -81,9 +84,9 @@ void main() {
 
   testWidgets('당첨될 때와 안 될 때 빠지는 포인트를 웹과 같은 말로 알리고 묻는다', (tester) async {
     await show(tester, _giveaway());
-    expect(find.text('당첨 시 500점 차감, 미당첨 시 50점'), findsOneWidget);
+    expect(find.text('당첨되면 500점, 안 되면 50점'), findsOneWidget);
 
-    await tester.tap(find.text('신청'));
+    await tester.tap(find.text('신청').last);
     await tester.pumpAndSettle();
     expect(find.text('추첨에 신청할까요? 당첨되면 500점, 안 되면 50점이 빠집니다.'), findsOneWidget);
     expect(sent, isEmpty, reason: '확인하기 전에는 보내지 않음');
@@ -94,19 +97,45 @@ void main() {
     expect(find.text('신청 취소'), findsOneWidget);
   });
 
-  testWidgets('선착순은 당첨자만 내므로 안 될 때의 말이 없다', (tester) async {
-    await show(tester, {..._giveaway(), 'methodLabel': '선착순', 'loserFee': 0});
-    expect(find.text('당첨 시 500점 차감'), findsOneWidget);
-    await tester.tap(find.text('신청'));
+  Map<String, dynamic> firstCome(int winners, List<String> names) => {
+        ..._giveaway(applicants: names.length),
+        'methodLabel': '선착순',
+        'winners': winners,
+        'costText': '신청할 때 500점',
+        'confirmation': '신청할까요? 닉네임이 바로 보입니다.',
+        'places': [
+          for (final name in names) {'name': name, 'mine': name == '가람'},
+        ],
+      };
+
+  testWidgets('선착순은 신청한 순서대로 번호 자리에 닉네임이 바로 보이고, 보인다는 것을 먼저 묻는다',
+      (tester) async {
+    await show(tester, firstCome(3, ['나무', '가람']));
+    expect(find.text('추첨 선착순 3명'), findsOneWidget);
+    expect(find.text('신청할 때 500점'), findsOneWidget);
+    expect(find.bySemanticsLabel('1번 자리, 나무'), findsOneWidget);
+    expect(find.bySemanticsLabel('2번 자리, 가람, 내 자리'), findsOneWidget);
+    expect(find.bySemanticsLabel('3번 자리'), findsOneWidget);
+    await tester.tap(find.text('신청').last);
     await tester.pumpAndSettle();
-    expect(find.text('추첨에 신청할까요? 당첨되면 500점이 빠집니다.'), findsOneWidget);
+    expect(find.text('신청할까요? 닉네임이 바로 보입니다.'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('선착순 자리가 스물을 넘으면 나머지는 눌러서 본다', (tester) async {
+    await show(tester, firstCome(30, [for (var i = 1; i <= 22; i++) '회원$i']));
+    expect(find.text('회원20'), findsOneWidget);
+    expect(find.text('회원21'), findsNothing);
+    await tester.tap(find.text('나머지 10자리 보기 (신청 2명)'));
+    await tester.pumpAndSettle();
+    expect(find.text('회원22'), findsOneWidget);
   });
 
   testWidgets('글을 다시 불러오면 새 신청 수를 보인다', (tester) async {
     await show(tester, _giveaway());
-    expect(find.textContaining('신청 3명'), findsOneWidget);
+    expect(find.text('3명'), findsOneWidget);
     await show(tester, _giveaway(applicants: 9));
-    expect(find.textContaining('신청 9명'), findsOneWidget);
+    expect(find.text('9명'), findsOneWidget);
   });
 
   Map<String, dynamic> ladder({bool drawn = true, String state = 'OPEN'}) => {
@@ -140,6 +169,8 @@ void main() {
     return {
       ...giveaway,
       'costPoints': 0,
+      'costText': null,
+      'confirmation': null,
       'applied': false,
       'canApply': true,
       'canWithdraw': false
