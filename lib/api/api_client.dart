@@ -153,28 +153,34 @@ class ApiClient {
 
   /// 글쓰기·수정처럼 JSON 한 칸([part])과 파일 여러 개([fileField], 기본 files)를 함께 보냅니다.
   /// [onProgress]를 주면 보낸 크기와 전체 크기(바이트)를 올리는 동안 알려 줍니다.
-  /// [once]를 주면 [postOnce]처럼 다시 보내도 한 번만 됩니다.
+  /// [named]는 칸 이름이 저마다 다른 파일입니다. [once]를 주면 [postOnce]처럼 다시 보내도 한 번만 됩니다.
   Future<dynamic> sendWithFiles(String method, String path, String part,
       Map<String, dynamic> json, List<UploadFile> files,
       {UploadProgress? onProgress,
       String fileField = 'files',
+      Map<String, UploadFile> named = const {},
       RequestKey? once}) async {
+    final uploads = [
+      for (final file in files) (fileField, file),
+      for (final MapEntry(:key, :value) in named.entries) (key, value),
+    ];
     final answer = await _multipart(
         method,
         path,
         () => [
               http.MultipartFile.fromString(part, jsonEncode(json),
                   contentType: MediaType('application', 'json')),
-              for (final file in files)
+              for (final (field, file) in uploads)
                 http.MultipartFile(
-                    fileField, _chunks(file.bytes), file.bytes.length,
+                    field, _chunks(file.bytes), file.bytes.length,
                     filename: file.name),
             ],
         onProgress: onProgress,
         key: once?.forContent([
           path,
           jsonEncode(json),
-          for (final file in files) '${file.name} ${file.bytes.length}',
+          for (final (field, file) in uploads)
+            '$field ${file.name} ${file.bytes.length}',
         ].join(' ')));
     once?.done();
     return answer;

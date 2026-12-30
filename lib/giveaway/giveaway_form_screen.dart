@@ -5,6 +5,8 @@ import '../api/api_client.dart';
 import '../widgets/form_parts.dart';
 import '../widgets/note_button.dart';
 import '../widgets/required_mark.dart';
+import '../widgets/toast.dart';
+import 'giveaway_preview.dart';
 
 /// 사다리에서 남는 자리의 결과를 채운 말("커피, 치킨, 꽝 3개"). 채우는 것은 서버가 합니다(웹 `ladder-form.js`와 같음).
 String ladderWords(String results, int entrants) {
@@ -229,7 +231,8 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
         : null;
   }
 
-  Future<Object?> _send() async {
+  /// 칸을 살펴 서버에 보낼 값으로. 모자란 것이 있으면 [FormProblem]을 던집니다.
+  Map<String, dynamic> _filled() {
     final (min, max) = _ladder
         ? (widget.limits['minLanes'] ?? 2, widget.limits['maxLanes'] ?? 10)
         : (1, widget.limits['maxWinners'] ?? 100);
@@ -246,7 +249,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
         if (int.tryParse(entry.value.text) case final n?) entry.key: n,
     };
     if (conditions.isEmpty) throw FormProblem('신청 조건을 하나 이상 넣어 주세요.');
-    final body = {
+    return {
       'method': _method,
       'winners': _entrants,
       if (_ladder) 'ladderResults': _lines(_results.text).join('\n'),
@@ -257,9 +260,30 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
       // 고칠 값을 받은 뒤 다른 곳에서 바뀌었으면 서버가 저장하지 않고 알립니다.
       if (_form['shown'] case final shown?) 'shown': shown,
     };
+  }
+
+  Future<Object?> _send() async {
+    final body = _filled();
     return _editing
         ? widget.api.put('${widget.articlePath}/giveaway', body)
         : body;
+  }
+
+  /// 글에 넣었을 때의 추첨 상자를 봅니다(웹의 미리보기와 같음).
+  void _preview() {
+    final Map<String, dynamic> filled;
+    try {
+      filled = _filled();
+    } on FormProblem catch (e) {
+      return toast(context, '$e');
+    }
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => GiveawayPreview(
+            api: widget.api,
+            form: filled,
+            methodLabel: _methods[_tabs.index].$2,
+            feePercent: (widget.limits['feePercent'] as num?)?.toInt() ?? 0)));
   }
 
   /// 숫자 칸. [about]은 낭독기가 읽을 이름.
@@ -415,6 +439,10 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
               ],
             ]),
           ),
+        Align(
+            alignment: Alignment.centerLeft,
+            child:
+                OutlinedButton(onPressed: _preview, child: const Text('미리보기'))),
         Row(children: [
           const Flexible(
               child: FormHelp('신청한 회원이 생기거나 사이트가 정한 시간이 지나면 수정할 수 없습니다.')),

@@ -53,7 +53,7 @@ void main() {
     answer.complete();
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('불러오는 중'), findsNothing);
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
     expect(find.byTooltip('글쓰기'), findsOneWidget);
     for (final path in ['app', 'me', 'home', 'boards']) {
       expect(server.asked.where((a) => a == 'GET /api/v1/$path'), hasLength(1),
@@ -73,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.signedIn, isFalse);
     expect(await session.api.tokens.refreshToken(), isNull);
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
     expect(find.text('자유게시판'), findsWidgets);
@@ -94,7 +94,7 @@ void main() {
     offline = false;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
-    expect(find.text('글 제목 1'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsOneWidget);
     expect(session.signedIn, isTrue);
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();

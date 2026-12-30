@@ -275,6 +275,7 @@ class ArticleDetail {
     this.canCloseComments = false,
     this.closeRefusal,
     this.links = const [],
+    this.heldAd,
   });
 
   factory ArticleDetail.from(Map<String, dynamic> json) {
@@ -335,11 +336,15 @@ class ArticleDetail {
       canCloseComments: article['canCloseComments'] == true,
       closeRefusal: own['closeRefusal'] as String?,
       links: LinkSummary.listFrom(article['links']),
+      heldAd: json['heldAd'] as String?,
     );
   }
 
   final int id;
   final String title;
+
+  /// AI가 광고로 보고 닫은 내 글의 상태(CLOSED, OBJECTED, CONFIRMED). 아니면 null.
+  final String? heldAd;
 
   /// 본문 글자(일반 글의 본문, 편집기 글은 서식을 뺀 글자: 수정 화면에서 씀).
   final String body;

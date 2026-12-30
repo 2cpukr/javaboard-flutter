@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:javaboard_app/attendance/attendance_screen.dart';
 import 'package:javaboard_app/board/favorite_boards.dart';
 import 'package:javaboard_app/board/search_screen.dart';
+import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/report/my_reports_screen.dart';
 
@@ -129,6 +130,21 @@ Future<http.Response> _homeServer(http.Request req) async {
 }
 
 void main() {
+  testWidgets('읽기 전용인 동안 첫 화면 맨 위에 까닭을 보인다', (tester) async {
+    phone(tester);
+    for (final on in [true, false]) {
+      final session = await sessionWith({
+        'GET /api/v1/app': {
+          'readOnly': on,
+          'readOnlyReason': on ? '서버를 옮기고 있습니다.' : null,
+        },
+      });
+      await show(tester, HomeShell(key: UniqueKey(), session: session));
+      expect(find.textContaining('지금은 읽기만 할 수 있습니다. 서버를 옮기고 있습니다.'),
+          on ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('첫 화면: 인기·최근 탭, 글을 누르면 그 게시판 글이 열린다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final log = <String>[];
@@ -137,14 +153,14 @@ void main() {
     await tester.pumpWidget(JavaboardApp(session: session));
     await tester.pumpAndSettle();
 
-    expect(find.text('인기 있는 글'), findsOneWidget);
-    expect(find.text('최근 글 6'), findsNothing);
+    expect(findTitle('인기 있는 글'), findsOneWidget);
+    expect(findTitle('최근 글 6'), findsNothing);
     await tester.tap(find.text('최근'));
     await tester.pumpAndSettle();
-    expect(find.text('최근 글 6'), findsOneWidget);
+    expect(findTitle('최근 글 6'), findsOneWidget);
     expect(find.text('하드웨어  글쓴이  07:12'), findsWidgets);
 
-    await tester.tap(find.text('최근 글 6'));
+    await tester.tap(findTitle('최근 글 6'));
     await tester.pumpAndSettle();
     expect(log, contains('GET /api/v1/boards/hw/articles/6'));
   });
@@ -187,11 +203,11 @@ void main() {
     await tester.tap(find.byTooltip('홈'));
     await tester.pumpAndSettle();
     expect(log, contains('GET /api/v1/boards/hw/articles'));
-    expect(find.text('즐겨찾기 글 8'), findsOneWidget);
-    expect(find.text('즐겨찾기 글 7'), findsOneWidget);
+    expect(findTitle('즐겨찾기 글 8'), findsOneWidget);
+    expect(findTitle('즐겨찾기 글 7'), findsOneWidget);
     // 새 글(번호가 큰 글)이 위에.
-    expect(tester.getTopLeft(find.text('즐겨찾기 글 8')).dy,
-        lessThan(tester.getTopLeft(find.text('즐겨찾기 글 7')).dy));
+    expect(tester.getTopLeft(findTitle('즐겨찾기 글 8')).dy,
+        lessThan(tester.getTopLeft(findTitle('즐겨찾기 글 7')).dy));
   });
 
   testWidgets('로그인하지 않으면 알림·쪽지·마이페이지 탭은 로그인 안내', (tester) async {

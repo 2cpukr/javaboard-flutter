@@ -113,7 +113,7 @@ void main() {
             boardCode: 'free',
             articleId: 12,
             commentId: 999));
-    expect(find.text('글 제목 12').hitTestable(), findsOneWidget);
+    expect(findTitle('글 제목 12').hitTestable(), findsOneWidget);
   });
 
   testWidgets('알림: 사이트가 알리는 긴 문장은 자르지 않고, 포인트 알림은 포인트 화면을 연다', (tester) async {

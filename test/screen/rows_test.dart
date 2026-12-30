@@ -5,6 +5,7 @@ import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/feed_row.dart';
+import 'package:javaboard_app/board/read_posts.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
@@ -61,12 +62,39 @@ void main() {
         tester,
         ArticleListScreen(
             session: session, board: const BoardItem('free', '자유게시판')));
-    expect(find.text('공지로 올린 글'), findsNWidgets(2));
+    expect(findTitle('공지로 올린 글'), findsNWidgets(2));
     expect(find.byType(NoticeMark), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byType(NoticeRow), matching: find.byType(NoticeMark)),
-        findsOneWidget);
+  });
+
+  testWidgets('댓글 수는 제목 바로 뒤에 붙고, 제목이 길면 제목만 줄어든다', (tester) async {
+    phone(tester, size: const Size(360, 1200));
+    ReadPosts.store = MemoryReadPostStore({2: (comments: 1, last: 1)});
+    addTearDown(() => ReadPosts.store = MemoryReadPostStore());
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/articles': {
+        'rows': [
+          row(1, '짧은 글', {'comments': 3}),
+          row(2, long * 3, {'comments': 1234}),
+        ],
+        'page': 1,
+        'totalPages': 1,
+      },
+    });
+    await show(
+        tester,
+        ArticleListScreen(
+            session: session, board: const BoardItem('free', '자유게시판')));
+    final count = tester.getRect(find.text('[3]'));
+    expect(count.left, lessThan(120), reason: '오른쪽 끝이 아님');
+    final cut = find.byWidgetPredicate(
+        (w) => w is Text && w.textSpan != null && shownTitle(w).endsWith('…'));
+    final room = tester.getRect(cut);
+    for (final mark in ['[1234]', '+1233']) {
+      final at = tester.getRect(find.text(mark));
+      expect(room.contains(at.topLeft) && at.right <= room.right + 1, isTrue,
+          reason: mark);
+    }
+    expect(room.height, lessThan(50), reason: '두 줄');
   });
 
   for (final scale in [1.0, 1.3, 2.0]) {
@@ -111,8 +139,8 @@ void main() {
         for (final tile in find.byType(ArticleTile).evaluate())
           tile.size!.height.round()
       };
-      expect(find.byType(ArticleTile), findsNWidgets(9));
-      expect(find.byType(NoticeRow), findsNWidgets(3));
+      expect(find.byType(ArticleTile), findsNWidgets(12));
+      expect(find.byType(NoticeMark), findsNWidgets(3));
       // 한 줄 제목과 두 줄 제목, 두 가지뿐입니다(표시·분류·아이콘과 무관).
       expect(heights, hasLength(2));
       expect(heights, everyElement(greaterThanOrEqualTo(48)));
@@ -215,7 +243,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('최근'));
     await tester.pumpAndSettle();
-    expect(find.text('글 제목 1').hitTestable(), findsOneWidget);
+    expect(findTitle('글 제목 1').hitTestable(), findsOneWidget);
     expect(top(), tabs());
   });
 
@@ -232,7 +260,7 @@ void main() {
     final before = bar();
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pumpAndSettle();
-    expect(find.text('글 제목 1'), findsNothing);
+    expect(findTitle('글 제목 1'), findsNothing);
     expect((bar().color, bar().elevation), (before.color, before.elevation));
     expect(bar().color,
         Theme.of(tester.element(find.byType(AppBar))).colorScheme.surface);

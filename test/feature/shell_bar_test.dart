@@ -50,7 +50,7 @@ void main() {
   testWidgets('글 보기에는 아래 메뉴가 없다', (tester) async {
     phone(tester);
     await show(tester, HomeShell(session: await FakeServer().session()));
-    await tester.tap(find.text('글 제목 1').first);
+    await tester.tap(findTitle('글 제목 1').first);
     await tester.pumpAndSettle();
     expect(find.byType(ArticleScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);

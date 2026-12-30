@@ -79,7 +79,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(notices(), isEmpty);
     expect(hiding(tester), isTrue);
-    expect(find.text('글 1'), findsOneWidget);
+    expect(findTitle('글 1'), findsOneWidget);
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -132,7 +132,7 @@ void main() {
     expect(toggle, findsOneWidget);
     answer.complete();
     await tester.pumpAndSettle();
-    expect(find.text('찾은 글 메모리'), findsOneWidget);
+    expect(findTitle('찾은 글 메모리'), findsOneWidget);
     expect(toggle, findsNothing);
   });
 
@@ -145,6 +145,6 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(notices(), isEmpty);
-    expect(find.text('글 1'), findsOneWidget);
+    expect(findTitle('글 1'), findsOneWidget);
   });
 }

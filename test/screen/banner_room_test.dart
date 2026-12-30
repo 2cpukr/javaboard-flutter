@@ -40,7 +40,7 @@ void main() {
       asked.add(req.url.path);
       return picture(req);
     });
-    for (var i = 0; i < 20 && find.text('글 제목 1').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 20 && findTitle('글 제목 1').evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(find.byType(AuthImage), findsOneWidget);

@@ -38,10 +38,14 @@ void tellWait(BuildContext context, WriteWait wait) => toastOn(
 
 /// 아직 쓸 수 없을 때 쓰는 칸 대신 보이는 까닭과 시각. 마지막 1분은 초를 세고, 시간이 되면 [onOver].
 class WriteWaitBox extends StatefulWidget {
-  const WriteWaitBox(this.wait, {super.key, required this.onOver});
+  const WriteWaitBox(this.wait,
+      {super.key, required this.onOver, this.inline = false});
 
   final WriteWait wait;
   final VoidCallback onOver;
+
+  /// 화면 아래에 뜨는 칸이 아니라 내용 사이의 한 줄로.
+  final bool inline;
 
   @override
   State<WriteWaitBox> createState() => _WriteWaitBoxState();
@@ -89,11 +93,14 @@ class _WriteWaitBoxState extends State<WriteWaitBox> {
     final theme = Theme.of(context);
     final color = theme.colorScheme.onSurfaceVariant;
     return Material(
-      elevation: 8,
-      color: theme.colorScheme.surface,
+      elevation: widget.inline ? 0 : 8,
+      color: widget.inline ? Colors.transparent : theme.colorScheme.surface,
       child: SafeArea(
+        top: !widget.inline,
+        bottom: !widget.inline,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: EdgeInsets.symmetric(
+              horizontal: widget.inline ? 0 : 16, vertical: 12),
           child: Row(children: [
             Icon(Icons.schedule, size: 20, color: color),
             const SizedBox(width: 10),

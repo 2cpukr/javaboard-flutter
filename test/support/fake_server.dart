@@ -114,6 +114,16 @@ class MemoryHiddenPopups implements HiddenPopups {
   Future<void> hide(String key, int until) async => values[key] = until;
 }
 
+/// 목록의 글 제목. 뒤에 댓글 수가 붙거나 줄이 띄어쓰기에서만 바뀌게 한 제목도 찾습니다.
+Finder findTitle(String title) => find.byWidgetPredicate(
+    (widget) => widget is Text && shownTitle(widget) == title,
+    description: 'title "$title"');
+
+/// 글자만(보이지 않는 글자와 댓글 수 자리를 뺀 것).
+String shownTitle(Text text) =>
+    (text.data ?? text.textSpan!.toPlainText(includeSemanticsLabels: false))
+        .replaceAll(RegExp('[\u2060\uFFFC]'), '');
+
 /// 주요 화면이 묻는 것에 답하는 가짜 서버. 받은 요청을 [asked]에 "METHOD 경로?쿼리"로 남깁니다.
 /// [title]은 글 제목, [comments]는 글 하나의 댓글 수이고 한 쪽에 [commentsPerPage]개씩 줍니다. 게시판에는
 /// 공지가 하나 있습니다.
@@ -466,6 +476,43 @@ class FakeServer {
               'browser': 'Chrome · Android',
             }
         ]));
+      case '/api/v1/games/vote':
+        return json({
+          'today': {
+            'id': 3,
+            'term': '12월 30일 ~ 1월 5일',
+            'a': title.substring(0, min(15, title.length)),
+            'b': '랙마운트 서버 열다섯 글자',
+            'done': true,
+            'mine': 'A',
+            'total': 1234,
+            'percentA': 62,
+            'percentB': 38,
+            'author': longNickname,
+            'candidateId': 9,
+          },
+          'candidates': [
+            for (var i = 1; i <= 3; i++)
+              {
+                'id': i,
+                'rank': i,
+                'a': title.substring(0, min(15, title.length)),
+                'b': '랙마운트 서버 열다섯 글자',
+                'recommends': 1234,
+                'author': longNickname,
+                'mine': i == 2,
+                'editable': i == 2,
+                'next': i == 1,
+              }
+          ],
+          'past': [
+            {'day': '12-23', 'a': '공랭', 'b': '수랭', 'winner': 'A', 'percent': 62}
+          ],
+          'morePast': true,
+          'rules': ['추천이 가장 많은 vs가 다음에 걸립니다.'],
+          'page': 1,
+          'pages': 2,
+        });
       case '/api/v1/me/articles':
       case '/api/v1/me/comments':
       case '/api/v1/me/scraps':

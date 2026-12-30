@@ -6,6 +6,7 @@ import '../api/api_client.dart';
 import '../api/request_key.dart';
 import '../auth/login_screen.dart';
 import '../auth/session.dart';
+import '../widgets/note_button.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/submitting.dart';
 import 'game_models.dart';
@@ -181,7 +182,11 @@ class _SnailScreenState extends State<SnailScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('달팽이 경주')),
+      appBar: AppBar(title: const Text('달팽이 경주'), actions: [
+        if (_rules case final rules?)
+          NoteButton(about: '게임 방법', note: _ruleLines(rules).join('\n')),
+        const SizedBox(width: 4),
+      ]),
       body: _body(context),
     );
   }
@@ -205,13 +210,6 @@ class _SnailScreenState extends State<SnailScreen>
             note: rules.canPlay ? '남은 판 ${rules.left}' : null),
         if (_ranking != null)
           GameRanking(ranking: _ranking!, session: widget.session),
-        _box(context, '게임 방법', [
-          for (final line in _ruleLines(rules))
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('• $line'),
-            ),
-        ]),
       ],
     );
   }
@@ -353,24 +351,16 @@ class _SnailScreenState extends State<SnailScreen>
     }
     final busy = _sending || _running;
     return [
-      Wrap(spacing: 6, runSpacing: 4, children: [
-        for (var n = 1; n <= rules.snails; n++)
-          ChoiceChip(
-            showCheckmark: false,
-            // 다섯 마리가 폰에서 한 줄에 들어가게 좁게.
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            label: Row(mainAxisSize: MainAxisSize.min, children: [
-              ExcludeSemantics(
-                child: Transform.flip(flipX: true, child: const Text('🐌')),
-              ),
-              const SizedBox(width: 4),
-              Text('$n번'),
-            ]),
-            selected: _pick == n,
-            onSelected: busy ? null : (_) => setState(() => _pick = n),
-          ),
-      ]),
+      // 다섯 마리까지는 좁은 폰에서도 한 줄에.
+      if (rules.snails <= 5)
+        Row(spacing: 4, children: [
+          for (var n = 1; n <= rules.snails; n++)
+            Expanded(child: _snailChip(n, busy)),
+        ])
+      else
+        Wrap(spacing: 6, runSpacing: 4, children: [
+          for (var n = 1; n <= rules.snails; n++) _snailChip(n, busy),
+        ]),
       const SizedBox(height: 8),
       // 버튼은 아래 칸을 채우고, 칸에는 범위 안의 다른 포인트를 직접 쓸 수 있습니다(웹과 같음).
       ListenableBuilder(
@@ -411,6 +401,24 @@ class _SnailScreenState extends State<SnailScreen>
       if (_error != null) ErrorText(_error!, top: 8),
     ];
   }
+
+  Widget _snailChip(int number, bool busy) => ChoiceChip(
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        labelPadding: EdgeInsets.zero,
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            ExcludeSemantics(
+              child: Transform.flip(flipX: true, child: const Text('🐌')),
+            ),
+            const SizedBox(width: 2),
+            Text('$number번'),
+          ]),
+        ),
+        selected: _pick == number,
+        onSelected: busy ? null : (_) => setState(() => _pick = number),
+      );
 
   static List<String> _ruleLines(SnailRules r) => [
         '달팽이 ${r.snails}마리 중 한 마리를 골라 ${r.minBet}~${r.maxBet}점을 걸어요.',

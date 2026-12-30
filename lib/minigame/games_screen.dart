@@ -4,11 +4,13 @@ import '../auth/session.dart';
 import '../widgets/open_failure.dart';
 import 'game_models.dart';
 import 'snail_screen.dart';
+import 'vote_screen.dart';
 
 /// 앱이 화면을 가진 미니 게임(게임 열쇠 → 화면). 새 게임은 서버 API와 함께 여기에 한 줄 더합니다.
 /// 서버에 켜져 있어도 이 앱이 모르는 게임(앱 업데이트 전)은 목록에 나오지 않습니다.
 final Map<String, Widget Function(Session session)> miniGameScreens = {
   'snail': (session) => SnailScreen(session: session),
+  'vote': (session) => VoteScreen(session: session),
 };
 
 /// 미니 게임 목록: 관리자가 켠 게임 중 앱에 화면이 있는 것.

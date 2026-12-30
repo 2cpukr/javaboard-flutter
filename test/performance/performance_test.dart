@@ -49,7 +49,7 @@ void main() {
           settle: false);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      expect(find.text('글 제목 1'), findsOneWidget, reason: slow);
+      expect(findTitle('글 제목 1'), findsOneWidget, reason: slow);
       answer.complete();
       await tester.pumpAndSettle();
     }
@@ -78,7 +78,7 @@ void main() {
       await tester.fling(find.byType(ListView), const Offset(0, -2000), 5000);
       await tester.pumpAndSettle();
     }
-    expect(find.text('글 제목 60'), findsOneWidget);
+    expect(findTitle('글 제목 60'), findsOneWidget);
     expect(server.asked, [
       for (var page = 1; page <= 3; page++) 'GET /api/v1/recent?page=$page',
     ]);
@@ -179,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     asked.clear();
-    await tester.longPress(find.text('글 제목 2'));
+    await tester.longPress(findTitle('글 제목 2'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('삭제'));
     await tester.pumpAndSettle();

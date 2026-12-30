@@ -94,10 +94,10 @@ void main() {
     await tester.enterText(find.byType(TextField), '자바보드');
     await tester.tap(find.byTooltip('찾기'));
     await tester.pumpAndSettle();
-    expect(find.text('찾은 글 자바보드'), findsOneWidget);
+    expect(findTitle('찾은 글 자바보드'), findsOneWidget);
     list.complete();
     await tester.pumpAndSettle();
-    expect(find.text('찾은 글 자바보드'), findsOneWidget);
-    expect(find.text('글 제목 1'), findsNothing);
+    expect(findTitle('찾은 글 자바보드'), findsOneWidget);
+    expect(findTitle('글 제목 1'), findsNothing);
   });
 }

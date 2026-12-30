@@ -72,13 +72,13 @@ void main() {
     await show(tester, mainScreens['쪽지함']!(await FakeServer().session()));
     await tester.tap(find.byTooltip('여러 개 고르기'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('글 제목 2'));
+    await tester.tap(findTitle('글 제목 2'));
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     expect(
-        tester.getSemantics(find.text('글 제목 2')),
+        tester.getSemantics(findTitle('글 제목 2')),
         isSemantics(
             label: '글 제목 2\n사진 있음\n안 읽음\n아주아주긴닉네임회원2   12-21 10:00',
             hasCheckedState: true,
@@ -102,9 +102,9 @@ void main() {
 
     // 연한 제목은 사용자가 고른 모양이라 일반 글자 기준(4.5)보다 낮습니다.
     // 지금(2.6)보다 더 연해지는 것만 막습니다.
-    final title = Color.alphaBlend(of(find.text('글 제목 1')), paper);
+    final title = Color.alphaBlend(of(findTitle('글 제목 1')), paper);
     expect(contrast(title, paper), greaterThanOrEqualTo(2.5));
     expect(tester.widget<Text>(find.text('+3')).style,
-        tester.widget<Text>(find.text('12').first).style);
+        tester.widget<Text>(find.text('[12]').first).style);
   });
 }
