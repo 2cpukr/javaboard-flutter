@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
@@ -208,11 +209,18 @@ void main() {
               '/api/v1/boards/market/articles/9' => _article({
                   'trade': {'status': 'SELLING', 'seller': true}
                 }),
+              '/api/v1/boards/market/articles/12/seller-counts' => {
+                  'posted': 12,
+                  'sold': 9,
+                  'held': 1,
+                  'unsold': 2
+                },
               _ => _article({
                   'trade': {
                     'status': 'SOLD',
                     'seller': true,
-                    'completed': 3,
+                    'counted': true,
+                    'dealer': false,
                     'relist': {'now': true, 'postId': null, 'from': null}
                   }
                 }),
@@ -221,7 +229,15 @@ void main() {
         home: ArticleScreen(
             session: session, boardCode: 'market', articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.text('이 판매자가 완료한 거래 3건'), findsOneWidget);
+    expect(find.text('완료 9'), findsNothing);
+    await tester.tap(find.byTooltip('판매자의 판매 기록'));
+    await tester.pumpAndSettle();
+    for (final count in ['판매 12', '완료 9', '보류 1', '미판매 2']) {
+      expect(find.text(count), findsOneWidget);
+    }
+    expect(find.textContaining('거래를 보증하지 않습니다'), findsOneWidget);
+    await tester.tapAt(const Offset(400, 3000));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('다시 올리기'));
     await tester.pumpAndSettle();
     expect(find.text('올리면 100점을 씁니다.'), findsNothing);
@@ -237,7 +253,7 @@ void main() {
     expect(sent.single,
         startsWith('POST /api/v1/boards/market/articles/12/relist {'));
     expect(sent.single, allOf(contains('"제목"'), contains('"본문"')));
-    expect(find.widgetWithText(OutlinedButton, '보류'), findsOneWidget);
+    expect(find.text('보류'), findsOneWidget);
   });
 
   testWidgets('장터: 다시 올릴 수 없으면 까닭만 알리고, 남의 글에는 단추가 없다', (tester) async {
@@ -248,7 +264,8 @@ void main() {
               'trade': {
                 'status': 'UNSOLD',
                 'seller': true,
-                'completed': 0,
+                'counted': false,
+                'dealer': true,
                 'relist': {'now': false, 'postId': null, 'from': '2027-01-02'}
               }
             }));
@@ -258,6 +275,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2027-01-02부터 다시 올릴 수 있습니다.'), findsOneWidget);
     expect(find.text('다시 올리기'), findsNothing);
+    expect(find.text('판매자'), findsOneWidget);
+    expect(find.byTooltip('판매자의 판매 기록'), findsNothing);
   });
 
   testWidgets('장터: 판매중만 체크 버튼으로 목록을 거르고 다시 누르면 모두', (tester) async {
@@ -381,9 +400,9 @@ void main() {
             session: session, boardCode: 'market', articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.text('판매중'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, '보류'));
+    await tester.tap(find.text('보류'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(OutlinedButton, '완료'));
+    await tester.tap(find.text('완료'));
     await tester.pumpAndSettle();
     expect(find.textContaining('비밀글이 되어'), findsOneWidget);
     expect(find.textContaining('돌려받'), findsNothing);
@@ -425,7 +444,7 @@ void main() {
     await open();
     expect(find.text('다시 올림'), findsOneWidget);
     expect(find.text('판매중으로 되돌리기'), findsNothing);
-    expect(find.widgetWithText(OutlinedButton, '보류'), findsNothing);
+    expect(find.text('보류'), findsNothing);
   });
 
   testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {
@@ -494,6 +513,7 @@ void main() {
                   {
                     'id': 1,
                     'title': '램 팝니다',
+                    'secret': true,
                     'author': '남',
                     'authorKey': 'k1',
                     'date': '12-21'
@@ -507,7 +527,7 @@ void main() {
                   },
                 ],
                 'badges': {
-                  '1': {'text': '완료', 'done': true}
+                  '1': {'text': '완료', 'done': true, 'letter': '완'}
                 },
                 'page': 1,
                 'totalPages': 1,
@@ -517,7 +537,11 @@ void main() {
         home: ArticleListScreen(
             session: session, board: const BoardItem('free', '게시판'))));
     await tester.pumpAndSettle();
-    expect(find.text('완료'), findsOneWidget);
+    // 지나간 글: 상태 이름 대신 제목 앞의 글자 상자, 자물쇠도 없음.
+    expect(find.widgetWithText(PastBox, '완'), findsOneWidget);
+    expect(tester.getSize(find.byType(PastBox)), const Size(20, 20));
+    expect(find.bySemanticsLabel('비밀글'), findsNothing);
+    expect(find.text('완료'), findsNothing);
     expect(find.byTooltip('내 글'), findsNothing);
 
     skin = 'oneline';

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/note_button.dart';
 import '../widgets/confirm.dart';
 import '../widgets/toast.dart';
+import 'seller_counts.dart';
+import 'trade_states.dart';
 
 /// 게시판 스킨이 글에 두는 상태와 버튼: 중고장터 거래 상태, 구인 마감. 질문답변의 건 포인트와 채택은 글 보기가 제목과 댓글에 보입니다.
 /// 바꾸면 [onChanged]로 글을 다시 불러옵니다.
@@ -90,6 +93,17 @@ class SkinPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _change(BuildContext context, String next) async {
+    final label = marketLabels[next]!;
+    final last = next == 'SOLD' || next == 'UNSOLD';
+    if (last && !await confirm(context, _closing, action: label)) return;
+    if (!context.mounted) return;
+    await _run(
+        context,
+        () => api.put('$articlePath/market-status', {'status': next}),
+        '거래 상태를 "$label"(으)로 바꿨습니다.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -103,74 +117,73 @@ class SkinPanel extends StatelessWidget {
       final owner = trade['seller'] == true || manage;
       // 파는 사람과 사는 사람에게 맞는 규칙은 서버가 고릅니다(javaboard 0.7.57부터).
       final rules = ((trade['rules'] as List?) ?? const []).cast<String>();
-      children.add(Row(children: [
-        const Icon(Icons.storefront_outlined),
-        const SizedBox(width: 8),
-        const Text('거래 상태'),
-        if (rules.isNotEmpty) NoteButton.points(rules, about: '장터 규칙'),
-        const Spacer(),
-        _Badge(status == relisted ? '다시 올림' : marketLabels[status] ?? status,
-            strong: !closed),
-      ]));
-      if (owner && !closed) {
-        children.add(Wrap(spacing: 8, children: [
-          for (final next in marketLabels.keys.where((s) => s != status))
-            OutlinedButton(
-              onPressed: () async {
-                final label = marketLabels[next]!;
-                final last = next == 'SOLD' || next == 'UNSOLD';
-                if (last && !await confirm(context, _closing, action: label)) {
-                  return;
-                }
-                if (!context.mounted) return;
-                await _run(
-                    context,
-                    () =>
-                        api.put('$articlePath/market-status', {'status': next}),
-                    '거래 상태를 "$label"(으)로 바꿨습니다.');
-              },
-              child: Text(marketLabels[next]!),
-            ),
-        ]));
-      }
-      if (owner && trade['reopens'] == true) {
-        children.add(OutlinedButton(
-          onPressed: () => _run(
-              context,
-              () =>
-                  api.put('$articlePath/market-status', {'status': 'SELLING'}),
-              '거래 상태를 "판매중"(으)로 바꿨습니다.'),
-          child: const Text('판매중으로 되돌리기'),
-        ));
-      }
-    }
-    if (trade != null) {
+      final label =
+          status == relisted ? '다시 올림' : marketLabels[status] ?? status;
+      children.add(SizedBox(
+          width: double.infinity,
+          child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: owner && !closed
+                        ? TradeStates(
+                            labels: marketLabels,
+                            current: status,
+                            onPick: (next) => _change(context, next))
+                        : Text(label,
+                            semanticsLabel: '거래 상태 $label',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                                color: closed
+                                    ? theme.colorScheme.onSurfaceVariant
+                                    : theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600)),
+                  ),
+                  if (rules.isNotEmpty)
+                    NoteButton.points(rules, about: '장터 규칙')
+                  else
+                    const SizedBox(height: 40),
+                ]),
+                // 판매자 그룹의 글은 숫자 대신 "판매자"(서버 javaboard 0.7.61부터).
+                if (trade['dealer'] == true)
+                  Text('판매자',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: faintTextColor(context)))
+                else if (trade['counted'] == true)
+                  SellerCounts(api: api, articlePath: articlePath),
+              ])));
       final relist = (trade['relist'] as Map?) ?? const {};
       final again = (relist['postId'] as num?)?.toInt();
-      if (relist['now'] == true && onRelist != null) {
-        children.add(OutlinedButton(
-          onPressed: () async {
-            await onRelist!();
-            onChanged();
-          },
-          child: const Text('다시 올리기'),
-        ));
-      } else if (again != null && onOpen != null) {
-        children.add(TextButton(
-          onPressed: () => onOpen!(again),
-          child: const Text('다시 올린 글 보기'),
-        ));
-      } else if (relist['from'] != null) {
-        children.add(Text('${relist['from']}부터 다시 올릴 수 있습니다.',
-            style: theme.textTheme.bodySmall));
-      }
-      final completed = (trade['completed'] as num?)?.toInt();
-      if (completed != null) {
-        children.add(Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 4),
-          child: Text('이 판매자가 완료한 거래 $completed건',
+      final actions = [
+        if (owner && trade['reopens'] == true)
+          OutlinedButton(
+            onPressed: () => _change(context, 'SELLING'),
+            child: const Text('판매중으로 되돌리기'),
+          ),
+        if (relist['now'] == true && onRelist != null)
+          OutlinedButton(
+            onPressed: () async {
+              await onRelist!();
+              onChanged();
+            },
+            child: const Text('다시 올리기'),
+          )
+        else if (again != null && onOpen != null)
+          TextButton(
+            onPressed: () => onOpen!(again),
+            child: const Text('다시 올린 글 보기'),
+          )
+        else if (relist['from'] != null)
+          Text('${relist['from']}부터 다시 올릴 수 있습니다.',
               style: theme.textTheme.bodySmall),
-        ));
+      ];
+      if (actions.isNotEmpty) {
+        children.add(Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: actions));
       }
     }
     if (job != null) {
@@ -223,35 +236,12 @@ class SkinPanel extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: children),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: children),
+        ),
       ),
-    );
-  }
-}
-
-/// 상태를 보이는 작은 딱지(진행 중이면 [strong]).
-class _Badge extends StatelessWidget {
-  const _Badge(this.text, {this.strong = false});
-
-  final String text;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(left: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color:
-            strong ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(text,
-          maxLines: 1,
-          softWrap: false,
-          style: Theme.of(context).textTheme.labelLarge),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/board/skin_panel.dart';
 import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
@@ -165,6 +166,46 @@ void main() {
   }
 
   for (final scale in [1.0, 2.0]) {
+    testWidgets('중고장터: 거래 상태 칸과 판매 기록이 넘치지 않는다(글자 $scale배)', (tester) async {
+      phone(tester, size: const Size(320, 1000), textScale: scale);
+      await show(
+          tester,
+          Scaffold(
+              body: SkinPanel(
+                  api: (await sessionWith({
+                    'GET /api/v1/boards/free/articles/7/seller-counts': {
+                      'posted': 1234,
+                      'sold': 1200,
+                      'held': 11,
+                      'unsold': 23
+                    }
+                  }))
+                      .api,
+                  articlePath: '/api/v1/boards/free/articles/7',
+                  skin: const {
+                    'trade': {
+                      'status': 'SELLING',
+                      'seller': true,
+                      'counted': true,
+                      'rules': ['보류는 글이 그대로 열려 있습니다.']
+                    }
+                  },
+                  manage: false,
+                  onChanged: () {})));
+      double line(String label) => tester.getCenter(find.text(label)).dy;
+      expect(line('판매중'), line('미판매'));
+      expect(tester.getCenter(find.byTooltip('판매자의 판매 기록')).dx,
+          greaterThan(scale == 1 ? 260 : 0),
+          reason: '카드의 오른쪽 끝');
+      await tester.tap(find.byTooltip('판매자의 판매 기록'));
+      await tester.pumpAndSettle();
+      final box = tester.getRect(find.textContaining('거래를 보증하지'));
+      expect(box.left, greaterThanOrEqualTo(12));
+      expect(box.right, lessThanOrEqualTo(308));
+      expect(find.text('판매 1234'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('중고장터: 목록·글·댓글에서 아이콘 옆에 닉네임이 보이고 넘치지 않는다(글자 $scale배)',
         (tester) async {
       phone(tester, size: const Size(320, 3000), textScale: scale);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
 import '../member/member_name.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/word_text.dart';
 import 'article_screen.dart';
 import 'read_mark.dart';
@@ -27,6 +28,7 @@ class ArticleTile extends StatelessWidget {
     this.category,
     this.mark,
     this.read,
+    this.past,
   });
 
   final String title;
@@ -44,6 +46,9 @@ class ArticleTile extends StatelessWidget {
 
   /// 읽은 글이면 그 기록(제목이 흐려지고 새 댓글 수가 보임).
   final ReadPost? read;
+
+  /// 지나간 글(중고장터의 완료·보류·미판매)이면 그 표시: 줄 전체가 흐리고 제목 앞에 [PastBox].
+  final PastBox? past;
   final bool secret;
 
   /// 공지: 제목 앞에 [NoticeMark].
@@ -85,13 +90,18 @@ class ArticleTile extends StatelessWidget {
               reply: depth > 0,
               secret: secret,
               notice: notice,
+              past: past,
               category: category),
           SizedBox(
             height: _metaLine(context),
             child: Row(children: [
               Expanded(
                   child: DefaultTextStyle.merge(
-                      style: metaStyle(context), child: meta)),
+                      style: past == null
+                          ? metaStyle(context)
+                          : metaStyle(context)
+                              ?.copyWith(color: faintColor(context)),
+                      child: meta)),
               if (mark != null)
                 Padding(padding: const EdgeInsets.only(left: 8), child: mark),
             ]),
@@ -136,6 +146,7 @@ class PostHeading extends StatelessWidget {
     this.reply = false,
     this.secret = false,
     this.notice = false,
+    this.past,
     this.category,
   });
 
@@ -146,6 +157,7 @@ class PostHeading extends StatelessWidget {
   final bool reply;
   final bool secret;
   final bool notice;
+  final PastBox? past;
   final String? category;
 
   static const _size = 16.0;
@@ -182,6 +194,7 @@ class PostHeading extends StatelessWidget {
                 size: 16, semanticLabel: '답글', color: muted),
             right: 6),
       if (notice) onFirstLine(const NoticeMark(), right: 4),
+      if (past != null) onFirstLine(past!, right: 6),
       if (secret)
         onFirstLine(
             Icon(Icons.lock_outline,
@@ -192,11 +205,42 @@ class PostHeading extends StatelessWidget {
         child: WordText(title,
             maxLines: lines,
             strut: strut,
-            tail: CommentCount(comments, read: read).tail(context),
+            tail: CommentCount(comments, read: read, faint: past != null)
+                .tail(context),
             style: postTitleStyle(context, textStyle(context),
-                read: read != null)),
+                read: read != null || past != null)),
       ),
     ]);
+  }
+}
+
+/// 지나간 글의 상태: 가는 테두리의 정사각형 상자에 글자 하나(완, 보, 미, 재). 읽은 글과 구별하는 아주 흐린
+/// 표시이고 낭독기는 [label]을 읽습니다(사용자 결정 2026-12-30, 웹과 같음).
+class PastBox extends StatelessWidget {
+  const PastBox(this.letter, {super.key, required this.label});
+
+  final String letter;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = faintColor(context);
+    return Container(
+      width: 20,
+      height: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          border: Border.all(color: color.withValues(alpha: color.a * 0.4)),
+          borderRadius: BorderRadius.circular(3)),
+      child: Text(letter,
+          semanticsLabel: label,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+              fontSize: 11,
+              height: 1,
+              fontWeight: FontWeight.w500,
+              color: color.withValues(alpha: color.a * 0.75))),
+    );
   }
 }
 
