@@ -97,22 +97,63 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
       initialIndex: _methods
           .indexWhere((m) => m.$1 == (_form['method'] ?? 'FIRST_COME')));
   bool _touched = false;
+
+  /// 선착순·랜덤의 값을 아직 받은 적이 없는 새 추첨.
+  late final bool _fresh =
+      !_editing && (_form.isEmpty || GiveawayFormScreen.isLadder(_form));
+
+  /// 새 추첨의 선착순은 2명·10점, 랜덤은 1명·0점으로 시작합니다(사용자 결정 2026-12-30, 웹과 같음).
+  /// 직접 고친 칸은 여기서 빠져 탭을 바꿔도 남습니다.
+  late final _starting = {
+    if (_fresh) ...{
+      _winners: (first: '2', random: '1'),
+      _cost: (first: _firstComeCost, random: '0'),
+    }
+  };
+
+  String get _firstComeCost {
+    final max = widget.limits['maxCost'];
+    return '${max is int && max < 10 ? max : 10}';
+  }
+
+  /// 고치지 않은 칸을 고른 탭의 처음 값으로.
+  void _startTab() {
+    if (_ladder) return;
+    final starts = {..._starting};
+    for (final MapEntry(key: field, value: start) in starts.entries) {
+      field.text = _method == 'RANDOM' ? start.random : start.first;
+    }
+    _starting.addAll(starts);
+  }
+
   late final _startsAt = _field('startsAt');
-  late final _endsAt = _field('endsAt');
+
+  /// 새 추첨은 다음 정각부터 1주일 뒤에 끝납니다(웹과 같음).
+  late final _endsAt = _field('endsAt', _form.isEmpty ? _inAWeek() : '');
+
+  static String _inAWeek() {
+    final now = DateTime.now();
+    return DateTimeField.format(
+        DateTime(now.year, now.month, now.day + 7, now.hour + 1));
+  }
 
   /// 인원은 사다리와 나머지가 따로 갖습니다(한도와 처음 값이 다름).
-  late final _winners = _people(false, '1');
+  late final _winners = _people(false, _fresh ? '2' : '1');
   late final _lanes = _people(true, '5');
-  late final _cost = _field('costPoints', '0');
+  late final _cost = _fresh
+      ? TextEditingController(text: _firstComeCost)
+      : _field('costPoints', '0');
   late final _results = _field('ladderResults');
+
+  /// 신청 조건. 새 추첨은 이 값으로 채워 열고(사용자 결정 2026-12-30, 웹과 같음), 있던 것은 그 값 그대로입니다.
   late final _conditions = {
-    for (final name in [
-      'minJoinDays',
-      'minPoints',
-      'minArticles',
-      'minComments'
+    for (final (name, start) in [
+      ('minJoinDays', '7'),
+      ('minPoints', '1'),
+      ('minArticles', '1'),
+      ('minComments', '1'),
     ])
-      name: _field(name),
+      name: _field(name, _form.isEmpty ? start : ''),
   };
 
   TextEditingController _field(String name, [String start = '']) =>
@@ -145,9 +186,20 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     ]) {
       field.addListener(_touch);
     }
+    for (final field in [..._starting.keys]) {
+      var text = field.text;
+      // 커서만 옮긴 것은 고친 것이 아닙니다.
+      field.addListener(() {
+        if (field.text != text) _starting.remove(field);
+        text = field.text;
+      });
+    }
     _tabs.addListener(() {
       if (_tabs.indexIsChanging) {
-        setState(_touch);
+        setState(() {
+          _touch();
+          _startTab();
+        });
       }
     });
   }
