@@ -68,15 +68,10 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
 
   Future<void> _send(String action) async {
     final choosing = action == 'apply' && _ladder != null;
-    if (choosing && _lane == null) {
-      toast(context, '빈 번호를 골라 주세요.');
-      return;
-    }
     final lane = choosing ? '?lane=$_lane' : '';
     if (action == 'apply' &&
         _cost > 0 &&
-        !await confirm(
-            context,
+        !await confirm(context,
             '추첨에 신청할까요? 당첨되면 $_cost점${_loserFee > 0 ? ', 안 되면 $_loserFee점' : ''}이 빠집니다.',
             action: '신청')) {
       return;
@@ -127,8 +122,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
             '${_giveaway['winners'] ?? 0}명   신청 ${_giveaway['applicants'] ?? 0}명'
             '${_giveaway['endsAt'] == null ? '' : '   마감 ${_giveaway['endsAt']}'}',
             style: small),
-        if (_cost > 0) Text(
-              '당첨 시 $_cost점 차감${_loserFee > 0 ? ', 미당첨 시 $_loserFee점' : ''}',
+        if (_cost > 0)
+          Text('당첨 시 $_cost점 차감${_loserFee > 0 ? ', 미당첨 시 $_loserFee점' : ''}',
               style: small),
         for (final condition in (_giveaway['conditions'] as List?) ?? const [])
           Text('$condition', style: small),
@@ -168,8 +163,14 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
                   child: const Text('추첨 취소')),
             if (_giveaway['canApply'] == true)
               FilledButton(
-                  onPressed: _busy ? null : () => _send('apply'),
-                  child: Text(_lane == null ? '신청' : '${_lane! + 1}번으로 신청'))
+                  onPressed: _busy || (ladder != null && _lane == null)
+                      ? null
+                      : () => _send('apply'),
+                  child: Text(ladder == null
+                      ? '신청'
+                      : _lane == null
+                          ? '자리를 고르세요'
+                          : '${_lane! + 1}번으로 신청'))
             else if (_giveaway['canWithdraw'] == true)
               OutlinedButton(
                   onPressed: _busy ? null : () => _send('withdraw'),

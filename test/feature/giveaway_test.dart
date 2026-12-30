@@ -139,9 +139,8 @@ void main() {
     expect(find.text('커피'), findsOneWidget);
     expect(find.text('?'), findsOneWidget);
 
-    await tester.tap(find.text('신청'));
+    await tester.tap(find.text('자리를 고르세요'));
     await tester.pump();
-    expect(find.text('빈 번호를 골라 주세요.'), findsOneWidget);
     expect(sent, isEmpty);
 
     // 찬 자리는 고를 수 없습니다.
@@ -176,7 +175,7 @@ void main() {
       {'lane': 0, 'name': '다온', 'mine': false}
     ];
     await show(tester, taken);
-    expect(find.text('신청'), findsOneWidget, reason: '차지된 자리는 고른 것에서 빠짐');
+    expect(find.text('자리를 고르세요'), findsOneWidget, reason: '차지된 자리는 고른 것에서 빠짐');
   });
 
   testWidgets('취소한 추첨은 상자를 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
