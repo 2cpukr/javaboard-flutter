@@ -97,20 +97,51 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
       initialIndex: _methods
           .indexWhere((m) => m.$1 == (_form['method'] ?? 'FIRST_COME')));
   bool _touched = false;
+
+  /// 선착순·랜덤의 값을 아직 받은 적이 없는 새 추첨.
+  late final bool _fresh =
+      !_editing && (_form.isEmpty || GiveawayFormScreen.isLadder(_form));
+
+  /// 새 추첨의 선착순은 2명·10점, 랜덤은 1명·0점으로 시작합니다(사용자 결정 2026-12-30, 웹과 같음).
+  /// 직접 고친 칸은 여기서 빠져 탭을 바꿔도 남습니다.
+  late final _starting = {
+    if (_fresh) ...{
+      _winners: (first: '2', random: '1'),
+      _cost: (first: _firstComeCost, random: '0'),
+    }
+  };
+
+  String get _firstComeCost {
+    final max = widget.limits['maxCost'];
+    return '${max is int && max < 10 ? max : 10}';
+  }
+
+  /// 고치지 않은 칸을 고른 탭의 처음 값으로.
+  void _startTab() {
+    if (_ladder) return;
+    final starts = {..._starting};
+    for (final MapEntry(key: field, value: start) in starts.entries) {
+      field.text = _method == 'RANDOM' ? start.random : start.first;
+    }
+    _starting.addAll(starts);
+  }
+
   late final _startsAt = _field('startsAt');
   late final _endsAt = _field('endsAt');
 
   /// 인원은 사다리와 나머지가 따로 갖습니다(한도와 처음 값이 다름).
-  late final _winners = _people(false, '1');
+  late final _winners = _people(false, _fresh ? '2' : '1');
   late final _lanes = _people(true, '5');
-  late final _cost = _field('costPoints', '0');
+  late final _cost = _fresh
+      ? TextEditingController(text: _firstComeCost)
+      : _field('costPoints', '0');
   late final _results = _field('ladderResults');
 
   /// 신청 조건. 새 추첨은 이 값으로 채워 열고(사용자 결정 2026-12-30, 웹과 같음), 있던 것은 그 값 그대로입니다.
   late final _conditions = {
     for (final (name, start) in [
       ('minJoinDays', '7'),
-      ('minPoints', '0'),
+      ('minPoints', '1'),
       ('minArticles', '1'),
       ('minComments', '1'),
     ])
@@ -147,9 +178,20 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     ]) {
       field.addListener(_touch);
     }
+    for (final field in [..._starting.keys]) {
+      var text = field.text;
+      // 커서만 옮긴 것은 고친 것이 아닙니다.
+      field.addListener(() {
+        if (field.text != text) _starting.remove(field);
+        text = field.text;
+      });
+    }
     _tabs.addListener(() {
       if (_tabs.indexIsChanging) {
-        setState(_touch);
+        setState(() {
+          _touch();
+          _startTab();
+        });
       }
     });
   }
@@ -193,9 +235,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     if (_endsAt.text.isEmpty) throw FormProblem('끝나는 일시를 골라 주세요.');
     final conditions = {
       for (final entry in _conditions.entries)
-        // 0은 조건이 아닙니다.
-        if (int.tryParse(entry.value.text) case final n? when n > 0)
-          entry.key: n,
+        if (int.tryParse(entry.value.text) case final n?) entry.key: n,
     };
     if (conditions.isEmpty) throw FormProblem('신청 조건을 하나 이상 넣어 주세요.');
     final body = {
@@ -374,7 +414,7 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
               note: '올린 추첨은 수정할 수 없게 된 뒤에도 취소할 수 있습니다. '
                   '${_ladder ? '신청한 사람의 닉네임은 고른 자리에 바로 보이고, 결과는 사다리를 탄 뒤에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
                   '내가 차단한 회원은 신청할 수 없습니다. '
-                  '신청 조건은 하나 이상 넣고, 빈 칸이나 0은 조건이 아닙니다.'),
+                  '신청 조건은 하나 이상 넣고, 빈 칸은 조건이 아닙니다.'),
         ]),
       ],
     );
