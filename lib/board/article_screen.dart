@@ -43,6 +43,7 @@ import 'reward_mark.dart';
 import 'row_finder.dart';
 import 'skin_panel.dart';
 import 'vote_buttons.dart';
+import 'word_box.dart';
 import 'write_wait.dart';
 import 'written_at.dart';
 
@@ -812,33 +813,23 @@ class _ArticleScreenState extends State<ArticleScreen> {
             .firstOrNull;
   }
 
-  /// 글 아래의 한 줄(웹과 같음): 왼쪽에 추천, 오른쪽 끝에 이 글에 할 수 있는 것의 아이콘. 자리가 모자라면 아이콘이
-  /// 다음 줄로 내려갑니다.
+  /// 글 아래의 한 줄(웹과 같음): 왼쪽에 추천, 오른쪽 끝에 이 글에 할 수 있는 것을 네모 칸의 이름으로([WordBox]). 자리가
+  /// 모자라면 다음 줄로 내려갑니다.
   Widget _postEnd(ArticleDetail article) {
-    final actions = <(String, IconData, VoidCallback)>[
-      if (article.mine) ('삭제', Icons.delete_outline, _deleteArticle),
+    final actions = <(String, VoidCallback)>[
+      if (article.mine) ('삭제', _deleteArticle),
       if (article.mine && article.canCloseComments)
-        article.commentsClosed == null
-            ? ('댓글 닫기', Icons.comments_disabled_outlined, _turnComments)
-            : ('댓글 열기', Icons.comment_outlined, _turnComments),
+        (article.commentsClosed == null ? '댓글 닫기' : '댓글 열기', _turnComments),
       if (article.mine && article.secretAsk != null)
-        article.secret
-            ? ('비밀글 해제', Icons.lock_open_outlined, () => _turnSecret(article))
-            : ('비밀글로', Icons.lock_outline, () => _turnSecret(article)),
+        (article.secret ? '비밀글 해제' : '비밀글로', () => _turnSecret(article)),
       if (!article.mine && _canReport)
         (
           '신고',
-          Icons.flag_outlined,
           () => showReportDialog(context, widget.session.api, '$_path/report')
         ),
-      // 답글은 댓글이 아니라 글이라, 댓글의 ↳가 아닌 종이에 더하기(웹과 같음).
       if (article.canReply && (_board?.canReply ?? false))
-        (
-          '답글',
-          Icons.note_add_outlined,
-          () => _write(replyTo: article.id),
-        ),
-      if (article.mine) ('수정', Icons.edit_outlined, _editArticle),
+        ('답글', () => _write(replyTo: article.id)),
+      if (article.mine) ('수정', _editArticle),
     ];
     if (article.votes == null && actions.isEmpty) {
       return const SizedBox(height: 8);
@@ -858,14 +849,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                   mine: article.mine)
             else
               const SizedBox.shrink(),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (name, icon, press) in actions)
-                IconButton(
-                    tooltip: name,
-                    iconSize: 22,
-                    color: faintTextColor(context),
-                    icon: Icon(icon),
-                    onPressed: press),
+            Wrap(alignment: WrapAlignment.end, children: [
+              for (final (name, press) in actions) WordBox(name, onTap: press),
             ]),
           ],
         ),

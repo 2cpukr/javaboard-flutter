@@ -10,6 +10,7 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/message/message_write_screen.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 쓰기 제한: 다 쓴 뒤가 아니라 쓰기 전에 까닭과 언제부터인지 알립니다.
 void main() {
@@ -62,7 +63,7 @@ void main() {
     await article(tester, wait(600000));
     expect(told, findsOneWidget);
     expect(box, findsNothing);
-    await tester.tap(find.byTooltip('답글').first);
+    await tester.tap(wordBox('댓글').first);
     await tester.pumpAndSettle();
     expect(told, findsNWidgets(2));
     expect(box, findsNothing);

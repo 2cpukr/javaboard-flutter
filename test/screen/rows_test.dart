@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:javaboard_app/board/word_box.dart';
 import 'package:javaboard_app/board/skin_panel.dart';
 import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
@@ -13,6 +14,7 @@ import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 목록의 줄 높이와 맨 위 줄의 색, 회원가입 칸 밑의 글.
 void main() {
@@ -282,7 +284,7 @@ void main() {
   }
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('글 아래 줄: 추천과 아이콘 다섯이 작은 폰에서도 넘치지 않고 오른쪽 끝에 맞는다(글자 $scale배)',
+    testWidgets('글 아래 줄: 추천과 이름 칸 다섯이 작은 폰에서도 넘치지 않고 오른쪽 끝에 맞는다(글자 $scale배)',
         (tester) async {
       phone(tester, size: const Size(320, 1200), textScale: scale);
       final session = await sessionWith({
@@ -317,17 +319,40 @@ void main() {
       });
       await show(tester,
           ArticleScreen(session: session, boardCode: 'free', articleId: 7));
-      final icons = [
+      final boxes = [
         for (final name in ['삭제', '댓글 닫기', '비밀글로', '답글', '수정'])
-          tester.getRect(find.byTooltip(name))
+          tester.getRect(wordBox(name))
       ];
-      expect(icons.map((r) => r.top).toSet(), hasLength(1), reason: '한 줄');
-      expect(icons.last.right, greaterThan(296), reason: '오른쪽 끝');
-      expect(icons.first.top,
+      expect(boxes.map((r) => r.top).toSet(), hasLength(1), reason: '한 줄');
+      expect(boxes.last.right, greaterThan(296), reason: '오른쪽 끝');
+      expect(boxes.first.top,
           greaterThan(tester.getRect(find.text('본문입니다')).bottom));
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('네모 칸 버튼: 이름이 보이고 손가락 하나만큼 크며 낭독기가 한 번 읽는다', (tester) async {
+    final handle = tester.ensureSemantics();
+    phone(tester, size: const Size(320, 600), textScale: 2);
+    var pressed = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Wrap(children: [
+      for (final name in ['수정', '댓글 닫기', '비밀글로', '비밀글 해제'])
+        WordBox(name, onTap: () => pressed++),
+      WordBox('댓글', low: true, onTap: () => pressed++),
+    ]))));
+    expect(find.text('댓글\n닫기'), findsOneWidget);
+    expect(find.text('비밀\n글로'), findsOneWidget);
+    for (final name in ['수정', '댓글 닫기', '비밀글로', '비밀글 해제', '댓글']) {
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+      await tester.tap(wordBox(name));
+    }
+    expect(pressed, 5);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
 
   testWidgets('글과 추첨은 점선으로만 나뉜다', (tester) async {
     phone(tester, size: const Size(360, 1200));

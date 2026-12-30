@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:javaboard_app/board/word_box.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/main.dart' as app;
 
@@ -79,11 +80,11 @@ void main() {
     await tester.tapOn(find.byTooltip('게시판'));
     await tester.tapOn(find.text('앱 시험 게시판'));
     await tester.tapOn(_listed(title));
-    await tester.tapOn(find.byTooltip('수정'), scroll: true);
+    await tester.tapOn(_box('수정'), scroll: true);
     await tester.type('내용', '고쳐 쓴 본문입니다.');
-    await tester.tapOn(find.text('수정'));
+    await tester.tapOn(find.widgetWithText(FilledButton, '수정'));
     await tester.see(find.text('고쳐 쓴 본문입니다.'));
-    await tester.tapOn(find.byTooltip('삭제'), scroll: true);
+    await tester.tapOn(_box('삭제'), scroll: true);
     await tester.tapOn(find.widgetWithText(FilledButton, '삭제'));
     await tester.see(find.byTooltip('글쓰기'));
     await tester.gone(_listed(title));
@@ -108,6 +109,11 @@ void main() {
     await tester.see(find.textContaining('$title 편집기', findRichText: true));
   });
 }
+
+/// 글 아래의 네모 칸 버튼.
+Finder _box(String name) =>
+    find.byWidgetPredicate((w) => w is WordBox && w.word == name,
+        description: '버튼 "$name"');
 
 /// 목록의 글 제목. 뒤에 댓글 수가 붙고 글자 사이에 보이지 않는 글자가 있어 `find.text`로는 못 찾습니다.
 Finder _listed(String title) => find.byWidgetPredicate(

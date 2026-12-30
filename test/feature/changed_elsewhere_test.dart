@@ -19,6 +19,7 @@ import 'package:javaboard_app/member/my_activity_screen.dart';
 import 'package:javaboard_app/poll/poll_form_screen.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 서버에 저장된 값을 고치는(PUT) 곳과, 앱에 남은 옛 값이 PC에서 그사이 저장한 것을 되돌리지 않는 까닭.
 const _savers = {
@@ -210,11 +211,11 @@ void main() {
               session: await signIn(), boardCode: 'free', articleId: 7));
     }
 
-    Future<void> edit(WidgetTester tester) => tap(tester, find.byTooltip('수정'));
+    Future<void> edit(WidgetTester tester) => tap(tester, wordBox('수정'));
 
     Future<void> editComment(WidgetTester tester) async {
       await tap(tester, find.byTooltip('댓글 메뉴'));
-      await tap(tester, find.text('수정'));
+      await tap(tester, find.widgetWithText(PopupMenuItem<String>, '수정'));
     }
 
     testWidgets('글 수정은 PC에서 그사이 고친 글로 열린다', (tester) async {
@@ -495,7 +496,7 @@ void main() {
         {required int id}) async {
       server['PUT /api/v1/boards/free/articles/$id'] = null;
       await through(tester, list, address, row, () async {
-        await tap(tester, find.byTooltip('수정'));
+        await tap(tester, wordBox('수정'));
         await tester.enterText(find.byType(TextField).first, '새 제목');
         await tap(tester, find.widgetWithText(FilledButton, '수정'));
       });
@@ -592,7 +593,7 @@ void main() {
           '/api/v1/me/comments',
           '옛 댓글', () async {
         await tap(tester, find.byTooltip('댓글 메뉴'));
-        await tap(tester, find.text('수정'));
+        await tap(tester, find.widgetWithText(PopupMenuItem<String>, '수정'));
         await tester.enterText(find.byType(TextField), '새 댓글');
         await tester.pump();
         await tap(
