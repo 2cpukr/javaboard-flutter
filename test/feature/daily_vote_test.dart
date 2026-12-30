@@ -150,6 +150,9 @@ void main() {
     expect(find.text('수정'), findsOneWidget);
     expect(find.text('삭제'), findsOneWidget);
     expect(find.text('신고'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('신고')).dy,
+        tester.getTopLeft(find.text('파란하늘')).dy,
+        reason: '올린 회원과 한 줄');
     expect(tester.takeException(), isNull);
   });
 

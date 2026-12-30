@@ -131,10 +131,14 @@ class VoteLine extends StatelessWidget {
           onTap: act,
           child: InkWell(
             onTap: act,
-            child: Container(
+            child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              alignment: Alignment.topCenter,
-              child: Text(word, style: faint),
+              child: Align(
+                alignment: Alignment.topCenter,
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(word, style: faint),
+              ),
             ),
           ),
         ),
