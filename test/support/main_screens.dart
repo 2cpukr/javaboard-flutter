@@ -4,6 +4,7 @@ import 'package:javaboard_app/auth/register_screen.dart';
 import 'package:javaboard_app/auth/social_link_screen.dart';
 import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/article_screen.dart';
+import 'package:javaboard_app/board/my_boards_screen.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -75,6 +76,7 @@ final mainScreens = <String, Widget Function(Session)>{
             'cancelDate': '2027-01-24'
           }
         })),
+  '내 게시판': (s) => MyBoardsScreen(session: s),
   '내 활동': (s) => MyActivityScreen(session: s, initial: 2),
   '자기소개·아이콘': (s) => BioScreen(api: s.api, nickname: FakeServer.longNickname),
   '로그인 기록': (s) => SignInHistoryScreen(api: s.api),

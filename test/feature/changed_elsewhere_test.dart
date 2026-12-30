@@ -24,6 +24,7 @@ import '../support/fake_server.dart';
 const _savers = {
   'board/article_list_screen.dart': '한 줄을 다시 받아 엶',
   'board/article_screen.dart': '댓글을 다시 받아 엶. 스크랩은 누른 것만 보냄',
+  'board/favorite_boards.dart': '누른 별 하나만 보냄. 순서는 서버가 지금 있는 게시판끼리만 바꿈',
   'board/skin_panel.dart': '고른 거래 상태 하나만 보냄',
   'board/vote_buttons.dart': '누른 추천 하나만 보냄',
   'editor/article_write_screen.dart': '글 화면이 글을 다시 받아 엶',

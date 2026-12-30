@@ -24,7 +24,6 @@ import '../widgets/write_icon.dart';
 import 'article_models.dart';
 import 'article_screen.dart';
 import 'board_models.dart';
-import 'favorite_boards.dart';
 import 'feed_row.dart';
 import 'gallery_card.dart';
 import 'inquiry_screen.dart';
@@ -40,7 +39,8 @@ class ArticleListScreen extends StatefulWidget {
       required this.session,
       required this.board,
       this.author,
-      this.write = false});
+      this.write = false,
+      this.renewed});
 
   final Session session;
   final BoardItem board;
@@ -51,11 +51,20 @@ class ArticleListScreen extends StatefulWidget {
   /// 열자마자 글쓰기 화면을 엽니다(첫 화면의 글쓰기 버튼에서 게시판을 고른 때).
   final bool write;
 
+  /// 첫 화면의 한 탭으로 둘 때: 울리면 처음부터 다시 받습니다. 위의 이름 줄과 아래 메뉴는 첫 화면의 것을 씁니다.
+  final Listenable? renewed;
+
   @override
   State<ArticleListScreen> createState() => _ArticleListScreenState();
 }
 
-class _ArticleListScreenState extends State<ArticleListScreen> {
+class _ArticleListScreenState extends State<ArticleListScreen>
+    with AutomaticKeepAliveClientMixin {
+  /// 첫 화면의 다른 탭을 보고 와도 보던 자리에.
+  @override
+  bool get wantKeepAlive => _tab;
+  bool get _tab => widget.renewed != null;
+
   final _rows = <ArticleRow>[];
 
   /// 이 목록 위에 붙는 공지의 글 번호(숨긴 것도). 다시 받는 동안에는 그대로 둡니다.
@@ -192,6 +201,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     widget.session.addListener(_loadInfo);
     widget.session.hiddenNotices.addListener(_noticesChanged);
     widget.session.edited.addListener(_edited);
+    widget.renewed?.addListener(_refresh);
   }
 
   void _noticesChanged() => setState(() {});
@@ -203,6 +213,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     widget.session.removeListener(_loadInfo);
     widget.session.hiddenNotices.removeListener(_noticesChanged);
     widget.session.edited.removeListener(_edited);
+    widget.renewed?.removeListener(_refresh);
     _search.dispose();
     _line.dispose();
     _pulled.dispose();
@@ -583,9 +594,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                 icon: Icon(on ? Icons.star : Icons.star_border,
                     color: on ? colors.primary : null),
                 onPressed: () async {
-                  if (!await favorites.toggle(widget.board) &&
-                      context.mounted) {
-                    toast(context, '내 게시판은 ${FavoriteBoards.max}개까지 넣을 수 있어요.');
+                  final refusal = await favorites.toggle(widget.board);
+                  if (refusal != null && context.mounted) {
+                    toast(context, refusal);
                   }
                 },
               );
@@ -609,6 +620,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final hidden = widget.session.hiddenNotices;
     final rows = [
       for (final row in _rows)
@@ -622,30 +634,33 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final columns = (MediaQuery.sizeOf(context).width ~/ 190).clamp(2, 4);
     final lines = tiles.length + (posts.length / columns).ceil();
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Text(widget.author == null
-            ? widget.board.name
-            : '${widget.author!.name}님의 글'),
-        actionsPadding: const EdgeInsets.only(right: 4),
-        actions: [
-          // 아이콘 사이를 좁혀, 폭이 360인 폰에서도 게시판 이름이 잘리지 않게 합니다.
-          for (final icon in _icons(context))
-            Align(widthFactor: 40 / kMinInteractiveDimension, child: icon),
-        ],
-        bottom: !_searching
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(SearchRow.height),
-                child: SearchRow(
-                  controller: _search,
-                  onFind: _find,
-                  fields: _fields,
-                  field: _field,
-                  onField: (field) => setState(() => _field = field),
-                ),
-              ),
-      ),
+      appBar: _tab
+          ? null
+          : AppBar(
+              titleSpacing: 0,
+              title: Text(widget.author == null
+                  ? widget.board.name
+                  : '${widget.author!.name}님의 글'),
+              actionsPadding: const EdgeInsets.only(right: 4),
+              actions: [
+                // 아이콘 사이를 좁혀, 폭이 360인 폰에서도 게시판 이름이 잘리지 않게 합니다.
+                for (final icon in _icons(context))
+                  Align(
+                      widthFactor: 40 / kMinInteractiveDimension, child: icon),
+              ],
+              bottom: !_searching
+                  ? null
+                  : PreferredSize(
+                      preferredSize: const Size.fromHeight(SearchRow.height),
+                      child: SearchRow(
+                        controller: _search,
+                        onFind: _find,
+                        fields: _fields,
+                        field: _field,
+                        onField: (field) => setState(() => _field = field),
+                      ),
+                    ),
+            ),
       bottomNavigationBar: widget.session.signedIn &&
               _info.canWriteLine &&
               widget.author == null
@@ -677,7 +692,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                     ]),
                   ),
                 )
-          : ShellBar(session: widget.session),
+          : _tab
+              ? null
+              : ShellBar(session: widget.session),
       body: RefreshIndicator(
         onRefresh: () {
           _pulled.value++;

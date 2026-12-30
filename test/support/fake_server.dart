@@ -148,6 +148,12 @@ class FakeServer {
   /// 주면 답을 이 일이 끝난 뒤에 보냅니다(느린 서버).
   Future<void> Function(http.Request req)? wait;
 
+  /// 별로 고른 내 게시판.
+  static const myBoards = [
+    {'code': 'free', 'name': '자유게시판'},
+    {'code': 'hw', 'name': '서버와 네트워크 장비 이야기 게시판'},
+  ];
+
   static const boards = [
     {
       'groupName': '커뮤니티',
@@ -447,6 +453,8 @@ class FakeServer {
           'nav': {'current': 1, 'total': 1},
           'unread': 1,
         });
+      case '/api/v1/me/boards':
+        return json(myBoards);
       case '/api/v1/me/profile':
         return json({
           'profile': {'nickname': longNickname},

@@ -21,8 +21,20 @@ class Session extends ChangeNotifier {
   /// 이 기기에서 읽은 글(로그인과 상관없이 기기에만 있음).
   final reads = ReadPosts();
 
-  /// 이 기기의 내 게시판(별, 로그인과 상관없이 기기에만 있음).
-  late final favorites = FavoriteBoards()..load();
+  /// 내 게시판(별). 로그인하면 계정의 것, 아니면 이 기기의 것.
+  late final favorites = _favorites();
+
+  FavoriteBoards _favorites() {
+    final boards = FavoriteBoards(api);
+    void follow() {
+      // 저장된 로그인을 확인하는 동안에는 기다립니다.
+      if (signedIn || !remembered) boards.follow(signedIn: signedIn);
+    }
+
+    addListener(follow);
+    follow();
+    return boards;
+  }
 
   /// 이 기기에서 숨긴 공지(로그인과 상관없이 기기에만 있음).
   late final hiddenNotices = HiddenNotices()..load();

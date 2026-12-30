@@ -17,7 +17,7 @@ void main() {
   testWidgets('로그아웃하면 바로 지우고, 다시 켜도 회원이 보던 글이 나오지 않는다', (tester) async {
     final phone = await kept(tester);
     final session = await phone.open(FakeServer(title: '회원 글'));
-    expect(phone.mine, ['home']);
+    expect(phone.mine, unorderedEquals(['home', 'myBoards']));
     await phone.close();
     await session.logout();
     expect(phone.mine, isEmpty);
