@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../auth/email_awaited.dart';
 import '../auth/session.dart';
+import '../board/my_boards_screen.dart';
 import '../notification/notification_settings_screen.dart';
 import '../point/points_screen.dart';
 import '../point/rankings_screen.dart';
@@ -117,6 +118,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                     Icons.article_outlined,
                     '내 글·댓글·스크랩',
                     (_) => MyActivityScreen(session: session)
+                  ),
+                  (
+                    Icons.star_border,
+                    '내 게시판',
+                    (_) => MyBoardsScreen(session: session)
                   ),
                   (
                     Icons.toll_outlined,

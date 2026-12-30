@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../auth/session.dart';
-import '../board/article_models.dart';
 import '../board/board_models.dart';
 import 'slot_banners.dart';
 
@@ -22,7 +21,9 @@ class HomeData {
   /// 첫 화면 글. 불러오지 못했으면 null(다른 칸은 그대로 보이게).
   late Future<HomePosts?> home;
   late Future<List<BoardGroup>> boards;
-  late final favorites = FavoritePosts(session);
+
+  /// 첫 화면 글을 새로 받을 때 울립니다(내 게시판 탭의 글도 새로 받게).
+  final renewed = ValueNotifier(0);
 
   /// 첫 화면 위의 배너. 글과 함께 묻습니다.
   late final banners = SlotBanners(session, 'HOME_TOP', keep: true);
@@ -82,7 +83,8 @@ class HomeData {
   /// 다시 불러옵니다. 첫 화면 글이 오면 끝납니다.
   Future<void> reload() {
     session.restartIfFailed();
-    favorites.forget();
+    renewed.value++;
+    unawaited(session.favorites.renew());
     home = _whole(_home());
     // 게시판 탭을 열기 전에는 실패를 볼 곳이 없습니다(열면 그때 보임).
     boards = _boards()..ignore();
@@ -110,14 +112,13 @@ class HomeData {
     _renewing = false;
     if (fresh == null || home != asked) return false;
     posts.renew(fresh);
-    favorites.forget();
+    renewed.value++;
     return true;
   }
 
   /// 이 앱에서 방금 고친 글의 제목을 받아 둔 글에서도 바꿉니다.
   Future<void> renewEdited() async {
     session.edited.renewJson((await home)?.articles ?? const []);
-    await favorites.renewEdited();
   }
 
   Future<HomePosts?> _home() async {
@@ -278,56 +279,5 @@ class RecentPosts extends ChangeNotifier {
   Future<void> retry() {
     _failed = false;
     return more();
-  }
-}
-
-/// "내 게시판" 탭의 글: 별을 누른 게시판들의 첫 쪽을 모아 새 글부터(글 번호는 사이트 전체에서 늘어남).
-class FavoritePosts {
-  FavoritePosts(this._session);
-
-  /// 한 번에 보이는 글 수.
-  static const _shown = 30;
-
-  final Session _session;
-  late Future<List<(BoardItem, ArticleRow)>> _rows;
-  String? _boards;
-
-  /// 별을 누른 게시판이 그대로면 받아 둔 것을, 달라졌으면 다시 받아 줍니다.
-  Future<List<(BoardItem, ArticleRow)>> get rows {
-    final boards = _session.favorites.boards.map((b) => b.code).join(',');
-    if (boards != _boards) {
-      _boards = boards;
-      _rows = _load();
-    }
-    return _rows;
-  }
-
-  /// 다음에 볼 때 다시 받게 합니다.
-  void forget() => _boards = null;
-
-  /// 이 앱에서 방금 고친 글의 제목을 받아 둔 글에서도 바꿉니다.
-  Future<void> renewEdited() async {
-    if (_boards == null) return;
-    _session.edited.renew((await _rows).map((row) => row.$2));
-  }
-
-  Future<List<(BoardItem, ArticleRow)>> _load() async {
-    final pages = await Future.wait([
-      for (final board in _session.favorites.boards)
-        _session.api
-            .get('/api/v1/boards/${board.code}/articles')
-            .then((json) => [
-                  for (final r in ((json as Map)['rows'] as List?) ?? const [])
-                    (
-                      board,
-                      ArticleRow.from(r as Map<String, dynamic>,
-                          notice: r['notice'] == true)
-                    )
-                ])
-            .catchError((_) => <(BoardItem, ArticleRow)>[]),
-    ]);
-    final all = pages.expand((rows) => rows).toList()
-      ..sort((a, b) => b.$2.id.compareTo(a.$2.id));
-    return all.take(_shown).toList();
   }
 }

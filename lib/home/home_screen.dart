@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../auth/session.dart';
 import '../board/article_list_screen.dart';
-import '../board/article_models.dart';
 import '../board/board_models.dart';
 import '../board/feed_row.dart';
 import '../board/search_screen.dart';
@@ -16,7 +15,7 @@ import 'home_data.dart';
 import 'read_only_note.dart';
 import 'site_banners.dart';
 
-/// 첫 화면(홈 탭): 배너, 인기·최근·내 게시판 탭으로 나눈 글 목록.
+/// 첫 화면(홈 탭): 배너, 인기·최근과 별을 누른 게시판 탭으로 나눈 글 목록.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -71,72 +70,94 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
-      body: FutureBuilder<HomePosts?>(
-        future: data.home,
-        builder: (context, snap) {
-          final home = snap.data;
-          // 다시 받는 동안에는 보던 글을 그대로 둡니다.
-          if (home == null && snap.connectionState != ConnectionState.done) {
-            return const _Waiting();
-          }
-          final popular = home?.popular ?? const [];
-          final tabs = <(String, Widget)>[
-            if (popular.isNotEmpty) ('인기', _Feed(session, popular, onReload)),
-            (
-              '최근',
-              home == null
-                  ? _Failed(onReload)
-                  : _RecentFeed(session, home.recent, onReload)
-            ),
-            ('내 게시판', _FavoriteFeed(session, data.favorites, onShowBoards)),
-          ];
-          final tabBar = TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [for (final tab in tabs) Tab(text: tab.$1)],
-          );
-          return DefaultTabController(
-            key: ValueKey(tabs.length),
-            length: tabs.length,
-            child: NestedScrollView(
-              headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ListenableBuilder(
-                          listenable: session,
-                          builder: (context, _) => session.readOnly
-                              ? ReadOnlyNote(session.readOnlyReason)
-                              : const SizedBox.shrink(),
-                        ),
-                        SiteBanners(
+      body: ListenableBuilder(
+          listenable: session.favorites,
+          builder: (context, _) => FutureBuilder<HomePosts?>(
+                future: data.home,
+                builder: (context, snap) {
+                  final boards = session.favorites.boards;
+                  final home = snap.data;
+                  // 다시 받는 동안에는 보던 글을 그대로 둡니다.
+                  if (home == null &&
+                      snap.connectionState != ConnectionState.done) {
+                    return const _Waiting();
+                  }
+                  final popular = home?.popular ?? const [];
+                  final tabs = <(String, Widget)>[
+                    if (popular.isNotEmpty)
+                      ('인기', _Feed(session, popular, onReload)),
+                    (
+                      '최근',
+                      home == null
+                          ? _Failed(onReload)
+                          : _RecentFeed(session, home.recent, onReload)
+                    ),
+                    // 별을 누른 게시판이 저마다 한 탭입니다(휴대폰 웹의 이름 줄과 같음).
+                    for (final board in boards)
+                      (
+                        board.name,
+                        ArticleListScreen(
+                            key: PageStorageKey(board.code),
                             session: session,
-                            slot: 'HOME_TOP',
-                            banners: data.banners,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4)),
-                      ]),
-                ),
-                // 목록이 탭 줄 뒤로 들어가지 않게 탭 줄만큼 비우고 시작합니다.
-                // (한 탭을 내린 채 다른 탭을 열면 첫 글이 가려졌습니다.)
-                SliverOverlapAbsorber(
-                  handle:
-                      NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-                  sliver: SliverPersistentHeader(
-                    pinned: true,
-                    delegate:
-                        _TabsHeader(tabBar, theme.scaffoldBackgroundColor),
-                  ),
-                ),
-              ],
-              body: Padding(
-                padding: EdgeInsets.only(top: tabBar.preferredSize.height),
-                child: TabBarView(children: [for (final tab in tabs) tab.$2]),
-              ),
-            ),
-          );
-        },
-      ),
+                            board: board,
+                            renewed: data.renewed)
+                      ),
+                    if (boards.isEmpty) ('내 게시판', _NoBoards(onShowBoards)),
+                  ];
+                  final tabBar = TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    tabs: [for (final tab in tabs) Tab(text: tab.$1)],
+                  );
+                  return DefaultTabController(
+                    key: ValueKey([
+                      popular.isNotEmpty,
+                      for (final board in boards) board.code
+                    ].join(' ')),
+                    length: tabs.length,
+                    child: NestedScrollView(
+                      headerSliverBuilder: (context, _) => [
+                        SliverToBoxAdapter(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ListenableBuilder(
+                                  listenable: session,
+                                  builder: (context, _) => session.readOnly
+                                      ? ReadOnlyNote(session.readOnlyReason)
+                                      : const SizedBox.shrink(),
+                                ),
+                                SiteBanners(
+                                    session: session,
+                                    slot: 'HOME_TOP',
+                                    banners: data.banners,
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 4)),
+                              ]),
+                        ),
+                        // 목록이 탭 줄 뒤로 들어가지 않게 탭 줄만큼 비우고 시작합니다.
+                        // (한 탭을 내린 채 다른 탭을 열면 첫 글이 가려졌습니다.)
+                        SliverOverlapAbsorber(
+                          handle:
+                              NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                  context),
+                          sliver: SliverPersistentHeader(
+                            pinned: true,
+                            delegate: _TabsHeader(
+                                tabBar, theme.scaffoldBackgroundColor),
+                          ),
+                        ),
+                      ],
+                      body: Padding(
+                        padding:
+                            EdgeInsets.only(top: tabBar.preferredSize.height),
+                        child: TabBarView(
+                            children: [for (final tab in tabs) tab.$2]),
+                      ),
+                    ),
+                  );
+                },
+              )),
     );
   }
 
@@ -421,74 +442,23 @@ class _Failed extends StatelessWidget {
       );
 }
 
-/// 내 게시판 탭: 별을 누른 게시판들의 새 글.
-class _FavoriteFeed extends StatefulWidget {
-  const _FavoriteFeed(this.session, this.posts, this.onShowBoards);
+/// 별을 누른 게시판이 없을 때의 "내 게시판" 탭.
+class _NoBoards extends StatelessWidget {
+  const _NoBoards(this.onShowBoards);
 
-  final Session session;
-  final FavoritePosts posts;
   final VoidCallback onShowBoards;
 
   @override
-  State<_FavoriteFeed> createState() => _FavoriteFeedState();
-}
-
-class _FavoriteFeedState extends State<_FavoriteFeed> {
-  Future<void> _reload() {
-    widget.posts.forget();
-    setState(() {});
-    return widget.posts.rows;
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-      listenable: widget.session.favorites,
-      builder: (context, _) => widget.session.favorites.boards.isEmpty
-          ? _noBoards(context)
-          : RefreshIndicator(
-              onRefresh: _reload,
-              child: FutureBuilder<List<(BoardItem, ArticleRow)>>(
-                future: widget.posts.rows,
-                builder: (context, snap) => !snap.hasData
-                    ? const Center(child: CircularProgressIndicator())
-                    : _list(snap.data!),
-              ),
-            ));
-
-  Widget _noBoards(BuildContext context) => ListView(children: [
+  Widget build(BuildContext context) => ListView(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(32, 40, 32, 12),
-          child: WordText(
-              '자주 보는 게시판을 열고 오른쪽 위 ☆을 누르면 그 게시판의 새 글을 여기에 모아 보여 드려요.',
+          child: WordText('자주 보는 게시판을 열고 오른쪽 위 ☆을 누르면 그 게시판이 여기에 나와요.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium),
         ),
         Center(
           child: OutlinedButton(
-              onPressed: widget.onShowBoards, child: const Text('게시판 보기')),
+              onPressed: onShowBoards, child: const Text('게시판 보기')),
         ),
       ]);
-
-  Widget _list(List<(BoardItem, ArticleRow)> rows) => ListView.builder(
-        key: const PageStorageKey('내 게시판'),
-        padding: const EdgeInsets.only(bottom: _Feed._gap),
-        itemCount: rows.length,
-        itemBuilder: (context, i) {
-          final (board, row) = rows[i];
-          return FeedRow(
-            session: widget.session,
-            boardCode: board.code,
-            boardName: board.name,
-            article: {
-              'id': row.id,
-              'title': row.title,
-              'author': row.author.name,
-              'date': row.date,
-              'comments': row.comments,
-              'secret': row.secret,
-              'notice': row.notice,
-            },
-          );
-        },
-      );
 }

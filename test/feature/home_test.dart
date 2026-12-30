@@ -117,12 +117,18 @@ Future<http.Response> _homeServer(http.Request req) async {
     case '/api/v1/boards/hw/articles':
       return json({
         'rows': [
-          {'id': 7, 'title': '즐겨찾기 글 7', 'author': '가', 'date': '어제'},
-          {'id': 8, 'title': '즐겨찾기 글 8', 'author': '나', 'date': '07:00'}
+          {'id': 7, 'title': '하드웨어 글 7', 'author': '가', 'date': '어제'},
+          {'id': 8, 'title': '하드웨어 글 8', 'author': '나', 'date': '07:00'}
         ],
         'page': 1,
         'totalPages': 1
       });
+    case '/api/v1/me/boards':
+      return json([]);
+    case '/api/v1/me/boards/hw':
+      return json([
+        {'code': 'hw', 'name': '하드웨어'}
+      ]);
     case '/api/v1/me/unread':
       return json({'notifications': 0, 'messages': 0});
   }
@@ -165,11 +171,10 @@ void main() {
     expect(log, contains('GET /api/v1/boards/hw/articles/6'));
   });
 
-  testWidgets('게시판 탭: 바로가기와 두 칸의 게시판 이름, 목록에서 별을 누르면 내 게시판 탭에 모인다',
+  testWidgets('게시판 탭: 바로가기와 두 칸의 게시판 이름, 목록에서 별을 누르면 첫 화면의 탭이 된다',
       (tester) async {
     phone(tester, size: const Size(800, 4000));
-    final store = MemoryValue();
-    FavoriteBoards.store = store;
+    FavoriteBoards.store = MemoryValue();
     final log = <String>[];
     final session = await loggedSession(log, _homeServer,
         info: {'attendance': true, 'miniGames': false});
@@ -179,7 +184,7 @@ void main() {
 
     await tester.tap(find.text('내 게시판'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('☆을 누르면 그 게시판의 새 글을'), findsOneWidget);
+    expect(find.textContaining('☆을 누르면 그 게시판이'), findsOneWidget);
 
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
@@ -195,19 +200,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('내 게시판에 넣기'));
     await tester.pumpAndSettle();
-    expect(store.value, contains('"code":"hw"'));
+    expect(log, contains('PUT /api/v1/me/boards/hw'));
     expect(find.byTooltip('내 게시판에서 빼기'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('홈'));
     await tester.pumpAndSettle();
-    expect(log, contains('GET /api/v1/boards/hw/articles'));
-    expect(findTitle('즐겨찾기 글 8'), findsOneWidget);
-    expect(findTitle('즐겨찾기 글 7'), findsOneWidget);
-    // 새 글(번호가 큰 글)이 위에.
-    expect(tester.getTopLeft(findTitle('즐겨찾기 글 8')).dy,
-        lessThan(tester.getTopLeft(findTitle('즐겨찾기 글 7')).dy));
+    expect(find.widgetWithText(Tab, '내 게시판'), findsNothing);
+    await tester.tap(find.widgetWithText(Tab, '하드웨어'));
+    await tester.pumpAndSettle();
+    expect(findTitle('하드웨어 글 8'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing, reason: '제목 줄 없이 글만');
   });
 
   testWidgets('로그인하지 않으면 알림·쪽지·마이페이지 탭은 로그인 안내', (tester) async {

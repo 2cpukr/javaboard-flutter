@@ -364,7 +364,7 @@ void main() {
             .renderObject<RenderParagraph>(find.text('자유게시판'))
             .didExceedMaxLines,
         isFalse);
-    expect(icons(['내 게시판에 넣기', '검색', '글쓰기']), [256, 296, 336]);
+    expect(icons(['내 게시판에서 빼기', '검색', '글쓰기']), [256, 296, 336]);
     whole();
     await tester.tap(find.byTooltip('검색'));
     await tester.pumpAndSettle();

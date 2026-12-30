@@ -37,6 +37,13 @@ class KeptAnswers {
     } catch (_) {}
   }
 
+  /// [name]으로 둔 답만 지웁니다.
+  Future<void> drop(String name) async {
+    try {
+      await _files.delete(name);
+    } catch (_) {}
+  }
+
   Future<void> forget() async {
     try {
       await _files.clear();
