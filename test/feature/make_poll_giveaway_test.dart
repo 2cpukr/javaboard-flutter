@@ -325,7 +325,7 @@ void main() {
                 api: api,
                 articlePath: '/a/7',
                 giveaway: const {'winners': 1, 'canCancel': true},
-                onGone: () => gone++))));
+                onReload: () => gone++))));
     await tester.tap(find.text('추첨 취소'));
     await tester.pumpAndSettle();
     expect(sent, isEmpty, reason: '먼저 묻는다');

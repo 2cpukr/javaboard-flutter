@@ -781,7 +781,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               articlePath: _path,
                               giveaway: article.giveaway!,
                               onEdit: _editGiveaway,
-                              onGone: _load),
+                              onReload: _load),
                           const SizedBox(height: 16),
                         ],
                         if (article.votes != null) ...[
