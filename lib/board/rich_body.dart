@@ -215,6 +215,7 @@ class RichBody extends StatelessWidget {
     if (summaries.of(href) case final summary? when _alone(link)) {
       return LinkWithSummary(summary,
           style: style,
+          onOpen: summaries.onOpen,
           onRemove: summaries.onRemove == null
               ? null
               : () => summaries.onRemove!(summary));
