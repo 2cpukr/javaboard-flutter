@@ -47,7 +47,7 @@ class NumberedSeat extends StatelessWidget {
                   ? colors.primaryContainer
                   : name != null
                       ? colors.surfaceContainerHighest
-                      : colors.surface,
+                      : null,
           border: Border.all(
               color: mine || choose != null
                   ? colors.primary

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:javaboard_app/giveaway/canceled_stamp.dart';
+import 'package:javaboard_app/giveaway/giveaway_stamp.dart';
 import 'package:javaboard_app/giveaway/giveaway_panel.dart';
 import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -95,6 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent, ['/a/7/giveaway/apply']);
     expect(find.text('신청 취소'), findsOneWidget);
+    expect(find.text('신청 완료!'), findsOneWidget);
   });
 
   Map<String, dynamic> firstCome(int winners, List<String> names) => {
@@ -232,20 +233,20 @@ void main() {
 
   testWidgets('취소한 추첨은 상자를 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
     await show(tester, ladder(drawn: false, state: 'CANCELED'));
-    expect(find.byType(CanceledStamp), findsOneWidget);
+    expect(find.byType(GiveawayStamp), findsOneWidget);
     for (final kept in ['가람', '나무', '커피']) {
       expect(find.text(kept), findsOneWidget);
     }
     expect(find.text('?'), findsNothing);
     expect(find.byType(OutlinedButton), findsNothing);
     expect(
-        (tester.getCenter(find.byType(CanceledStamp)).dy -
+        (tester.getCenter(find.byType(GiveawayStamp)).dy -
                 tester.getCenter(find.byKey(const ValueKey('cover'))).dy)
             .abs(),
         lessThan(2),
         reason: '도장은 가린 자리 한가운데');
     expect(
-        (tester.getCenter(find.byType(CanceledStamp)).dx -
+        (tester.getCenter(find.byType(GiveawayStamp)).dx -
                 tester.getCenter(find.byKey(const ValueKey('cover'))).dx)
             .abs(),
         lessThan(2));
@@ -258,8 +259,8 @@ void main() {
       'state': 'CANCELED',
       'canWithdraw': false
     });
-    expect(find.byType(CanceledStamp), findsOneWidget);
-    expect(find.text('추첨에 신청했습니다.'), findsNothing);
+    expect(find.byType(GiveawayStamp), findsOneWidget);
+    expect(find.text('신청 완료!'), findsNothing, reason: '취소 도장만');
   });
 
   testWidgets('사다리: 추첨 전에는 자리와 결과만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
