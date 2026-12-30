@@ -232,7 +232,6 @@ class _LadderBoardState extends State<LadderBoard>
           margin: const EdgeInsets.only(top: 8),
           width: LadderBoard.widthIn(room.maxWidth, lanes),
           decoration: BoxDecoration(
-            color: colors.surface,
             border: Border.all(color: colors.outlineVariant),
             borderRadius: BorderRadius.circular(8),
           ),
