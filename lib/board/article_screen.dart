@@ -774,17 +774,6 @@ class _ArticleScreenState extends State<ArticleScreen> {
                                             fontWeight: FontWeight.w600)),
                             ]),
                           ),
-                        SkinPanel(
-                            api: widget.session.api,
-                            articlePath: _path,
-                            skin: article.skin,
-                            manage: article.manage,
-                            onChanged: _load,
-                            onRelist: () => openRelist(context, widget.session,
-                                boardCode: widget.boardCode,
-                                boardName: _boardItem.name,
-                                articleId: article.id),
-                            onOpen: (id) => _openArticle(id)),
                         if (article.giveaway != null) ...[
                           const GiveawayLine(),
                           GiveawayPanel(
@@ -799,7 +788,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
                           VoteButtons(
                               api: widget.session.api,
                               articlePath: _path,
-                              votes: article.votes!),
+                              votes: article.votes!,
+                              mine: article.mine),
                           const SizedBox(height: 16),
                         ],
                         if (article.signature.isNotEmpty) ...[
@@ -982,6 +972,17 @@ class _ArticleScreenState extends State<ArticleScreen> {
           height: signedIn ? 14 : 28,
           color: theme.colorScheme.surfaceContainerHigh),
       if (article.heldAd case final held?) HeldAdBox(held, onNotAd: _notAd),
+      SkinPanel(
+          api: widget.session.api,
+          articlePath: _path,
+          skin: article.skin,
+          manage: article.manage,
+          onChanged: _load,
+          onRelist: () => openRelist(context, widget.session,
+              boardCode: widget.boardCode,
+              boardName: _boardItem.name,
+              articleId: article.id),
+          onOpen: (id) => _openArticle(id)),
       // 투표는 놓치지 않게 본문보다 먼저(웹과 같음).
       if (article.poll != null) ...[
         PollPanel(

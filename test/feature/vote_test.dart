@@ -106,4 +106,16 @@ void main() {
     await tester.pump();
     expect(sent, 0);
   });
+
+  testWidgets('내 글이면 버튼 없이 수를 글자로만 보임', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: VoteButtons(
+                api: ApiClient(baseUrl: 'http://server'),
+                articlePath: '/api/v1/boards/free/articles/7',
+                votes: ArticleVotes.from(_votes(up: 3, canVote: false)),
+                mine: true))));
+    expect(find.text('추천 3   비추천 0'), findsOneWidget);
+    expect(find.byTooltip('추천'), findsNothing);
+  });
 }

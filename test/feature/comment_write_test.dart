@@ -106,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('답글').at(1));
     await tester.pumpAndSettle();
-    expect(find.text('회원2님에게 답글'), findsOneWidget);
+    expect(find.text('회원2님에게 댓글'), findsOneWidget);
     expect(find.text('쓰던 말'), findsOneWidget);
     expect(tester.widget<TextField>(box).focusNode!.hasFocus, isTrue);
 
@@ -153,14 +153,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     final to = tester
-        .widgetList<Text>(find.textContaining('님에게 답글'))
+        .widgetList<Text>(find.textContaining('님에게 댓글'))
         .single
         .data!
         .replaceAll(RegExp(r'\D'), '');
     final about = find.text('댓글 내용 $to').hitTestable();
     expect(about, findsOneWidget);
     expect(tester.getBottomLeft(about).dy,
-        lessThan(tester.getTopLeft(find.text('회원$to님에게 답글')).dy));
+        lessThan(tester.getTopLeft(find.text('회원$to님에게 댓글')).dy));
     await tester.pump(const Duration(seconds: 3));
   });
 

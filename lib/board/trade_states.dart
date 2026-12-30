@@ -28,7 +28,7 @@ class TradeStates extends StatelessWidget {
           onTap: now ? null : () => onPick(status),
           child: Container(
             constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             alignment: Alignment.center,
             decoration: BoxDecoration(
                 color: now ? colors.primary : null,
