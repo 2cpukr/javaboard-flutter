@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// 서버가 그린 사다리(추첨의 `ladder`): 줄 수, 가로대, 신청한 사람과 결과.
+import '../widgets/faint_color.dart';
+
+/// 서버의 사다리(추첨의 `ladder`): 차지한 시작 자리와 결과, 추첨 뒤에는 가로대와 사람마다의 결과.
 class Ladder {
   Ladder({
     required this.results,
     required this.rows,
     required this.rungs,
     required this.entries,
+    this.seats = const {},
     this.drawn = true,
   });
 
@@ -25,6 +28,11 @@ class Ladder {
           for (final lane in (json['lanes'] as List?) ?? const [])
             LadderEntry.from(lane as Map<String, dynamic>)
         ],
+        seats: {
+          for (final seat in (json['seats'] as List?) ?? const [])
+            ((seat as Map)['lane'] as num).toInt():
+                seat['mine'] == true ? '나' : '${seat['name']}'
+        },
       );
 
   /// 맨 아래 결과들(왼쪽부터). 결과 수가 줄 수입니다.
@@ -37,8 +45,16 @@ class Ladder {
   final Set<(int, int)> rungs;
   final List<LadderEntry> entries;
 
-  /// 추첨이 끝나 사다리가 그려졌는지. 그 전에는 [results]만 있습니다.
+  /// 신청한 회원이 고른 시작 자리와 닉네임(내 자리는 "나"). 여기 없는 자리는 비어 있습니다.
+  final Map<int, String> seats;
+
+  /// 추첨이 끝나 가로대가 있는지. 그 전에는 [seats]와 [results]만 있습니다.
   final bool drawn;
+
+  String? seatOf(int? lane) => seats[lane];
+
+  /// "꽝"인 결과.
+  bool misses(int result) => results[result] == '꽝';
 
   String resultOf(LadderEntry entry) =>
       results.elementAtOrNull(entry.result) ?? '';
@@ -84,12 +100,24 @@ class LadderEntry {
   final bool mine;
 }
 
-/// 사다리 그림과 결과 목록(웹 `site-ui/ladder.js`와 같음). 처음에 한 사람씩 내려가는 길을 보이고,
+/// 사다리: 위에 시작 자리, 아래에 결과(웹 `fragments/giveaway`와 같음). 신청하는 동안에는 가운데를 가리고 빈 자리를
+/// 눌러 고릅니다([onChoose]). 추첨 뒤에는 처음에 한 사람씩 내려가는 길을 보이고,
 /// 이름을 누르면 그 사람의 길만 다시 보입니다. 결과는 서버가 정한 것이고 여기서는 그리기만 합니다.
 class LadderBoard extends StatefulWidget {
-  const LadderBoard(this.ladder, {super.key});
+  const LadderBoard(this.ladder,
+      {super.key, this.covered = true, this.chosen, this.onChoose});
+
+  /// 추첨 전에 가리는 가운데의 높이와, 사다리 상자 맨 아래에서의 거리.
+  static const coverHeight = 104.0, coverBottom = 60.0;
 
   final Ladder ladder;
+
+  /// 가린 자리에 물음표를 보일지(취소한 추첨에서는 그 자리에 도장).
+  final bool covered;
+  final int? chosen;
+
+  /// 빈 자리를 누를 때. 신청할 수 없으면 null.
+  final ValueChanged<int>? onChoose;
 
   @override
   State<LadderBoard> createState() => _LadderBoardState();
@@ -109,8 +137,9 @@ class _LadderBoardState extends State<LadderBoard>
     Color(0xffea580c),
     Color(0xff0284c7),
   ];
-  static const _minGap = 64.0, _maxGap = 110.0;
-  static const _step = 20.0, _top = 28.0, _side = 36.0;
+  static const _minGap = 56.0, _maxGap = 110.0;
+  static const _step = 20.0, _seat = 58.0, _top = _seat + 2;
+  static const _prize = 28.0, _open = 140.0;
 
   late final _walk = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 900));
@@ -176,10 +205,8 @@ class _LadderBoardState extends State<LadderBoard>
     final colors = theme.colorScheme;
     final lanes = _ladder.results.length;
     final mine = _ladder.entries.where((entry) => entry.mine).firstOrNull;
-    final names = {
-      for (final entry in _ladder.entries) entry.lane: entry.name,
-    };
-    final height = _top + (_ladder.rows + 1) * _step + 28;
+    final lines = _ladder.drawn ? (_ladder.rows + 1) * _step : _open;
+    final height = _top + lines + 4 + _prize;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         margin: const EdgeInsets.only(top: 8),
@@ -189,18 +216,18 @@ class _LadderBoardState extends State<LadderBoard>
           border: Border.all(color: colors.outlineVariant),
           borderRadius: BorderRadius.circular(8),
         ),
-        // 결과는 아래 목록이 글자로 읽어 줍니다.
+        // 추첨 뒤의 결과는 아래 목록이 글자로 읽어 줍니다.
         child: ExcludeSemantics(
+          excluding: _ladder.drawn,
           child: LayoutBuilder(builder: (context, box) {
             // 줄이 적으면 폭에 맞춰 벌리고, 많으면 옆으로 밉니다.
-            final gap = ((box.maxWidth - 16 - _side * 2) / (lanes - 1))
-                .clamp(_minGap, _maxGap);
+            final gap = ((box.maxWidth - 16) / lanes).clamp(_minGap, _maxGap);
             return Center(
                 child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.all(8),
               child: SizedBox(
-                width: _side * 2 + (lanes - 1) * gap,
+                width: lanes * gap,
                 height: height,
                 child: Stack(children: [
                   Positioned.fill(
@@ -211,6 +238,7 @@ class _LadderBoardState extends State<LadderBoard>
                           ladder: _ladder,
                           gap: gap,
                           lines: colors.outlineVariant,
+                          bottom: _top + lines,
                           done: {..._done},
                           walking: _walking,
                           progress: _walk.value,
@@ -219,16 +247,31 @@ class _LadderBoardState extends State<LadderBoard>
                     ),
                   ),
                   for (var lane = 0; lane < lanes; lane++) ...[
-                    _label(names[lane] ?? '-', lane, gap, 0,
-                        theme.textTheme.bodySmall),
-                    _label(
-                        _ladder.results[lane],
-                        lane,
-                        gap,
-                        height - 22,
-                        theme.textTheme.bodySmall
-                            ?.copyWith(fontWeight: FontWeight.w600)),
+                    _at(lane, gap, 0, _seat, _start(lane)),
+                    _at(lane, gap, height - _prize, _prize, _result(lane)),
                   ],
+                  if (!_ladder.drawn)
+                    Positioned(
+                      left: 4,
+                      right: 4,
+                      top: _top + (_open - LadderBoard.coverHeight) / 2,
+                      height: LadderBoard.coverHeight,
+                      child: DecoratedBox(
+                        key: const ValueKey('cover'),
+                        decoration: BoxDecoration(
+                            color: colors.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(6)),
+                        child: widget.covered
+                            ? ExcludeSemantics(
+                                child: Center(
+                                    child: Text('?',
+                                        textScaler: TextScaler.noScaling,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(
+                                                color: faintColor(context)))))
+                            : null,
+                      ),
+                    ),
                 ]),
               ),
             ));
@@ -242,8 +285,10 @@ class _LadderBoardState extends State<LadderBoard>
               style: TextStyle(
                   color: colors.primary, fontWeight: FontWeight.w600)),
         ),
-      const SizedBox(height: 4),
-      if (_ladder.entries.isEmpty)
+      if (_ladder.drawn) const SizedBox(height: 4),
+      if (!_ladder.drawn)
+        const SizedBox.shrink()
+      else if (_ladder.entries.isEmpty)
         Text('신청한 회원이 없습니다.', style: theme.textTheme.bodySmall)
       else
         Wrap(spacing: 8, children: [
@@ -262,20 +307,109 @@ class _LadderBoardState extends State<LadderBoard>
     ]);
   }
 
-  /// 줄 위(닉네임)·아래(결과)의 글자 하나. 길면 줄입니다.
-  Widget _label(
-          String text, int lane, double gap, double top, TextStyle? style) =>
+  /// [lane]번 줄 가운데에 놓기.
+  Widget _at(int lane, double gap, double top, double height, Widget child) =>
       Positioned(
-        left: _side + lane * gap - gap / 2 + 2,
-        top: top,
-        width: gap - 4,
-        child: Text(text,
+          left: lane * gap + 2,
+          top: top,
+          width: gap - 4,
+          height: height,
+          child: child);
+
+  /// 줄 위의 시작 자리: 닉네임과 번호. 빈 자리는 고를 수 있으면 누를 수 있습니다.
+  Widget _start(int lane) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final name = _ladder.seatOf(lane);
+    final mine = name == '나';
+    final chosen = widget.chosen == lane;
+    final choose = name == null ? widget.onChoose : null;
+    final seat = Column(children: [
+      SizedBox(
+        height: 18,
+        child: Text(name ?? '',
             maxLines: 1,
             textScaler: TextScaler.noScaling,
-            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
-            style: style),
-      );
+            style: theme.textTheme.bodySmall?.copyWith(
+                color: mine ? colors.primary : null,
+                fontWeight: mine ? FontWeight.w700 : null)),
+      ),
+      Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: mine
+              ? colors.primary
+              : chosen
+                  ? colors.primaryContainer
+                  : name != null
+                      ? colors.surfaceContainerHighest
+                      : colors.surface,
+          border: Border.all(
+              color: mine || choose != null
+                  ? colors.primary
+                  : colors.outlineVariant,
+              width: chosen ? 3 : 2),
+        ),
+        child: Text('${lane + 1}',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: mine
+                    ? colors.onPrimary
+                    : chosen
+                        ? colors.onPrimaryContainer
+                        : choose != null
+                            ? colors.primary
+                            : colors.onSurfaceVariant)),
+      ),
+    ]);
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '${lane + 1}번 자리${name == null ? '' : ', $name'}',
+      inMutuallyExclusiveGroup: choose != null ? true : null,
+      checked: choose != null ? chosen : null,
+      onTap: choose == null ? null : () => choose(lane),
+      child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: choose == null ? null : () => choose(lane),
+          child: seat),
+    );
+  }
+
+  /// 줄 아래의 결과. "꽝"은 흐리고 상품은 노랗습니다.
+  Widget _result(int lane) {
+    final theme = Theme.of(context);
+    final miss = _ladder.misses(lane);
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: miss
+            ? theme.colorScheme.surfaceContainerHighest
+            : dark
+                ? const Color(0xff5c3d0a)
+                : const Color(0xfffef3c7),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(_ladder.results[lane],
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+              color: miss
+                  ? theme.colorScheme.onSurfaceVariant
+                  : dark
+                      ? const Color(0xfffde68a)
+                      : const Color(0xff92400e),
+              fontWeight: miss ? null : FontWeight.w600)),
+    );
+  }
 }
 
 class _LadderPainter extends CustomPainter {
@@ -283,6 +417,7 @@ class _LadderPainter extends CustomPainter {
     required this.ladder,
     required this.gap,
     required this.lines,
+    required this.bottom,
     required this.done,
     required this.walking,
     required this.progress,
@@ -293,11 +428,14 @@ class _LadderPainter extends CustomPainter {
   /// 줄 사이.
   final double gap;
   final Color lines;
+
+  /// 줄이 끝나는 높이.
+  final double bottom;
   final Set<int> done;
   final int? walking;
   final double progress;
 
-  double _x(int lane) => _LadderBoardState._side + lane * gap;
+  double _x(int lane) => (lane + .5) * gap;
   static double _y(int row) =>
       _LadderBoardState._top + (row + 1) * _LadderBoardState._step;
 
@@ -308,8 +446,7 @@ class _LadderPainter extends CustomPainter {
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
     for (var lane = 0; lane < ladder.results.length; lane++) {
-      canvas.drawLine(
-          Offset(_x(lane), _y(-1)), Offset(_x(lane), _y(ladder.rows)), line);
+      canvas.drawLine(Offset(_x(lane), _y(-1)), Offset(_x(lane), bottom), line);
     }
     for (final (row, lane) in ladder.rungs) {
       canvas.drawLine(

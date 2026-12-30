@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:javaboard_app/giveaway/canceled_stamp.dart';
 import 'package:javaboard_app/giveaway/giveaway_panel.dart';
 import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -22,10 +23,17 @@ Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
 
 void main() {
   final sent = <String>[];
+  var refuse = false;
+  var reloads = 0;
   final api = ApiClient(
       baseUrl: 'http://server',
       client: MockClient((req) async {
-        sent.add(req.url.path);
+        sent.add(
+            '${req.url.path}${req.url.hasQuery ? '?${req.url.query}' : ''}');
+        if (refuse) {
+          return http.Response.bytes(
+              utf8.encode(jsonEncode({'detail': '다른 회원이 먼저 고른 자리입니다.'})), 400);
+        }
         return http.Response.bytes(
             utf8.encode(jsonEncode({
               'message': '추첨에 신청했습니다.',
@@ -37,10 +45,18 @@ void main() {
   Future<void> show(WidgetTester tester, Map<String, dynamic> giveaway) =>
       tester.pumpWidget(MaterialApp(
           home: Scaffold(
-              body: GiveawayPanel(
-                  api: api, articlePath: '/a/7', giveaway: giveaway))));
+              body: SingleChildScrollView(
+                  child: GiveawayPanel(
+                      api: api,
+                      articlePath: '/a/7',
+                      giveaway: giveaway,
+                      onReload: () => reloads++)))));
 
-  setUp(sent.clear);
+  setUp(() {
+    sent.clear();
+    refuse = false;
+    reloads = 0;
+  });
 
   testWidgets('당첨될 때와 안 될 때 빠지는 포인트를 웹과 같은 말로 알리고 묻는다', (tester) async {
     await show(tester, _giveaway());
@@ -64,9 +80,10 @@ void main() {
     expect(find.textContaining('신청 9명'), findsOneWidget);
   });
 
-  Map<String, dynamic> ladder({bool drawn = true}) => {
+  Map<String, dynamic> ladder({bool drawn = true, String state = 'OPEN'}) => {
         ..._giveaway(applied: true),
-        'canWithdraw': !drawn,
+        'state': drawn ? 'DRAWN' : state,
+        'canWithdraw': !drawn && state == 'OPEN',
         'methodLabel': '사다리',
         'ladder': {
           'results': ['커피', '꽝', '도넛'],
@@ -78,8 +95,27 @@ void main() {
               {'lane': 2, 'result': 0, 'name': '나무'},
             ]
           ],
+          'seats': [
+            {'lane': 0, 'name': '가람', 'mine': true},
+            {'lane': 2, 'name': '나무', 'mine': false},
+          ],
         },
       };
+
+  /// 아직 신청하지 않은 회원이 보는 사다리: 3번만 찼습니다.
+  Map<String, dynamic> freeLadder() {
+    final giveaway = ladder(drawn: false);
+    (giveaway['ladder'] as Map)['seats'] = [
+      {'lane': 2, 'name': '나무', 'mine': false}
+    ];
+    return {
+      ...giveaway,
+      'costPoints': 0,
+      'applied': false,
+      'canApply': true,
+      'canWithdraw': false
+    };
+  }
 
   test('사다리: 가로대를 만날 때마다 건너가고, 닿은 곳이 서버가 정한 결과와 같다', () {
     final drawn = Ladder.from(ladder()['ladder'] as Map<String, dynamic>);
@@ -89,11 +125,81 @@ void main() {
     }
   });
 
-  testWidgets('사다리: 추첨 전에는 결과 칸만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
+  testWidgets('사다리: 빈 시작 자리를 골라 그 번호로 신청한다', (tester) async {
+    await show(tester, freeLadder());
+    expect(find.text('나무'), findsOneWidget);
+    expect(find.text('커피'), findsOneWidget);
+    expect(find.text('?'), findsOneWidget);
+
+    await tester.tap(find.text('신청'));
+    await tester.pump();
+    expect(find.text('빈 번호를 골라 주세요.'), findsOneWidget);
+    expect(sent, isEmpty);
+
+    // 찬 자리는 고를 수 없습니다.
+    await tester.tap(find.text('3'));
+    await tester.pump();
+    expect(find.text('3번으로 신청'), findsNothing);
+
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    expect(
+        tester.getSemantics(find.bySemanticsLabel('2번 자리')),
+        isSemantics(
+            isChecked: true,
+            isInMutuallyExclusiveGroup: true,
+            hasTapAction: true));
+    await tester.tap(find.text('2번으로 신청'));
+    await tester.pumpAndSettle();
+    expect(sent, ['/a/7/giveaway/apply?lane=1']);
+  });
+
+  testWidgets('사다리: 고른 자리를 다른 회원이 먼저 차지했으면 알리고 다시 받는다', (tester) async {
+    refuse = true;
+    await show(tester, freeLadder());
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    await tester.tap(find.text('1번으로 신청'));
+    await tester.pumpAndSettle();
+    expect(reloads, 1);
+
+    final taken = freeLadder();
+    (taken['ladder'] as Map)['seats'] = [
+      {'lane': 0, 'name': '다온', 'mine': false}
+    ];
+    await show(tester, taken);
+    expect(find.text('신청'), findsOneWidget, reason: '차지된 자리는 고른 것에서 빠짐');
+  });
+
+  testWidgets('취소한 추첨은 상자를 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
+    await show(tester, ladder(drawn: false, state: 'CANCELED'));
+    expect(find.byType(CanceledStamp), findsOneWidget);
+    for (final kept in ['나', '나무', '커피']) {
+      expect(find.text(kept), findsOneWidget);
+    }
+    expect(find.text('?'), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
+    expect(
+        (tester.getCenter(find.byType(CanceledStamp)).dy -
+                tester.getCenter(find.byKey(const ValueKey('cover'))).dy)
+            .abs(),
+        lessThan(2),
+        reason: '도장은 가린 자리 한가운데');
+
+    await show(tester, {
+      ..._giveaway(applied: true),
+      'state': 'CANCELED',
+      'canWithdraw': false
+    });
+    expect(find.byType(CanceledStamp), findsOneWidget);
+    expect(find.text('추첨에 신청했습니다.'), findsNothing);
+  });
+
+  testWidgets('사다리: 추첨 전에는 자리와 결과만, 뒤에는 사다리와 사람마다의 결과', (tester) async {
     await show(tester, ladder(drawn: false));
-    expect(find.text('결과: 커피, 꽝, 도넛'), findsOneWidget);
-    expect(find.text('추첨에 신청했습니다.'), findsOneWidget);
-    expect(find.byType(LadderBoard), findsNothing);
+    expect(find.text('나'), findsOneWidget);
+    expect(find.text('신청 취소'), findsOneWidget);
+    expect(find.textContaining('내 결과'), findsNothing);
 
     await show(tester, ladder());
     await tester.pumpAndSettle();
