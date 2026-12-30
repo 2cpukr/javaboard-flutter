@@ -135,8 +135,8 @@ void main() {
 
   testWidgets('사다리를 넣는다: 인원보다 적게 적으면 나머지는 꽝, 값만 돌려주고 보내지 않는다', (tester) async {
     answers['GET /b/giveaway/limits'] = () => json(limits);
-    final done = await open(tester,
-        (context) => GiveawayFormScreen.fill(context, api, '/b'));
+    final done = await open(
+        tester, (context) => GiveawayFormScreen.fill(context, api, '/b'));
     expect(find.text('추첨 넣기'), findsOneWidget);
     await tester.tap(find.text('사다리'));
     await tester.pumpAndSettle();
@@ -153,7 +153,7 @@ void main() {
     final results = find.byType(TextField).at(1);
     await tester.enterText(results, '커피\n\n 치킨 ');
     await tester.pump();
-    expect(find.text('5명이 나눠 갖는 결과: 커피, 치킨, 꽝 3개'), findsOneWidget);
+    expect(find.textContaining('보다 많습니다.'), findsNothing);
     await tester.enterText(find.byType(TextField).first, '11');
     await refused('인원은 2~10명입니다.');
     await tester.enterText(results, '커피\n치킨\n도넛');
@@ -162,7 +162,11 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '4');
     setTime(tester, '끝나는 일시', '2030-01-02T18:30');
     await refused('신청 조건을 하나 이상 넣어 주세요.');
-    await tester.enterText(find.widgetWithText(TextField, '가입한 지 며칠 이상'), '30');
+    await tester.enterText(
+        find.descendant(
+            of: find.bySemanticsLabel('가입한 지 며칠 이상'),
+            matching: find.byType(TextField)),
+        '30');
     await tester.tap(find.text('넣기'));
     await tester.pumpAndSettle();
     expect(done(), {
@@ -196,14 +200,20 @@ void main() {
     final done = await open(tester,
         (context) => GiveawayFormScreen.edit(context, api, '/b', '/a/7'));
     expect(find.text('추첨 수정'), findsOneWidget);
+    // 설명은 물음표를 눌러야 보입니다.
+    expect(find.textContaining('10%를 내고'), findsNothing);
+    await tester.tap(find.byTooltip('차감 포인트 설명'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('10%를 내고'), findsOneWidget);
+    await tester.tap(find.byTooltip('차감 포인트 설명'));
+    await tester.pumpAndSettle();
     // 사다리 탭에는 사다리의 칸만, 돌아오면 전의 값 그대로.
     await tester.tap(find.text('사다리'));
     await tester.pumpAndSettle();
     expect(find.text('결과', findRichText: true), findsWidgets);
-    expect(find.textContaining('10%를 내고'), findsNothing);
+    expect(find.byTooltip('차감 포인트 설명'), findsNothing);
     expect(find.widgetWithText(TextField, '5'), findsOneWidget);
-    await tester.tap(find.text('무작위'));
+    await tester.tap(find.text('랜덤'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, '3'), '4');
     await tester.tap(find.text('수정'));

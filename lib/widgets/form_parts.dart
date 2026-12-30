@@ -178,12 +178,16 @@ class DateTimeField extends StatelessWidget {
     this.required = false,
     this.help,
     this.onChanged,
+    this.empty,
   });
 
   final TextEditingController controller;
   final String label;
   final bool required;
   final String? help;
+
+  /// 이름이 칸 앞에 따로 있는 줄에서: 칸 안에는 이름이 없고, 비었을 때 이 말이 흐리게 보입니다.
+  final String? empty;
   final VoidCallback? onChanged;
 
   static String _two(int n) => '$n'.padLeft(2, '0');
@@ -223,7 +227,14 @@ class DateTimeField extends StatelessWidget {
           child: InputDecorator(
             isEmpty: value.text.isEmpty,
             decoration: InputDecoration(
-              label: required ? RequiredLabel(label) : Text(label),
+              label: empty != null
+                  ? null
+                  : required
+                      ? RequiredLabel(label)
+                      : Text(label),
+              hintText: empty,
+              isDense: empty != null,
+              border: empty != null ? const OutlineInputBorder() : null,
               helperText: help,
               helperMaxLines: 3,
               suffixIcon: required || value.text.isEmpty

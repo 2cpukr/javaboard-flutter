@@ -205,8 +205,7 @@ void main() {
             skipOffstage: false))
         .controller
         .text = '2030-01-02T18:30';
-    final days =
-        find.widgetWithText(TextField, '가입한 지 며칠 이상', skipOffstage: false);
+    final days = find.byType(TextField).at(2);
     await tester.ensureVisible(days);
     await tester.enterText(days, '1');
     await tester.tap(find.text('넣기'));

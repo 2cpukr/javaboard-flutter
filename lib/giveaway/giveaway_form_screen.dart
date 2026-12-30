@@ -19,7 +19,7 @@ List<String> _lines(String results) => [
     ];
 
 /// 추첨 넣기·수정(웹의 같은 창과 같은 칸). 방식을 탭으로 고르고 그 방식의 칸만 보입니다(사용자 결정
-/// 2026-12-29). 새것은 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과
+/// 2026-12-29). 이름은 칸 앞에 두고 긴 설명은 물음표 안에 넣어 한눈에 보입니다(사용자 결정 2026-12-30). 새것은 글을 쓸 때만 넣습니다: 여기서는 값만 돌려주고, 글과
 /// 함께 보냅니다. 올린 것은 신청한 회원이 없고 사이트가 정한 시간 안일 때만 고칩니다: 저장하고 서버의 답(`message`,
 /// `state`)을 돌려줍니다.
 class GiveawayFormScreen extends StatefulWidget {
@@ -61,10 +61,7 @@ class GiveawayFormScreen extends StatefulWidget {
     return _open(
         context,
         GiveawayFormScreen(
-            api: api,
-            limits: limits,
-            articlePath: articlePath,
-            form: form));
+            api: api, limits: limits, articlePath: articlePath, form: form));
   }
 
   /// 쓰고 있는 글에 넣을 값을 받습니다. 넣지 않고 나가면 null.
@@ -74,8 +71,7 @@ class GiveawayFormScreen extends StatefulWidget {
     final limits = await _limits(api, boardPath);
     if (!context.mounted) return null;
     return _open(
-        context,
-        GiveawayFormScreen(api: api, limits: limits, form: draft));
+        context, GiveawayFormScreen(api: api, limits: limits, form: draft));
   }
 
   @override
@@ -86,17 +82,20 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
     with SingleTickerProviderStateMixin {
   static const _methods = [
     ('FIRST_COME', '선착순', '먼저 신청한 사람이 받습니다. 인원이 차면 바로 마감합니다.'),
-    ('RANDOM', '무작위', '끝나는 때에 신청한 사람 중에서 무작위로 뽑습니다.'),
-    ('LADDER', '사다리', '신청한 사람들이 사다리를 타서 결과를 나눠 갖습니다.'),
+    ('RANDOM', '랜덤', '끝나는 때에 신청한 사람 중에서 랜덤으로 뽑습니다.'),
+    (
+      'LADDER',
+      '사다리',
+      '신청한 사람들이 사다리를 타서 결과를 나눠 갖습니다. 자리가 다 차거나 끝나는 때가 되면 서버가 사다리를 그립니다.'
+    ),
   ];
 
   late final Map<String, dynamic> _form = widget.form ?? const {};
   late final _tabs = TabController(
       length: _methods.length,
       vsync: this,
-      initialIndex: _methods.indexWhere((m) =>
-          m.$1 ==
-          (_form['method'] ?? 'FIRST_COME')));
+      initialIndex: _methods
+          .indexWhere((m) => m.$1 == (_form['method'] ?? 'FIRST_COME')));
   bool _touched = false;
   late final _startsAt = _field('startsAt');
   late final _endsAt = _field('endsAt');
@@ -119,10 +118,10 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
   TextEditingController _field(String name, [String start = '']) =>
       TextEditingController(text: '${_form[name] ?? start}');
 
-  TextEditingController _people(bool ladder, String start) =>
+  TextEditingController _people(
+          bool ladder, String start) =>
       TextEditingController(
-          text: _form.isNotEmpty &&
-                  GiveawayFormScreen.isLadder(_form) == ladder
+          text: _form.isNotEmpty && GiveawayFormScreen.isLadder(_form) == ladder
               ? '${_form['winners'] ?? start}'
               : start);
 
@@ -211,106 +210,202 @@ class _GiveawayFormScreenState extends State<GiveawayFormScreen>
         : body;
   }
 
-  Widget _number(TextEditingController controller, String label,
-          {bool required = false, String? help, Widget? trailing}) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-              label: required ? RequiredLabel(label) : Text(label),
-              helperText: help,
-              helperMaxLines: 4,
-              suffixIcon: trailing),
+  /// 숫자 칸. [about]은 낭독기가 읽을 이름.
+  Widget _number(TextEditingController controller, String about) =>
+      MergeSemantics(
+        child: Semantics(
+          label: about,
+          child: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(),
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 8, vertical: 10)),
+          ),
         ),
       );
 
+  /// 숫자 칸과 단위, 그 뒤의 것.
+  Widget _amount(TextEditingController controller, String about, String unit,
+          List<Widget> after) =>
+      // 큰 글자에서 자리가 모자라면 다음 줄로.
+      Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            SizedBox(
+                width: _room(context, 80), child: _number(controller, about)),
+            Text(unit),
+            ...after,
+          ]);
+
   /// 고른 방식의 인원 칸. 그 방식이 무엇인지는 물음표 뒤에 둡니다.
-  Widget _count(TextEditingController controller, Object min, Object max) {
+  Widget _count(TextEditingController controller, String range) {
     final (_, name, note) = _methods[_tabs.index];
-    return _number(controller, '인원',
+    return _Line('인원',
         required: true,
-        help: '$min~$max명',
-        trailing: NoteButton(about: name, note: note));
+        child: _amount(controller, '인원 (필수)', '명', [
+          FormHelp(range),
+          NoteButton(about: name, note: note),
+        ]));
   }
 
+  /// 신청 조건 하나: 짧은 이름, 칸, 단위.
+  Widget _condition(String field, String name, String unit, String about) =>
+      Expanded(
+        child: Row(children: [
+          SizedBox(
+              width: _room(context, 46),
+              child: ExcludeSemantics(child: Text(name))),
+          Expanded(child: _number(_conditions[field]!, about)),
+          const SizedBox(width: 4),
+          Text(unit),
+        ]),
+      );
+
   @override
-  Widget build(BuildContext context) => FormPage(
-        title: '추첨 ${_editing ? '수정' : '넣기'}',
-        action: _editing ? '수정' : '넣기',
-        changed: () => _touched,
-        send: _send,
-        children: [
-          TabBar(controller: _tabs, tabs: [
-            for (final (_, name, _) in _methods) Tab(text: name),
-          ]),
-          const SizedBox(height: 8),
-          if (_ladder) ...[
-            _count(_lanes, widget.limits['minLanes'] ?? 2,
-                widget.limits['maxLanes'] ?? 10),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _results,
-              minLines: 3,
-              maxLines: 10,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration(
-                  label: RequiredLabel('결과'),
-                  alignLabelWithHint: true,
-                  hintText: '커피\n치킨',
-                  helperText: '한 줄에 하나씩, 남는 자리는 꽝'),
+  Widget build(BuildContext context) {
+    final conditions = [
+      _condition('minJoinDays', '가입', '일 이상', '가입한 지 며칠 이상'),
+      if (_pointsOn) _condition('minPoints', '포인트', '점 이상', '포인트 얼마 이상'),
+      _condition('minArticles', '게시글', '개 이상', '게시글 몇 개 이상'),
+      _condition('minComments', '댓글', '개 이상', '댓글 몇 개 이상'),
+    ];
+    // 큰 글자에서는 한 줄에 하나씩.
+    final perLine = MediaQuery.textScalerOf(context).scale(14) > 18 ? 1 : 2;
+    return FormPage(
+      title: '추첨 ${_editing ? '수정' : '넣기'}',
+      action: _editing ? '수정' : '넣기',
+      changed: () => _touched,
+      send: _send,
+      children: [
+        TabBar(controller: _tabs, tabs: [
+          for (final (_, name, _) in _methods) Tab(text: name),
+        ]),
+        const SizedBox(height: 8),
+        if (_ladder) ...[
+          _count(_lanes,
+              '${widget.limits['minLanes'] ?? 2}~${widget.limits['maxLanes'] ?? 10}명'),
+          _Line(
+            '결과',
+            required: true,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              MergeSemantics(
+                child: Semantics(
+                  label: '결과 (필수)',
+                  child: TextField(
+                    controller: _results,
+                    minLines: 3,
+                    maxLines: 10,
+                    keyboardType: TextInputType.multiline,
+                    decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        hintText: '커피\n치킨'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const FormHelp('한 줄에 하나씩, 남는 자리는 꽝'),
+              ListenableBuilder(
+                listenable: Listenable.merge([_lanes, _results]),
+                builder: (context, _) => _tooMany == null
+                    ? const SizedBox.shrink()
+                    : Text(_tooMany!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error)),
+              ),
+            ]),
+          ),
+        ] else
+          _count(_winners, '최대 ${widget.limits['maxWinners'] ?? 100}명'),
+        _Line('시작',
+            child: DateTimeField(
+                controller: _startsAt,
+                label: '시작 일시',
+                empty: '지금 바로',
+                onChanged: _touch)),
+        _Line('끝',
+            required: true,
+            child: DateTimeField(
+                controller: _endsAt,
+                label: '끝나는 일시',
+                required: true,
+                empty: '날짜와 시각',
+                onChanged: _touch)),
+        if (_pointsOn && !_ladder)
+          _Line('차감 포인트',
+              child: _amount(_cost, '차감 포인트', '점', [
+                NoteButton(
+                    about: '차감 포인트',
+                    note: _method == 'RANDOM'
+                        ? '당첨된 사람에게서 빠지는 포인트입니다(사라짐, 최대 '
+                            '${widget.limits['maxCost']}점). 당첨되지 않은 신청자는 이것의 '
+                            '${widget.limits['feePercent']}%를 내고, 그 포인트는 글쓴이에게 갑니다. '
+                            '포인트가 모자라면 신청할 수 없습니다.'
+                        : '당첨된 사람에게서만 빠지는 포인트입니다(사라짐, 최대 '
+                            '${widget.limits['maxCost']}점). 포인트가 모자라면 신청할 수 없습니다.'),
+              ])),
+        const _Line('신청 조건', required: true, child: SizedBox.shrink()),
+        for (var i = 0; i < conditions.length; i += perLine)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              conditions[i],
+              if (perLine == 2) ...[
+                const SizedBox(width: 12),
+                i + 1 < conditions.length ? conditions[i + 1] : const Spacer(),
+              ],
+            ]),
+          ),
+        Row(children: [
+          const Flexible(
+              child: FormHelp('신청한 회원이 생기거나 사이트가 정한 시간이 지나면 수정할 수 없습니다.')),
+          NoteButton(
+              about: '올린 뒤',
+              note: '올린 추첨은 수정할 수 없게 된 뒤에도 취소할 수 있습니다. '
+                  '${_ladder ? '사다리를 탄 뒤에는 신청한 사람의 닉네임과 결과가 글에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
+                  '내가 차단한 회원은 신청할 수 없습니다. '
+                  '신청 조건은 하나 이상 넣고, 빈 칸은 조건이 아닙니다.'),
+        ]),
+      ],
+    );
+  }
+}
+
+/// 글자를 크게 쓰는 폰에서는 이름과 칸의 자리도 함께 넓어집니다.
+double _room(BuildContext context, double width) =>
+    width * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, 1.6);
+
+/// 한 줄: 앞에 이름, 뒤에 칸.
+class _Line extends StatelessWidget {
+  const _Line(this.name, {required this.child, this.required = false});
+
+  final String name;
+  final bool required;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: _room(context, 88),
+            alignment: Alignment.topLeft,
+            padding: const EdgeInsets.only(top: 12, bottom: 4, right: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.titleSmall,
+                child: required ? RequiredLabel(name) : Text(name),
+              ),
             ),
-            ListenableBuilder(
-              listenable: Listenable.merge([_lanes, _results]),
-              builder: (context, _) => _lines(_results.text).isEmpty ||
-                      _entrants == 0
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                          _tooMany ??
-                              '$_entrants명이 나눠 갖는 결과: '
-                                  '${ladderWords(_results.text, _entrants)}',
-                          style: _tooMany == null
-                              ? null
-                              : TextStyle(
-                                  color: Theme.of(context).colorScheme.error)),
-                    ),
-            ),
-          ] else
-            _count(_winners, 1, widget.limits['maxWinners'] ?? 100),
-          const SizedBox(height: 12),
-          DateTimeField(
-              controller: _startsAt,
-              label: '시작 일시',
-              help: '비우면 지금부터 신청을 받습니다.',
-              onChanged: _touch),
-          const SizedBox(height: 12),
-          DateTimeField(
-              controller: _endsAt,
-              label: '끝나는 일시',
-              required: true,
-              help: '기간은 최대 1년입니다.',
-              onChanged: _touch),
-          if (_pointsOn && !_ladder)
-            _number(_cost, '차감 포인트',
-                help: '당첨된 사람에게서 빠지는 포인트(사라짐). 당첨되지 않은 신청자는 이것의 '
-                    '${widget.limits['feePercent']}%를 내고, 그 포인트는 글쓴이에게 갑니다. '
-                    '포인트가 모자라면 신청할 수 없습니다. 최대 ${widget.limits['maxCost']}점.'),
-          const FormHeading('신청 조건',
-              required: true, help: '하나 이상 넣으세요. 빈 칸은 조건이 아닙니다.'),
-          _number(_conditions['minJoinDays']!, '가입한 지 며칠 이상'),
-          if (_pointsOn) _number(_conditions['minPoints']!, '포인트 얼마 이상'),
-          _number(_conditions['minArticles']!, '게시글 몇 개 이상'),
-          _number(_conditions['minComments']!, '댓글 몇 개 이상'),
-          const SizedBox(height: 16),
-          FormHelp(
-              '${_ladder ? '자리가 다 차거나 끝나는 때가 되면 서버가 사다리를 그려 결과를 정하고, 신청한 사람의 닉네임과 결과가 글에 보입니다. ' : '누가 신청했는지는 아무에게도 보이지 않고, 당첨자만 글에 닉네임이 보이고 알림을 받습니다. 주소 같은 정보는 쪽지로 주고받으세요. '}'
-              '내가 차단한 회원은 신청할 수 없습니다. 글을 올린 뒤 고칠 수 있는 시간이 지나거나 신청한 회원이 생기면 '
-              '고칠 수 없고 취소만 할 수 있습니다.'),
-          const RequiredNote(),
-        ],
+          ),
+          Expanded(child: child),
+        ]),
       );
 }
