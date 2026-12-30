@@ -264,7 +264,7 @@ class _CommentBoxState extends State<CommentBox> {
     final target = widget.editing != null
         ? '댓글 수정'
         : widget.replyTo != null
-            ? '${widget.replyTo!.author.name}님에게 답글'
+            ? '${widget.replyTo!.author.name}님에게 댓글'
             : null;
     return Material(
       elevation: 8,

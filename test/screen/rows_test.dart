@@ -198,7 +198,12 @@ void main() {
       expect(line('판매중'), line('미판매'));
       expect(tester.getCenter(find.byTooltip('판매자의 판매 기록')).dx,
           greaterThan(scale == 1 ? 260 : 0),
-          reason: '카드의 오른쪽 끝');
+          reason: '줄의 오른쪽 끝');
+      expect(find.byType(Card), findsNothing, reason: '상자 없이');
+      if (scale == 1) {
+        expect(tester.getCenter(find.byTooltip('판매자의 판매 기록')).dy, line('판매중'),
+            reason: '한 줄에');
+      }
       await tester.tap(find.byTooltip('판매자의 판매 기록'));
       await tester.pumpAndSettle();
       final box = tester.getRect(find.textContaining('거래를 보증하지'));

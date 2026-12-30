@@ -400,6 +400,9 @@ void main() {
             session: session, boardCode: 'market', articleId: 12)));
     await tester.pumpAndSettle();
     expect(find.text('판매중'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('판매중')).dy,
+        lessThan(tester.getTopLeft(find.text('본문')).dy),
+        reason: '웹처럼 본문보다 먼저');
     await tester.tap(find.text('보류'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('완료'));

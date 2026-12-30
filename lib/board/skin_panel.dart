@@ -9,7 +9,7 @@ import 'seller_counts.dart';
 import 'trade_states.dart';
 
 /// 게시판 스킨이 글에 두는 상태와 버튼: 중고장터 거래 상태, 구인 마감. 질문답변의 건 포인트와 채택은 글 보기가 제목과 댓글에 보입니다.
-/// 바꾸면 [onChanged]로 글을 다시 불러옵니다.
+/// 웹처럼 상자 없이 글 정보와 본문 사이에 두고 아래에 흐린 선을 긋습니다. 바꾸면 [onChanged]로 글을 다시 불러옵니다.
 class SkinPanel extends StatelessWidget {
   const SkinPanel({
     super.key,
@@ -233,16 +233,9 @@ class SkinPanel extends StatelessWidget {
       ));
     }
     if (children.isEmpty) return const SizedBox.shrink();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: children),
-        ),
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ...children,
+      Divider(height: 28, color: theme.colorScheme.surfaceContainerHigh),
+    ]);
   }
 }

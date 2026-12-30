@@ -487,7 +487,7 @@ void main() {
 
     await tester.tap(reply);
     await tester.pumpAndSettle();
-    expect(find.text('남님에게 답글'), findsOneWidget);
+    expect(find.text('남님에게 댓글'), findsOneWidget);
     await tester.enterText(find.byType(TextField), '답글입니다');
     await tester.pump();
     await tester.tap(find.byTooltip('댓글'));
