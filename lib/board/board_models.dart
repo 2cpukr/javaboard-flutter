@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../widgets/linked_text.dart';
 import 'article_models.dart';
+import 'list_checks.dart';
 
 /// 아직 쓸 수 없는 까닭과 언제부터 쓸 수 있는지(서버의 작성 제한).
 class WriteWait {
@@ -96,6 +97,8 @@ class BoardInfo {
     this.categories = const [],
     this.photoFilter = false,
     this.openState,
+    this.sellerFilter = false,
+    this.listChoice,
     this.canAsk = false,
     this.signInToWrite = false,
     this.maxFiles,
@@ -137,6 +140,10 @@ class BoardInfo {
               key: '${json['openState']['key']}',
               label: '${json['openState']['label']}'
             ),
+      sellerFilter: json['sellerFilter'] == true,
+      listChoice: json['listChoice'] == null
+          ? null
+          : ListChoice.from(json['listChoice'] as Map),
       maxFiles: (json['maxFiles'] as num?)?.toInt(),
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
       signInToWrite: json['signInToWrite'] == true,
@@ -165,8 +172,14 @@ class BoardInfo {
   /// 글 목록 위에 "사진 글만" 아이콘을 두는 게시판.
   final bool photoFilter;
 
-  /// 글 목록 위에 "<label>만" 아이콘을 두는 상태(중고장터의 판매중). 없으면 null.
+  /// 글 목록 위에 "<label>만" 체크 버튼을 두는 상태(중고장터의 판매중). 없으면 null.
   final ({String key, String label})? openState;
+
+  /// 글 목록 위에 "일반판매" 체크 버튼을 두는 게시판(판매자 그룹을 고른 중고장터).
+  final bool sellerFilter;
+
+  /// 내가 켜 둔 체크 버튼. 기억하지 않는 옛 서버면 null.
+  final ListChoice? listChoice;
 
   /// 글에서 이름을 눌러 쓰는 쪽지에 글 제목을 넣는 게시판(웹과 같음).
   bool get messagesNamePost => skin == 'market';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../widgets/note_button.dart';
 import '../widgets/confirm.dart';
 import '../widgets/toast.dart';
 
@@ -100,10 +101,14 @@ class SkinPanel extends StatelessWidget {
       final closed =
           status == 'SOLD' || status == 'UNSOLD' || status == relisted;
       final owner = trade['seller'] == true || manage;
+      // 파는 사람과 사는 사람에게 맞는 규칙은 서버가 고릅니다(javaboard 0.7.57부터).
+      final rules = ((trade['rules'] as List?) ?? const []).cast<String>();
       children.add(Row(children: [
         const Icon(Icons.storefront_outlined),
         const SizedBox(width: 8),
-        const Expanded(child: Text('거래 상태')),
+        const Text('거래 상태'),
+        if (rules.isNotEmpty) NoteButton.points(rules, about: '장터 규칙'),
+        const Spacer(),
         _Badge(status == relisted ? '다시 올림' : marketLabels[status] ?? status,
             strong: !closed),
       ]));

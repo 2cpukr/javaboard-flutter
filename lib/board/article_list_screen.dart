@@ -28,6 +28,7 @@ import 'favorite_boards.dart';
 import 'feed_row.dart';
 import 'gallery_card.dart';
 import 'inquiry_screen.dart';
+import 'list_checks.dart';
 import 'read_mark.dart';
 import 'reward_mark.dart';
 import 'write_wait.dart';
@@ -93,6 +94,15 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
   /// 판매중인 글만 보는지(중고장터).
   bool _openOnly = false;
 
+  /// 일반판매: 판매자 그룹이 아닌 회원의 글만 보는지(중고장터).
+  bool _general = false;
+
+  /// 켜 둔 체크 버튼을 받아 온 로그인 상태. 아직 받지 않았으면 null.
+  bool? _choiceTaken;
+
+  /// 누른 순서대로 저장합니다.
+  Future<void> _keeping = Future.value();
+
   /// 당겨서 새로 고칠 때 울립니다(배너도 새로 받게).
   final _pulled = ValueNotifier(0);
 
@@ -109,6 +119,45 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
 
   void _toggleOpen() {
     _openOnly = !_openOnly;
+    _checked();
+  }
+
+  void _toggleGeneral() {
+    _general = !_general;
+    _checked();
+  }
+
+  /// 체크 버튼을 누르면 목록을 다시 받고, 로그인했으면 다음에도(웹에서도) 켜져 있게 저장합니다.
+  void _checked() {
+    _refresh();
+    if (!widget.session.signedIn || _info.listChoice == null) return;
+    final choice = ListChoice(
+        state: _openOnly ? _info.openState?.key : null, general: _general);
+    _keeping = _keeping.then((_) async {
+      try {
+        await widget.session.api.put(
+            '/api/v1/boards/${widget.board.code}/list-choice', choice.toJson());
+      } catch (e) {
+        if (mounted) toast(context, '$e');
+      }
+    });
+  }
+
+  /// 처음 열거나 로그인 상태가 바뀌면 회원이 켜 둔 체크 버튼으로 맞춥니다.
+  void _takeChoice(BoardInfo info) {
+    final signedIn = widget.session.signedIn;
+    if (widget.author != null ||
+        info.listChoice == null ||
+        _choiceTaken == signedIn) {
+      return;
+    }
+    _choiceTaken = signedIn;
+    final choice = info.listChoice!;
+    final openOnly =
+        info.openState != null && choice.state == info.openState!.key;
+    if (openOnly == _openOnly && choice.general == _general) return;
+    _openOnly = openOnly;
+    _general = choice.general;
     _refresh();
   }
 
@@ -165,6 +214,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final info = await BoardInfo.load(widget.session.api, widget.board.code);
     if (!mounted) return;
     setState(() => _info = info);
+    _takeChoice(info);
     unawaited(_askLineWait());
     if (widget.write && !_wrote) {
       _wrote = true;
@@ -356,7 +406,9 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             if (widget.author?.key != null) 'author': widget.author!.key!,
             if (_category != null) 'category': '$_category',
             if (_photos) 'photos': 'true',
-            if (_openOnly) 'state': _info.openState!.key,
+            if (_openOnly && _info.openState != null)
+              'state': _info.openState!.key,
+            if (_general) 'general': 'true',
             if (_q.isNotEmpty) ...{'field': _field, 'q': _q},
           }).toString()) as Map<String, dynamic>;
       if (!current()) return;
@@ -484,21 +536,13 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         ]),
       );
 
-  /// 제목 줄의 아이콘: 판매중만(중고장터), 사진 글만, 공지 숨기기, 내 게시판, 검색, 글쓰기(문의).
+  /// 제목 줄의 아이콘: 사진 글만, 공지 숨기기, 내 게시판, 검색, 글쓰기(문의).
   List<Widget> _icons(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final hidden = widget.session.hiddenNotices;
     final noticesHidden = _notices.every(hidden.contains);
     final favorites = widget.session.favorites;
     return [
-      if (_info.openState != null && widget.author == null)
-        IconButton(
-          tooltip: '${_info.openState!.label}만',
-          isSelected: _openOnly,
-          color: _openOnly ? colors.primary : faintColor(context),
-          icon: const Icon(Icons.sell_outlined),
-          onPressed: _toggleOpen,
-        ),
       // 가끔 쓰는 것은 검색을 열었을 때만. 켜 둔 "사진 글만"은 끌 수 있게 늘 보입니다.
       if (_info.photoFilter && widget.author == null && (_searching || _photos))
         IconButton(
@@ -638,7 +682,7 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             itemCount: lines + 2,
             itemBuilder: (context, i) {
-              // 맨 위는 게시판 상단 배너와 분류 단추(없으면 빈 칸).
+              // 맨 위는 게시판 상단 배너와 분류 단추, 체크 버튼(없으면 빈 칸).
               if (i == 0) {
                 return Column(children: [
                   SiteBanners(
@@ -651,6 +695,20 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
                       (null, '전체'),
                       for (final each in _info.categories) (each.id, each.name),
                     ], picked: _category, onPick: _pick),
+                  if (_info.openState != null && widget.author == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(spacing: 8, children: [
+                          if (_info.sellerFilter)
+                            ListCheck('일반판매',
+                                on: _general, onPressed: _toggleGeneral),
+                          ListCheck('${_info.openState!.label}만',
+                              on: _openOnly, onPressed: _toggleOpen),
+                        ]),
+                      ),
+                    ),
                 ]);
               }
               i -= 1;

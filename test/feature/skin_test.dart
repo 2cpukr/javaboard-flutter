@@ -260,7 +260,7 @@ void main() {
     expect(find.text('다시 올리기'), findsNothing);
   });
 
-  testWidgets('장터: 판매중만 아이콘으로 목록을 거르고 다시 누르면 모두', (tester) async {
+  testWidgets('장터: 판매중만 체크 버튼으로 목록을 거르고 다시 누르면 모두', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final asked = <String>[];
     final session = await _session([], (req) {
@@ -276,12 +276,96 @@ void main() {
         home: ArticleListScreen(
             session: session, board: const BoardItem('market', '장터'))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('판매중만'));
+    await tester.tap(find.text('판매중만'));
     await tester.pumpAndSettle();
     expect(asked.last, contains('state=SELLING'));
-    await tester.tap(find.byTooltip('판매중만'));
+    await tester.tap(find.text('판매중만'));
     await tester.pumpAndSettle();
     expect(asked.last, isNot(contains('state=')));
+  });
+
+  testWidgets('장터: 켜 둔 체크 버튼으로 열리고, 바꾸면 서버에 저장한다', (tester) async {
+    phone(tester, size: const Size(800, 4000));
+    final asked = <String>[];
+    final sent = <String>[];
+    final session = await _session(sent, (req) {
+      asked.add('${req.url}');
+      return req.url.path.endsWith('/articles')
+          ? {'rows': [], 'page': 1, 'totalPages': 1}
+          : {
+              ..._board('market'),
+              'openState': {'key': 'selling', 'label': '판매중'},
+              'sellerFilter': true,
+              'listChoice': {'state': null, 'general': true}
+            };
+    });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('market', '장터'))));
+    await tester.pumpAndSettle();
+    expect(asked.lastWhere((url) => url.contains('/articles')),
+        allOf(contains('general=true'), isNot(contains('state='))));
+    expect(sent, isEmpty);
+    await tester.tap(find.text('판매중만'));
+    await tester.pumpAndSettle();
+    expect(asked.last, allOf(contains('general=true'), contains('state=')));
+    await tester.tap(find.text('일반판매'));
+    await tester.pumpAndSettle();
+    expect(asked.last, isNot(contains('general')));
+    expect(sent, [
+      'PUT /api/v1/boards/market/list-choice {"state":"selling","general":true}',
+      'PUT /api/v1/boards/market/list-choice {"state":"selling","general":false}',
+    ]);
+  });
+
+  testWidgets('장터: 판매자 그룹이 없으면 일반판매가 없고, 옛 서버에는 저장하지 않는다', (tester) async {
+    phone(tester, size: const Size(800, 4000));
+    final sent = <String>[];
+    final session = await _session(
+        sent,
+        (req) => req.url.path.endsWith('/articles')
+            ? {'rows': [], 'page': 1, 'totalPages': 1}
+            : {
+                ..._board('market'),
+                'openState': {'key': 'selling', 'label': '판매중'}
+              });
+    await tester.pumpWidget(MaterialApp(
+        home: ArticleListScreen(
+            session: session, board: const BoardItem('market', '장터'))));
+    await tester.pumpAndSettle();
+    expect(find.text('일반판매'), findsNothing);
+    await tester.tap(find.text('판매중만'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('장터: 물음표를 누르면 규칙이 나오고, 규칙이 없으면 물음표도 없다', (tester) async {
+    phone(tester);
+    var rules = ['댓글을 달아 두면 알림을 받습니다.', '거래를 보증하지 않습니다.'];
+    final session = await _session(
+        [],
+        (_) => _article({
+              'trade': {'status': 'SELLING', 'seller': false, 'rules': rules}
+            }));
+    Future<void> open() async {
+      await tester.pumpWidget(MaterialApp(
+          home: ArticleScreen(
+              key: UniqueKey(),
+              session: session,
+              boardCode: 'market',
+              articleId: 12)));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.text(rules.first), findsNothing);
+    await tester.tap(find.byTooltip('장터 규칙 설명'));
+    await tester.pumpAndSettle();
+    expect(find.text(rules.first), findsOneWidget);
+    expect(find.text(rules.last), findsOneWidget);
+    rules = [];
+    await open();
+    expect(find.byTooltip('장터 규칙 설명'), findsNothing);
   });
 
   testWidgets('장터: 판 회원이 거래 상태를 바꾸고, 끝내는 상태는 한 번 더 묻는다', (tester) async {
