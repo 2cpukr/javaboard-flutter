@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'faint_color.dart';
 import 'note_button.dart';
 
-/// 글에 붙는 상자(투표, 추첨): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
-/// [framed]가 아니면 테두리도 선도 없고, [title]은 보통 굵기, [state]는 작고 흐립니다.
+/// 글에 붙는 투표와 추첨(테두리 없음): 첫 줄에 [icon]·[title]과 오른쪽 끝의 [state], 그 아래 [children].
+/// [quiet]이면 [title]은 보통 굵기, [state]는 작고 흐립니다.
 /// 제목이 길면 [state]가 다음 줄로 내려갑니다. [note]는 [state] 뒤의 물음표를 누르면 뜹니다.
 class PanelBox extends StatelessWidget {
   const PanelBox(
       {super.key,
       this.icon,
-      this.framed = true,
+      this.quiet = false,
       required this.title,
       required this.state,
       this.spokenState,
@@ -18,7 +18,7 @@ class PanelBox extends StatelessWidget {
       required this.children});
 
   final IconData? icon;
-  final bool framed;
+  final bool quiet;
   final String title;
   final String state;
 
@@ -30,15 +30,8 @@ class PanelBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      padding:
-          framed ? const EdgeInsets.all(12) : const EdgeInsets.only(bottom: 12),
-      decoration: framed
-          ? BoxDecoration(
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-              borderRadius: BorderRadius.circular(8),
-            )
-          : null,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -56,18 +49,18 @@ class PanelBox extends StatelessWidget {
                   ],
                   Flexible(
                       child: Text(title,
-                          style: framed
-                              ? theme.textTheme.titleSmall
-                              : theme.textTheme.bodyMedium)),
+                          style: quiet
+                              ? theme.textTheme.bodyMedium
+                              : theme.textTheme.titleSmall)),
                 ]),
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(
                       child: Text(state,
                           semanticsLabel: spokenState,
-                          style: framed
-                              ? theme.textTheme.labelMedium
-                              : theme.textTheme.bodySmall
-                                  ?.copyWith(color: faintTextColor(context)))),
+                          style: quiet
+                              ? theme.textTheme.bodySmall
+                                  ?.copyWith(color: faintTextColor(context))
+                              : theme.textTheme.labelMedium)),
                   if (note.isNotEmpty) NoteButton(about: title, note: note),
                 ]),
               ],

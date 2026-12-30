@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:javaboard_app/giveaway/giveaway_stamp.dart';
 import 'package:javaboard_app/giveaway/giveaway_panel.dart';
+import 'package:javaboard_app/giveaway/giveaway_table.dart';
 import 'package:javaboard_app/giveaway/ladder_board.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 
@@ -231,7 +232,7 @@ void main() {
     expect(find.text('자리를 고르세요'), findsOneWidget, reason: '차지된 자리는 고른 것에서 빠짐');
   });
 
-  testWidgets('취소한 추첨은 상자를 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
+  testWidgets('취소한 추첨은 내용을 그대로 두고 위에 취소 도장을 찍는다', (tester) async {
     await show(tester, ladder(drawn: false, state: 'CANCELED'));
     expect(find.byType(GiveawayStamp), findsOneWidget);
     for (final kept in ['가람', '나무', '커피']) {
@@ -290,5 +291,27 @@ void main() {
     await show(tester, ladder());
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.text('내 결과: 도넛'), findsOneWidget);
+  });
+
+  testWidgets('추첨을 두른 상자가 없고, 표와 자리와 버튼의 오른쪽 끝이 같다(넓은 화면은 정해진 폭까지)',
+      (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final (screen, width) in [(360.0, 360.0), (800.0, 352.0)]) {
+      tester.view.physicalSize = Size(screen, 1200);
+      await show(tester, ladder());
+      final parts = [
+        for (final part in [
+          find.byType(GiveawayTable).first,
+          find.byType(LadderBoard),
+        ])
+          tester.getRect(part)
+      ];
+      for (final part in parts) {
+        expect(part.left, 0);
+        expect(part.right, width);
+      }
+      expect(tester.takeException(), isNull);
+    }
   });
 }

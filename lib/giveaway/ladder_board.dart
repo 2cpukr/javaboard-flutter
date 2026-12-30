@@ -119,15 +119,11 @@ class LadderBoard extends StatefulWidget {
   /// 추첨 전에 가리는 가운데의 높이와, 사다리 상자 맨 아래에서의 거리.
   static const coverHeight = 104.0, coverBottom = 60.0;
 
-  static const _minGap = 56.0, _maxGap = 110.0;
+  static const _minGap = 56.0;
 
-  /// 줄 하나의 폭: 정해진 폭까지만 벌리고, 줄이 많으면 좁히다가 옆으로 밉니다.
+  /// 줄 하나의 폭: 상자를 고르게 나누고, 줄이 많으면 좁히다가 옆으로 밉니다.
   static double _gap(double room, int lanes) =>
-      ((room - 18) / lanes).clamp(_minGap, _maxGap);
-
-  /// [room] 안에서 사다리 상자의 폭: 줄 수만큼만(웹과 같음).
-  static double widthIn(double room, int lanes) =>
-      min(room, lanes * _gap(room, lanes) + 18);
+      max((room - 18) / lanes, _minGap);
 
   final Ladder ladder;
 
@@ -230,7 +226,7 @@ class _LadderBoardState extends State<LadderBoard>
         final gap = LadderBoard._gap(room.maxWidth, lanes);
         return Container(
           margin: const EdgeInsets.only(top: 8),
-          width: LadderBoard.widthIn(room.maxWidth, lanes),
+          width: double.infinity,
           decoration: BoxDecoration(
             border: Border.all(color: colors.outlineVariant),
             borderRadius: BorderRadius.circular(8),
