@@ -76,7 +76,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
     if (action == 'apply' &&
         _cost > 0 &&
         !await confirm(
-            context, '추첨에 신청할까요? 당첨되면 $_cost점, 안 되면 $_loserFee점이 빠집니다.',
+            context,
+            '추첨에 신청할까요? 당첨되면 $_cost점${_loserFee > 0 ? ', 안 되면 $_loserFee점' : ''}이 빠집니다.',
             action: '신청')) {
       return;
     }
@@ -126,7 +127,9 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
             '${_giveaway['winners'] ?? 0}명   신청 ${_giveaway['applicants'] ?? 0}명'
             '${_giveaway['endsAt'] == null ? '' : '   마감 ${_giveaway['endsAt']}'}',
             style: small),
-        if (_cost > 0) Text('당첨 시 $_cost점 차감, 미당첨 시 $_loserFee점', style: small),
+        if (_cost > 0) Text(
+              '당첨 시 $_cost점 차감${_loserFee > 0 ? ', 미당첨 시 $_loserFee점' : ''}',
+              style: small),
         for (final condition in (_giveaway['conditions'] as List?) ?? const [])
           Text('$condition', style: small),
         if (ladder != null) ...[

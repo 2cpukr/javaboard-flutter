@@ -589,7 +589,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         name: '추첨',
         title: ladder
             ? '추첨: 사다리(${ladderWords('${giveaway['ladderResults']}', winners)})'
-            : '추첨: ${giveaway['method'] == 'RANDOM' ? '무작위' : '선착순'}',
+            : '추첨: ${giveaway['method'] == 'RANDOM' ? '랜덤' : '선착순'}',
         about: '$winners명',
         onChange: _busy ? null : _fillGiveaway,
         onRemove: _busy ? null : () => setState(() => _giveaway = null));
