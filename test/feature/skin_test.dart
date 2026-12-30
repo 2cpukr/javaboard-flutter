@@ -414,13 +414,13 @@ void main() {
     ]);
   });
 
-  testWidgets('장터: 끝난 글은 판매중으로 되돌리고, 다시 올려서 닫힌 글은 되돌리지 못한다', (tester) async {
+  testWidgets('장터: 끝내기 전에 서버의 말로 묻고, 끝난 글은 되돌리지 못한다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     var trade = <String, Object?>{
-      'status': 'SOLD',
+      'status': 'HOLD',
       'seller': true,
-      'reopens': true
+      'closingQuestion': '거래를 끝낼까요? 되돌릴 수 없습니다. 끝내면 20점을 돌려받습니다.',
     };
     final session = await _session(sent, (_) => _article({'trade': trade}));
     Future<void> open() async {
@@ -434,17 +434,24 @@ void main() {
     }
 
     await open();
-    await tester.tap(find.text('판매중으로 되돌리기'));
+    await tester.tap(find.text('미판매'));
     await tester.pumpAndSettle();
-    expect(sent, [
-      'PUT /api/v1/boards/market/articles/12/market-status {"status":"SELLING"}',
-    ]);
+    expect(find.textContaining('끝내면 20점을 돌려받습니다.'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
 
-    trade = {'status': 'RELISTED', 'seller': true, 'reopens': false};
-    await open();
-    expect(find.text('다시 올림'), findsOneWidget);
-    expect(find.text('판매중으로 되돌리기'), findsNothing);
-    expect(find.text('보류'), findsNothing);
+    for (final (status, label) in [
+      ('SOLD', '완료'),
+      ('UNSOLD', '미판매'),
+      ('RELISTED', '다시 올림')
+    ]) {
+      trade = {'status': status, 'seller': true};
+      await open();
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('판매중'), findsNothing);
+      expect(find.text('보류'), findsNothing);
+    }
   });
 
   testWidgets('구인: 올린 회원이 공고를 마감하고, 남의 글에는 버튼이 없다', (tester) async {
