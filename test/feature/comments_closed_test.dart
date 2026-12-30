@@ -4,6 +4,7 @@ import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/comment_box.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 글마다 댓글 닫기: 글쓴이가 닫고 열며, 닫힌 동안에는 아무도 쓰거나 고치지 못합니다.
 void main() {
@@ -62,7 +63,7 @@ void main() {
   }
 
   Future<void> press(WidgetTester tester, String button) async {
-    await tester.tap(find.byTooltip(button));
+    await tester.tap(wordBox(button));
     await tester.pumpAndSettle();
   }
 
@@ -92,7 +93,7 @@ void main() {
         startsWith('PUT /api/v1/boards/free/articles/7/comments-closed'));
     expect(find.text('글쓴이가 댓글을 닫았습니다.'), findsOneWidget);
     expect(find.byType(CommentBox), findsNothing);
-    expect(find.byTooltip('답글'), findsNothing);
+    expect(wordBox('댓글'), findsNothing);
 
     await press(tester, '댓글 열기');
     expect(sent.last, startsWith('DELETE '));
@@ -117,12 +118,12 @@ void main() {
   testWidgets('관리자가 닫은 글은 글쓴이에게도 여는 버튼이 없고, 내 댓글은 지우기만 된다', (tester) async {
     await open(tester, () => article(closed: 'MANAGER', may: false));
     expect(find.text('관리자가 댓글을 닫았습니다.'), findsOneWidget);
-    expect(find.byTooltip('삭제'), findsOneWidget);
-    expect(find.byTooltip('댓글 열기'), findsNothing);
+    expect(wordBox('삭제'), findsOneWidget);
+    expect(wordBox('댓글 열기'), findsNothing);
     await tester.tap(find.byTooltip('댓글 메뉴'));
     await tester.pumpAndSettle();
-    expect(find.text('삭제'), findsOneWidget);
-    expect(find.text('수정'), findsNothing);
+    expect(find.widgetWithText(PopupMenuItem<String>, '삭제'), findsOneWidget);
+    expect(find.widgetWithText(PopupMenuItem<String>, '수정'), findsNothing);
   });
 
   testWidgets('로그인하지 않은 사람에게는 로그인하라는 줄 대신 닫혔다고 알린다', (tester) async {
@@ -134,7 +135,7 @@ void main() {
 
   testWidgets('남의 글에는 닫는 버튼이 없다(앱에는 관리 기능이 없음)', (tester) async {
     await open(tester, () => article(mine: false));
-    expect(find.byTooltip('댓글 닫기'), findsNothing);
-    expect(find.byTooltip('삭제'), findsNothing);
+    expect(wordBox('댓글 닫기'), findsNothing);
+    expect(wordBox('삭제'), findsNothing);
   });
 }

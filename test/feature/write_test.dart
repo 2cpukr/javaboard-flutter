@@ -15,6 +15,7 @@ import 'package:javaboard_app/photo/auth_image.dart';
 import 'package:javaboard_app/widgets/form_parts.dart';
 
 import '../support/fake_server.dart' show json, phone, signedIn;
+import '../support/word_box.dart';
 
 Map<String, dynamic> _article({
   bool mine = false,
@@ -362,17 +363,14 @@ void main() {
     expect(find.text('자료.pdf'), findsOneWidget);
     expect(find.text('첨부 파일 1'), findsOneWidget);
 
-    // 할 수 있는 것은 모두 글 아래 한 줄의 아이콘으로(웹과 같음).
-    expect(find.byTooltip('답글'), findsOneWidget);
-    // 글의 답글은 종이, 댓글에 답하는 것은 ↳.
-    expect(find.widgetWithIcon(IconButton, Icons.note_add_outlined),
-        findsOneWidget);
-    expect(find.byTooltip('수정'), findsOneWidget);
-    final row = tester.getCenter(find.byTooltip('수정')).dy;
+    // 할 수 있는 것은 모두 글 아래 한 줄에 이름으로(웹과 같음).
+    expect(wordBox('답글'), findsOneWidget);
+    expect(wordBox('수정'), findsOneWidget);
+    final row = tester.getCenter(wordBox('수정')).dy;
     expect(row, greaterThan(tester.getCenter(find.text('자료.pdf')).dy));
-    expect(tester.getCenter(find.byTooltip('답글')).dy, row);
-    expect(tester.getCenter(find.byTooltip('삭제')).dy, row);
-    await tester.tap(find.byTooltip('삭제'));
+    expect(tester.getCenter(wordBox('답글')).dy, row);
+    expect(tester.getCenter(wordBox('삭제')).dy, row);
+    await tester.tap(wordBox('삭제'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '삭제'));
     await tester.pumpAndSettle();
@@ -391,9 +389,9 @@ void main() {
           board: const BoardInfo()),
     ));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('수정'), findsNothing);
-    expect(find.byTooltip('삭제'), findsNothing);
-    expect(find.byTooltip('신고'), findsNothing);
+    expect(wordBox('수정'), findsNothing);
+    expect(wordBox('삭제'), findsNothing);
+    expect(wordBox('신고'), findsNothing);
     expect(find.text('댓글을 입력하세요'), findsNothing);
   });
 
@@ -472,8 +470,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
     // 남의 댓글에는 답글 아이콘만, 내 댓글에는 ⋮ 메뉴(수정·삭제).
-    final reply = find.descendant(
-        of: find.byType(CommentRow), matching: find.byTooltip('답글'));
+    final reply =
+        find.descendant(of: find.byType(CommentRow), matching: wordBox('댓글'));
     expect(reply, findsOneWidget);
     expect(find.byTooltip('댓글 메뉴'), findsOneWidget);
 

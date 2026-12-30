@@ -8,6 +8,7 @@ import 'package:javaboard_app/board/comment_box.dart';
 import 'package:javaboard_app/board/board_models.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 댓글 쓰기: 보낸 댓글을 찾아 보이고, 쓰던 댓글을 잃지 않습니다.
 void main() {
@@ -102,9 +103,9 @@ void main() {
   testWidgets('쓰던 댓글은 답글을 눌러도 남고, 뒤로 가면 버릴지 묻는다', (tester) async {
     await open(tester);
     await tester.enterText(box, '쓰던 말');
-    await tester.ensureVisible(find.byTooltip('답글').at(1));
+    await tester.ensureVisible(wordBox('댓글').at(1));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('답글').at(1));
+    await tester.tap(wordBox('댓글').at(1));
     await tester.pumpAndSettle();
     expect(find.text('회원2님에게 댓글'), findsOneWidget);
     expect(find.text('쓰던 말'), findsOneWidget);
@@ -136,7 +137,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 800);
     await tester.pumpAndSettle();
-    final reply = find.byTooltip('답글');
+    final reply = wordBox('댓글');
     await tester.scrollUntilVisible(find.text('댓글 내용 20'), 200,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
@@ -170,7 +171,7 @@ void main() {
     await send(tester, '잘 읽었습니다');
     await tester.tap(find.byTooltip('댓글 메뉴'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('수정'));
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, '수정'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('비밀글로 쓰기'));
     await tester.pump();
@@ -197,9 +198,9 @@ void main() {
   });
 
   Future<void> reply(WidgetTester tester, int at) async {
-    await tester.ensureVisible(find.byTooltip('답글').at(at));
+    await tester.ensureVisible(wordBox('댓글').at(at));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('답글').at(at));
+    await tester.tap(wordBox('댓글').at(at));
     await tester.pumpAndSettle();
   }
 

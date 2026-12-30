@@ -6,6 +6,7 @@ import 'package:javaboard_app/board/board_models.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 
 import '../support/fake_server.dart';
+import '../support/word_box.dart';
 
 /// 댓글이 달리면 수정을 막고, 비밀글을 댓글 단 회원도 보는 게시판(견적 게시판).
 void main() {
@@ -50,20 +51,20 @@ void main() {
     await show(tester,
         ArticleScreen(session: session, boardCode: 'free', articleId: 7));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('수정'));
+    await tester.tap(wordBox('수정'));
     await tester.pumpAndSettle();
     expect(find.text('댓글이 달린 글은 수정할 수 없습니다.'), findsOneWidget);
     expect(find.byType(ArticleWriteScreen), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 10));
 
-    await tester.tap(find.byTooltip('비밀글로'));
+    await tester.tap(wordBox('비밀글로'));
     await tester.pumpAndSettle();
     expect(find.textContaining(readers), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '비밀글로'));
     await tester.pumpAndSettle();
     expect(
         sent.last, 'PUT /api/v1/boards/free/articles/7/secret {"secret":true}');
-    expect(find.byTooltip('비밀글 해제'), findsOneWidget);
+    expect(wordBox('비밀글 해제'), findsOneWidget);
   });
 
   testWidgets('글쓰기의 물음표가 비밀글을 볼 사람을 말한다', (tester) async {

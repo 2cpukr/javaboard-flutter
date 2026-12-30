@@ -10,6 +10,7 @@ import 'board_models.dart';
 import 'comment_media.dart';
 import 'feed_row.dart';
 import 'read_mark.dart';
+import 'word_box.dart';
 import 'written_at.dart';
 
 /// 글 보기의 댓글 한 줄: 이름과 시각, 답글 아이콘과 ⋮ 메뉴, 내용, 사진이나 동영상.
@@ -120,12 +121,7 @@ class CommentRow extends StatelessWidget {
                 const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 7),
                     child: AnswerStamp()),
-              if (onReply != null)
-                _CommentIcon(
-                  icon: Icons.subdirectory_arrow_right,
-                  tooltip: '답글',
-                  onTap: onReply!,
-                ),
+              if (onReply != null) WordBox('댓글', low: true, onTap: onReply!),
               if (menu.isNotEmpty)
                 PopupMenuButton<String>(
                   tooltip: '댓글 메뉴',
@@ -159,30 +155,6 @@ class CommentRow extends StatelessWidget {
             CommentVideoView(api: session.api, video: c.video!),
         ],
       ),
-    );
-  }
-}
-
-/// 댓글 줄 오른쪽의 작은 아이콘 버튼(답글). 이름은 길게 누르면 보입니다.
-class _CommentIcon extends StatelessWidget {
-  const _CommentIcon(
-      {required this.icon, required this.tooltip, required this.onTap});
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      iconSize: 20,
-      style: IconButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-      color: ArticleTile.metaStyle(context)?.color,
-      icon: Icon(icon),
-      onPressed: onTap,
     );
   }
 }
