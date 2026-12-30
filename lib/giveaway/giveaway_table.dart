@@ -15,14 +15,15 @@ class GiveawayTable extends StatelessWidget {
     final line = BorderSide(color: theme.colorScheme.outlineVariant);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // 상자가 넓어도 표는 내용만큼만.
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (title != null) ...[
           Text(title!, style: small?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
         ],
-        DecoratedBox(
+        IntrinsicWidth(
+            child: DecoratedBox(
           decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
               border: Border.fromBorderSide(line),
               borderRadius: BorderRadius.circular(8)),
           child: Column(children: [
@@ -32,12 +33,12 @@ class GiveawayTable extends StatelessWidget {
                     border: index == 0 ? null : Border(top: line)),
                 child: Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   child: _row(theme, check),
                 ),
               ),
           ]),
-        ),
+        )),
       ]),
     );
   }
@@ -54,6 +55,7 @@ class GiveawayTable extends StatelessWidget {
               style: small?.copyWith(fontWeight: FontWeight.w600)),
         ),
         if (met != null) ...[
+          const SizedBox(width: 20),
           Text('나는 ${check['mine']}',
               style: small?.copyWith(
                   color: color, fontWeight: met ? null : FontWeight.w600)),
