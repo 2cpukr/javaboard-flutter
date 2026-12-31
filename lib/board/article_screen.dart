@@ -813,6 +813,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
             .firstOrNull;
   }
 
+  /// 추천을 누른 뒤의 상태와 그 글(글을 다시 읽으면 새 글의 것이 이깁니다).
+  (ArticleDetail, ArticleVotes)? _voted;
+
+  ArticleVotes? _votesOf(ArticleDetail article) =>
+      identical(_voted?.$1, article) ? _voted!.$2 : article.votes;
+
   /// 글 아래의 한 줄(웹과 같음): 왼쪽에 추천, 오른쪽 끝에 이 글에 할 수 있는 것을 네모 칸의 이름으로([WordBox]). 자리가
   /// 모자라면 다음 줄로 내려갑니다.
   Widget _postEnd(ArticleDetail article) {
@@ -831,7 +837,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
         ('답글', () => _write(replyTo: article.id)),
       if (article.mine) ('수정', _editArticle),
     ];
-    if (article.votes == null && actions.isEmpty) {
+    final votes = article.mine ? null : _votesOf(article);
+    if (votes == null && actions.isEmpty) {
       return const SizedBox(height: 8);
     }
     return Column(children: [
@@ -841,12 +848,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
           alignment: MainAxisAlignment.spaceBetween,
           overflowAlignment: OverflowBarAlignment.end,
           children: [
-            if (article.votes case final votes?)
+            if (votes != null)
               VoteButtons(
                   api: widget.session.api,
                   articlePath: _path,
                   votes: votes,
-                  mine: article.mine)
+                  onChanged: (now) => setState(() => _voted = (article, now)))
             else
               const SizedBox.shrink(),
             Wrap(alignment: WrapAlignment.end, children: [
@@ -919,6 +926,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final over = SkinPanel.overReward(article.skin);
     final reward = over > 0 ? over : SkinPanel.reward(article.skin);
     final signedIn = widget.session.signedIn;
+    final votes = _votesOf(article);
     return [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
@@ -960,6 +968,9 @@ class _ArticleScreenState extends State<ArticleScreen> {
             [
               '${signedIn ? '' : '  '}${withoutThisYear(article.writtenAt)}',
               '조회 ${article.views}',
+              if (votes != null && votes.recommend) '추천 ${votes.recommends}',
+              if (votes != null && votes.disrecommend)
+                '비추천 ${votes.disrecommends}',
               if (article.edited) '수정됨',
             ].join('   '),
             style: faint),
