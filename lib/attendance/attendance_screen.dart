@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../auth/login_screen.dart';
@@ -33,7 +35,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Object? _error;
   String? _month;
   String? _date;
-  String? _hand;
+
+  /// 낼 손. 덕담만 쓰면 되게 하나를 무작위로 골라 두고 시작합니다(웹과 같음).
+  String _hand = _hands[Random().nextInt(_hands.length)].$1;
   bool _busy = false;
   String? _refusal;
 
@@ -258,14 +262,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           width: double.infinity,
           child: SegmentedButton<String>(
             showSelectedIcon: false,
-            emptySelectionAllowed: true,
             segments: [
               for (final (value, symbol, label) in _hands)
                 ButtonSegment(value: value, label: Text('$symbol $label')),
             ],
-            selected: {if (_hand != null) _hand!},
-            onSelectionChanged: (v) =>
-                setState(() => _hand = v.isEmpty ? null : v.first),
+            selected: {_hand},
+            onSelectionChanged: (v) => setState(() => _hand = v.first),
           ),
         ),
         const SizedBox(height: 12),
@@ -294,7 +296,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       SizedBox(
         width: double.infinity,
         child: FilledButton(
-          onPressed: _busy || (rps && _hand == null) ? null : _attend,
+          onPressed: _busy ? null : _attend,
           child: const Text('출석하기'),
         ),
       ),
