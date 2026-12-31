@@ -81,10 +81,14 @@ class _UploadToastBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 색과 모양은 짧은 알림(toast)과 같은 곳에서: 사이트 앱이 테마로 바꿉니다.
+    final note = Theme.of(context).snackBarTheme;
+    final ink = note.contentTextStyle?.color ?? Colors.white;
     return Material(
-      color: noticeColor,
+      color: note.backgroundColor ?? noticeColor,
       elevation: 6,
-      borderRadius: BorderRadius.circular(8),
+      shape: note.shape ??
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 320),
         child: Padding(
@@ -97,7 +101,7 @@ class _UploadToastBox extends StatelessWidget {
                 liveRegion: true,
                 child: Text(
                   UploadToast.label(sent, total),
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: ink, fontSize: 14),
                 ),
               ),
               const SizedBox(height: 8),
@@ -106,8 +110,8 @@ class _UploadToastBox extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: total <= 0 ? null : (sent / total).clamp(0.0, 1.0),
                   minHeight: 3,
-                  color: Colors.white,
-                  backgroundColor: Colors.white24,
+                  color: ink,
+                  backgroundColor: ink.withValues(alpha: 0.24),
                 ),
               ),
             ],

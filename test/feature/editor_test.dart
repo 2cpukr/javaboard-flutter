@@ -14,6 +14,7 @@ import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/editor/editor_pane.dart';
 import 'package:javaboard_app/editor/editor_text.dart';
 import 'package:javaboard_app/editor/editor_web.dart';
+import 'package:javaboard_app/editor/link_note.dart';
 import 'package:javaboard_app/widgets/linked_text.dart';
 
 import '../support/photos.dart';
@@ -368,6 +369,27 @@ void main() {
     expect(body['contentDoc'], bold);
     expect(body['content'], '굵게\n[이미지]');
     expect(find.byType(ArticleWriteScreen), findsNothing);
+  });
+
+  testWidgets('편집기가 홀로 있는 링크를 알려 주면 요약이 언제 나오는지 알린다', (tester) async {
+    await openWrite(tester,
+        board: const BoardInfo(
+            canWrite: true, editor: true, noSummarySites: ['x.com']));
+    web.say('ready');
+    await tester.pumpAndSettle();
+    web.say('length', {
+      'length': 24,
+      'links': ['https://x.com/hong/status/1']
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(LinkNote.text), findsNothing);
+    web.say('length', {
+      'length': 40,
+      'links': ['https://a.kr/1']
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(LinkNote.text), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('빈 글은 보내지 않고, 쓰던 편집기는 그대로 있다', (tester) async {
