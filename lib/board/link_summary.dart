@@ -147,31 +147,7 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
                       width: 3, color: theme.colorScheme.outlineVariant))),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: EdgeInsets.only(right: mine ? _finger : 0),
-              child: Row(children: [
-                Expanded(child: Text(summary.source ?? '', style: small)),
-                // 보이는 단추. 누르는 곳은 아래에서 더 넓게 덮습니다.
-                if (folded)
-                  ExcludeSemantics(
-                    child: Row(children: [
-                      SizedBox(
-                        width: 18,
-                        height: 16,
-                        child: OverflowBox(
-                          maxWidth: 24,
-                          maxHeight: 24,
-                          child: Icon(
-                              _open ? Icons.arrow_drop_down : Icons.arrow_right,
-                              size: 24,
-                              color: small?.color),
-                        ),
-                      ),
-                      Text('AI 요약', style: small),
-                    ]),
-                  ),
-              ]),
-            ),
+            _head(small, folded: folded, mine: mine),
             if (summary.title.isNotEmpty)
               Text(summary.title,
                   style: read?.copyWith(fontWeight: FontWeight.w600)),
@@ -186,39 +162,76 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
             ],
           ]),
         ),
-        if (folded)
-          Positioned(
-            top: 0,
-            right: mine ? _finger : 0,
-            child: _pressable(
-              label: 'AI 요약: ${summary.title}',
-              expanded: _open,
-              onTap: _press,
-              child: const SizedBox(width: 88, height: _finger),
-            ),
-          ),
-        if (mine)
-          Positioned(
-            top: 0,
-            right: 0,
-            child: _pressable(
-              label:
-                  '요약 지우기: ${summary.title.isNotEmpty ? summary.title : summary.source ?? ''}',
-              onTap: widget.onRemove!,
-              child: SizedBox.square(
-                dimension: _finger,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Align(
-                      alignment: Alignment.topRight,
-                      child: Icon(Icons.close,
-                          size: 18, color: faintTextColor(context))),
-                ),
-              ),
-            ),
-          ),
+        // 누르는 곳은 보이는 것보다 넓게, 같은 줄을 한 번 더 덮어서.
+        Positioned(
+          top: 0,
+          left: 15,
+          right: 0,
+          child: _head(small, folded: folded, mine: mine, press: true),
+        ),
       ]),
     ]);
+  }
+
+  /// 출처와 바로 옆의 "AI 요약", 내 글이면 ×. [press]면 같은 자리에 보이지 않는 누르는 곳만 놓습니다.
+  Widget _head(TextStyle? style,
+      {required bool folded, required bool mine, bool press = false}) {
+    final summary = widget.summary;
+    Widget words(String text) => press
+        ? Opacity(
+            opacity: 0,
+            child: ExcludeSemantics(
+                child: RichText(
+                    text: TextSpan(text: text, style: style),
+                    textScaler: MediaQuery.textScalerOf(context))))
+        : Text(text, style: style);
+    final opener = Row(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(width: 8),
+      SizedBox(
+        width: 18,
+        height: 16,
+        child: press
+            ? null
+            : OverflowBox(
+                maxWidth: 24,
+                maxHeight: 24,
+                child: Icon(_open ? Icons.arrow_drop_down : Icons.arrow_right,
+                    size: 24, color: style?.color),
+              ),
+      ),
+      words('AI 요약'),
+    ]);
+    return Row(
+        crossAxisAlignment:
+            press ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Flexible(
+              child: IgnorePointer(
+                  ignoring: press, child: words(summary.source ?? ''))),
+          if (folded)
+            press
+                ? _pressable(
+                    label: 'AI 요약: ${summary.title}',
+                    expanded: _open,
+                    onTap: _press,
+                    child: SizedBox(height: _finger, child: opener))
+                : ExcludeSemantics(child: opener),
+          if (mine)
+            press
+                ? _pressable(
+                    label:
+                        '요약 지우기: ${summary.title.isNotEmpty ? summary.title : summary.source ?? ''}',
+                    onTap: widget.onRemove!,
+                    child: const SizedBox.square(dimension: _finger))
+                : SizedBox(
+                    width: _finger,
+                    height: 16,
+                    child: OverflowBox(
+                        maxHeight: 18,
+                        alignment: const Alignment(-0.5, 0),
+                        child: Icon(Icons.close,
+                            size: 18, color: faintTextColor(context)))),
+        ]);
   }
 
   static Widget _pressable(

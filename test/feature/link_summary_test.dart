@@ -165,6 +165,10 @@ void main() {
     }
     expect(press.overlaps(remove), isFalse);
     expect(press.contains(tester.getCenter(find.text('AI 요약'))), isTrue);
+    // 누르는 곳은 보이는 글자와 ×를 그대로 덮고, 모두 출처 바로 옆에 모여 있습니다.
+    expect(remove.contains(tester.getCenter(find.byIcon(Icons.close))), isTrue);
+    final source = tester.getRect(find.text('가나경제'));
+    expect(press.left - source.right, inInclusiveRange(-1, 1));
   });
 
   testWidgets('X와 스레드의 글은 누구 글인지만 보이고, 내 글이면 지울 수 있다', (tester) async {
