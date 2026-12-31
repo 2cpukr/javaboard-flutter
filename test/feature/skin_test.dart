@@ -513,6 +513,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('AI가 광고로 보고 닫은 내 댓글: 댓글 아래에 안내, 광고가 아니라고 알린다', (tester) async {
+    phone(tester, size: const Size(360, 1600));
+    final sent = <String>[];
+    var state = 'CLOSED';
+    final session = await _session(
+        sent,
+        (_) => {
+              ..._article({}),
+              'comments': {
+                'count': 1,
+                'items': [
+                  {
+                    'id': 34,
+                    'author': '나',
+                    'content': '더 싸게 알려 드려요',
+                    'secret': true,
+                    'mine': true,
+                    'heldAd': state,
+                  }
+                ],
+                'pages': {'current': 1, 'total': 1},
+              },
+            });
+    await tester.pumpWidget(MaterialApp(
+        home:
+            ArticleScreen(session: session, boardCode: 'free', articleId: 12)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('비밀 댓글로', findRichText: true), findsWidgets);
+    state = 'OBJECTED';
+    await tester.tap(find.text('광고가 아닙니다'));
+    await tester.pumpAndSettle();
+    expect(sent, ['POST /api/v1/boards/free/articles/12/comments/34/not-ad ']);
+    expect(find.text('광고가 아닙니다'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('목록: 스킨 딱지를 보이고, 한줄 게시판은 아래 칸으로 바로 쓴다', (tester) async {
     final sent = <String>[];
     var skin = 'market';

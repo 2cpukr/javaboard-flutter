@@ -907,10 +907,11 @@ class _ArticleScreenState extends State<ArticleScreen> {
     ];
   }
 
-  /// AI가 광고로 보고 닫은 내 글: 광고가 아니라고 관리자에게 알립니다.
-  Future<void> _notAd() async {
+  /// AI가 광고로 보고 닫은 내 글이나 댓글: 광고가 아니라고 관리자에게 알립니다.
+  Future<void> _notAd({Comment? comment}) async {
+    final of = comment == null ? _path : '$_path/comments/${comment.id}';
     try {
-      await widget.session.api.post('$_path/not-ad');
+      await widget.session.api.post('$of/not-ad');
       if (!mounted) return;
       _toast('관리자에게 알렸습니다.');
       await _load();
@@ -1046,6 +1047,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
           : null,
       onReply: canReply ? () => _writeComment(replyTo: c) : null,
       menu: menu,
+      onNotAd: () => _notAd(comment: c),
     );
     return Padding(
       padding: EdgeInsets.only(left: c.reply ? 20 : 0),

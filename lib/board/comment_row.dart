@@ -9,6 +9,7 @@ import 'article_models.dart';
 import 'board_models.dart';
 import 'comment_media.dart';
 import 'feed_row.dart';
+import 'held_ad.dart';
 import 'read_mark.dart';
 import 'word_box.dart';
 import 'written_at.dart';
@@ -28,6 +29,7 @@ class CommentRow extends StatelessWidget {
     required this.onChoose,
     required this.onReply,
     required this.menu,
+    this.onNotAd,
   });
 
   final Comment comment;
@@ -57,6 +59,9 @@ class CommentRow extends StatelessWidget {
 
   /// ⋮ 메뉴(값, 이름, 할 일). 비었으면 ⋮도 없습니다.
   final List<(String, String, VoidCallback)> menu;
+
+  /// AI가 광고로 보고 닫은 내 댓글: "광고가 아닙니다".
+  final VoidCallback? onNotAd;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +158,8 @@ class CommentRow extends StatelessWidget {
             CommentPhoto(api: session.api, address: photoPath),
           if (c.video != null && !c.deleted && !c.hidden)
             CommentVideoView(api: session.api, video: c.video!),
+          if (c.heldAd case final held?)
+            HeldAdBox(held, comment: true, onNotAd: onNotAd),
         ],
       ),
     );
