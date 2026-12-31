@@ -334,7 +334,8 @@ void main() {
     expect(log, contains('DELETE /api/v1/attendance/2'));
   });
 
-  testWidgets('출석체크: 가위바위보는 손을 골라야 출석하고, 모르는 방식과 비회원은 안내만', (tester) async {
+  testWidgets('출석체크: 가위바위보는 손 하나를 골라 둔 채 시작하고, 모르는 방식과 비회원은 안내만',
+      (tester) async {
     phone(tester, size: const Size(800, 4000));
     final log = <String>[];
     var key = 'rps';
@@ -349,10 +350,16 @@ void main() {
     await tester.pumpAndSettle();
     FilledButton button() =>
         tester.widget(find.widgetWithText(FilledButton, '출석하기'));
-    expect(button().onPressed, isNull);
+    Set<String> picked() => tester
+        .widget<SegmentedButton<String>>(find.byType(SegmentedButton<String>))
+        .selected;
+    expect(picked(), hasLength(1));
+    expect(button().onPressed, isNotNull);
     // 입력칸 이름은 웹과 같이 모든 방식에서 덕담입니다.
     expect(find.widgetWithText(TextField, '덕담'), findsOneWidget);
     await tester.tap(find.text('✌️ 가위'));
+    await tester.pumpAndSettle();
+    expect(picked(), {'SCISSORS'});
     await tester.tap(find.text('좋은 하루'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('출석하기'));
