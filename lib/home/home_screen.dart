@@ -13,6 +13,7 @@ import '../widgets/word_text.dart';
 import '../widgets/write_icon.dart';
 import 'home_data.dart';
 import 'read_only_note.dart';
+import 'shortcut_screens.dart';
 import 'site_banners.dart';
 
 /// 첫 화면(홈 탭): 배너, 인기·최근과 별을 누른 게시판 탭으로 나눈 글 목록.
@@ -75,7 +76,8 @@ class HomeScreen extends StatelessWidget {
           builder: (context, _) => FutureBuilder<HomePosts?>(
                 future: data.home,
                 builder: (context, snap) {
-                  final boards = session.favorites.boards;
+                  final picks =
+                      session.favorites.picks.where(opensHere).toList();
                   final home = snap.data;
                   // 다시 받는 동안에는 보던 글을 그대로 둡니다.
                   if (home == null &&
@@ -92,17 +94,22 @@ class HomeScreen extends StatelessWidget {
                           ? _Failed(onReload)
                           : _RecentFeed(session, home.recent, onReload)
                     ),
-                    // 별을 누른 게시판이 저마다 한 탭입니다(휴대폰 웹의 이름 줄과 같음).
-                    for (final board in boards)
+                    // 내 게시판에 고른 것이 저마다 한 탭입니다(휴대폰 웹의 이름 줄과 같음).
+                    for (final pick in picks)
                       (
-                        board.name,
-                        ArticleListScreen(
-                            key: PageStorageKey(board.code),
-                            session: session,
-                            board: board,
-                            renewed: data.renewed)
+                        pick.name,
+                        pick.code == null
+                            ? ShortcutTab(
+                                key: PageStorageKey(pick.key),
+                                session: session,
+                                pick: pick)
+                            : ArticleListScreen(
+                                key: PageStorageKey(pick.code),
+                                session: session,
+                                board: BoardItem(pick.code!, pick.name),
+                                renewed: data.renewed)
                       ),
-                    if (boards.isEmpty) ('내 게시판', _NoBoards(onShowBoards)),
+                    if (picks.isEmpty) ('내 게시판', _NoBoards(onShowBoards)),
                   ];
                   final tabBar = TabBar(
                     isScrollable: true,
@@ -112,7 +119,7 @@ class HomeScreen extends StatelessWidget {
                   return DefaultTabController(
                     key: ValueKey([
                       popular.isNotEmpty,
-                      for (final board in boards) board.code
+                      for (final pick in picks) pick.code ?? pick.key
                     ].join(' ')),
                     length: tabs.length,
                     child: NestedScrollView(

@@ -33,7 +33,7 @@ void main() {
       'GET /api/v1/banners?slot=HOME_TOP',
       'GET /api/v1/boards',
       'GET /api/v1/home',
-      'GET /api/v1/me/boards',
+      'GET /api/v1/me/menu',
       'GET /api/v1/me/unread',
       'GET /api/v1/popups?home=true',
     ]);

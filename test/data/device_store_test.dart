@@ -30,19 +30,19 @@ void main() {
     return boards;
   }
 
-  test('방문자의 내 게시판: 넣은 순서대로 남고, 빼면 없어지고, 10개까지만', () async {
+  test('방문자의 내 게시판: 넣은 순서대로 남고, 빼면 없어지고, 20개까지만', () async {
     FlutterSecureStorage.setMockInitialValues({});
     final boards = await visitorBoards();
     for (var i = 1; i <= FavoriteBoards.max; i++) {
       expect(await boards.toggle(BoardItem('b$i', '게시판 "$i"')), isNull);
     }
-    expect(await boards.toggle(const BoardItem('b11', '열한째')),
-        '내 게시판은 10개까지 넣을 수 있습니다.');
+    expect(await boards.toggle(const BoardItem('b21', '스물한째')),
+        '내 게시판은 20개까지 넣을 수 있습니다.');
     await boards.toggle(const BoardItem('b1', ''));
 
     final again = await visitorBoards();
-    expect(
-        again.boards.map((b) => b.code), [for (var i = 2; i <= 10; i++) 'b$i']);
+    expect(again.boards.map((b) => b.code),
+        [for (var i = 2; i <= FavoriteBoards.max; i++) 'b$i']);
     expect(again.boards.first.name, '게시판 "2"');
   });
 

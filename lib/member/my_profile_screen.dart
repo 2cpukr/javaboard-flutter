@@ -115,14 +115,14 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                 for (final (icon, label, open)
                     in <(IconData, String, WidgetBuilder)>[
                   (
-                    Icons.article_outlined,
-                    '내 글·댓글·스크랩',
-                    (_) => MyActivityScreen(session: session)
-                  ),
-                  (
                     Icons.star_border,
                     '내 게시판',
                     (_) => MyBoardsScreen(session: session)
+                  ),
+                  (
+                    Icons.article_outlined,
+                    '내 글·댓글·스크랩',
+                    (_) => MyActivityScreen(session: session)
                   ),
                   (
                     Icons.toll_outlined,
