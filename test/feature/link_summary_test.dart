@@ -167,6 +167,26 @@ void main() {
     expect(press.contains(tester.getCenter(find.text('AI 요약'))), isTrue);
   });
 
+  testWidgets('X와 스레드의 글은 누구 글인지만 보이고, 내 글이면 지울 수 있다', (tester) async {
+    const post = 'https://x.com/hong/status/20';
+    await open(
+        tester,
+        {
+          'content': post,
+          'links': [
+            {'address': post, 'source': 'X, 홍길동', 'more': false}
+          ]
+        },
+        mine: true);
+    expect(find.text('X, 홍길동'), findsOneWidget);
+    expect(find.text('AI 요약'), findsNothing);
+    final remove = find.bySemanticsLabel('요약 지우기: X, 홍길동');
+    expect(tester.getSize(remove), const Size(48, 48));
+    await tester.tapAt(tester.getRect(remove).bottomRight - const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('지우기'), findsOneWidget);
+  });
+
   test('요약이 없는 서버의 글도 그대로 읽는다', () {
     expect(LinkSummary.listFrom(null), isEmpty);
     expect(LinkSummary.listFrom([<String, dynamic>{}]).single.source, isNull);
