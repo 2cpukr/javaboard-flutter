@@ -19,7 +19,7 @@ class SnailScreen extends StatefulWidget {
 
   final Session session;
 
-  /// 달리는 속도의 흔들림(테스트에서 고정).
+  /// 미리 골라 두는 달팽이와 달리는 속도의 흔들림(테스트에서 고정).
   final Random? random;
 
   @override
@@ -32,7 +32,8 @@ class _SnailScreenState extends State<SnailScreen>
   late final AnimationController _run = AnimationController(vsync: this)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) {
-        setState(() {});
+        // 다음 판의 달팽이도 미리 골라 둡니다.
+        setState(() => _pick = _anySnail());
         // 달리는 동안 순위가 먼저 결과를 알려 주지 않게, 다 들어온 뒤에 읽습니다.
         _loadRanking();
       }
@@ -40,6 +41,8 @@ class _SnailScreenState extends State<SnailScreen>
 
   SnailRules? _rules;
   Object? _loadError;
+
+  /// 고른 달팽이. 열 때와 한 판이 끝날 때마다 무작위로 골라 두어 "출발"만 눌러도 됩니다(웹과 같음).
   int? _pick;
   final _bet = TextEditingController();
   String? _error;
@@ -73,6 +76,7 @@ class _SnailScreenState extends State<SnailScreen>
       if (!mounted) return;
       setState(() {
         _rules = SnailRules.from(json);
+        _pick ??= _anySnail();
         if (_bet.text.isEmpty) _bet.text = '${_rules!.minBet}';
       });
     } catch (e) {
@@ -92,6 +96,8 @@ class _SnailScreenState extends State<SnailScreen>
     } catch (_) {}
   }
 
+  int _anySnail() => _random.nextInt(_rules!.snails) + 1;
+
   bool get _running => _run.isAnimating;
   bool get _finished => _race != null && !_running;
 
@@ -100,10 +106,6 @@ class _SnailScreenState extends State<SnailScreen>
   Future<void> _play() async {
     final rules = _rules!;
     final bet = int.tryParse(_bet.text.trim());
-    if (_pick == null) {
-      setState(() => _error = '달팽이를 고르세요.');
-      return;
-    }
     if (bet == null || bet < rules.minBet || bet > rules.maxBet) {
       setState(() => _error = '포인트는 ${rules.minBet}~${rules.maxBet}점 사이로 거세요.');
       return;
@@ -143,6 +145,8 @@ class _SnailScreenState extends State<SnailScreen>
     final longest = paces.values.map((p) => p.duration).reduce(max);
     _run.duration = Duration(milliseconds: longest);
     if (MediaQuery.of(context).disableAnimations) {
+      // 0부터 다시: 이미 1이면 끝났다는 알림이 오지 않습니다.
+      _run.value = 0;
       _run.value = 1;
       return;
     }

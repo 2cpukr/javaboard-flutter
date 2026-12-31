@@ -103,14 +103,12 @@ void main() {
         MaterialApp(home: SnailScreen(session: session, random: Random(1))));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('출발'));
-    await tester.pump();
-    expect(find.text('달팽이를 고르세요.'), findsOneWidget);
-
-    await tester.tap(find.text('3번').last);
-    bool picked(String points) => tester
-        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, points))
+    bool picked(String label) => tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
         .selected;
+    await tester.tap(find.text('3번').last);
+    await tester.pump();
+    expect(picked('3번'), isTrue);
     expect(picked('200점'), isTrue, reason: '처음에는 최저');
     await tester.enterText(find.byType(TextField), '250');
     await tester.pump();
@@ -132,6 +130,58 @@ void main() {
     expect(find.text('300점을 걸어 900점을 받았어요.'), findsOneWidget);
     expect(find.text('남은 판 16'), findsOneWidget);
   });
+
+  for (final still in [false, true]) {
+    testWidgets('달팽이가 골라져 있어 출발만 눌러도 되고, 끝나면 다시 고른다(움직임 줄이기 $still)',
+        (tester) async {
+      final sent = <int>[];
+      final session = await _session((req) async {
+        if (req.url.path == '/api/v1/me') return json({'nickname': '나'});
+        if (req.method == 'POST') {
+          final pick = (jsonDecode(req.body) as Map)['snail'] as int;
+          sent.add(pick);
+          return json({
+            'pick': pick,
+            'bet': 200,
+            'order': [1, 2, 3, 4, 5],
+            'place': pick,
+            'payout': 0,
+            'balance': 5600,
+            'left': 16,
+          });
+        }
+        return json(_rules(left: 17));
+      }, signedIn: true);
+      phone(tester, size: const Size(800, 2000));
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: still),
+            child: child!),
+        home: SnailScreen(session: session, random: Random(1)),
+      ));
+      await tester.pumpAndSettle();
+      int picked() {
+        final on = [
+          for (var n = 1; n <= 5; n++)
+            if (tester
+                .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '$n번'))
+                .selected)
+              n,
+        ];
+        expect(on, hasLength(1));
+        return on.single;
+      }
+
+      final shown = <int>[];
+      for (var round = 0; round < 6; round++) {
+        shown.add(picked());
+        await tester.tap(find.text('출발'));
+        await tester.pumpAndSettle();
+      }
+      expect(sent, shown);
+      expect(shown.toSet().length, greaterThan(1), reason: '판마다 새로 고름');
+    });
+  }
 
   testWidgets('게임 순위: 오늘과 지난주를 바꿔 보고, 경주가 끝나면 다시 읽는다', (tester) async {
     var asked = 0;
