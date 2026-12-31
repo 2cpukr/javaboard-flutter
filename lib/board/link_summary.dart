@@ -6,7 +6,7 @@ import '../widgets/faint_color.dart';
 import '../widgets/linked_text.dart';
 
 /// 글 속 링크가 무엇인지 알려 주는 AI의 짧은 요약(서버 `article.links`). X와 스레드의 글은 누구 글인지([source])만
-/// 있고 제목과 요약이 비어 있습니다.
+/// 있고 제목과 요약이 비어 있고, 사이트가 요약하지 않기로 한 글(정치 등)은 요약만 비어 있습니다.
 class LinkSummary {
   const LinkSummary(
       {required this.address,
@@ -34,7 +34,8 @@ class LinkSummary {
   final String title;
   final String summary;
 
-  bool get authorOnly => title.isEmpty;
+  /// 눌러 펼 요약이 있습니다.
+  bool get summarized => title.isNotEmpty && summary.isNotEmpty;
 
   /// 한국어가 아닌 페이지라 펴면 한국어로 자세한 내용이 더 있습니다(서버 0.7.44부터).
   final bool more;
@@ -130,7 +131,7 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final read = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
     final mine = widget.onRemove != null;
-    final folded = !summary.authorOnly;
+    final folded = summary.summarized;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LinkedText([TextPart(summary.address, summary.address)],
           style: widget.style),
@@ -171,7 +172,7 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
                   ),
               ]),
             ),
-            if (folded)
+            if (summary.title.isNotEmpty)
               Text(summary.title,
                   style: read?.copyWith(fontWeight: FontWeight.w600)),
             if (_open) ...[
@@ -201,7 +202,8 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
             top: 0,
             right: 0,
             child: _pressable(
-              label: '요약 지우기: ${folded ? summary.title : summary.source ?? ''}',
+              label:
+                  '요약 지우기: ${summary.title.isNotEmpty ? summary.title : summary.source ?? ''}',
               onTap: widget.onRemove!,
               child: SizedBox.square(
                 dimension: _finger,
