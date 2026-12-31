@@ -26,6 +26,7 @@ import '../widgets/toast.dart';
 import 'editor_pane.dart';
 import 'editor_text.dart';
 import 'editor_web.dart';
+import 'link_note.dart';
 import 'part_row.dart';
 import 'skin_field.dart';
 import 'write_foot.dart';
@@ -150,9 +151,27 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   /// 편집기로 쓴 글을 간단히 고치면 서식(굵게, 본문 속 사진 등)이 사라집니다.
   bool get _losesFormat => _source?.html != null && _rich == null;
 
+  /// 넣은 링크의 AI 요약이 언제 나오는지 알리기. 요약이 붙지 않는 게시판이면 null.
+  late final LinkNote? _linkNote = switch (widget.board.noSummarySites) {
+    final sites? => LinkNote(
+        noSummarySites: sites,
+        server: widget.session.api.resolve('/'),
+        start: _content.text,
+        tell: () {
+          if (_secret || !mounted) return false;
+          toast(context, LinkNote.text);
+          return true;
+        }),
+    null => null,
+  };
+
   @override
   void initState() {
     super.initState();
+    _linkNote;
+    _content.addListener(() {
+      if (_rich == null) _linkNote?.look(_content.text);
+    });
     _opened;
     _plainStart;
     for (final field in [_title, _content, ..._extras.values]) {
@@ -164,6 +183,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   @override
   void dispose() {
+    _linkNote?.close();
     _title.dispose();
     _content.dispose();
     _formFocus.dispose();
@@ -630,6 +650,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                       pick: widget.pickPhotos,
                       onChanged: () => setState(() {}),
                       onPlain: _writePlain,
+                      onLinks: (links) => _linkNote?.look(links.join('\n')),
                     ),
                   ),
           ),

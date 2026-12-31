@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/photo/upload_toast.dart';
 import 'package:javaboard_app/widgets/toast.dart';
 
 /// 짧은 알림: 어느 사이트 앱의 테마에서도 웹과 같은 상자로, 글자만큼만 넓게 보입니다.
@@ -41,5 +42,31 @@ void main() {
     expect(box.left, greaterThanOrEqualTo(16));
     expect(box.right, lessThanOrEqualTo(344));
     expect(tester.getSize(find.text(text)).height, greaterThan(40));
+  });
+
+  testWidgets('사이트 앱이 테마로 바꾼 색은 올리는 중 알림에도 쓰인다', (tester) async {
+    const paper = Color(0xFFF5F7FA);
+    const ink = Color(0xFF1A2333);
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(
+        theme: const JavaboardConfig().themeOrDefault.copyWith(
+            snackBarTheme: const SnackBarThemeData(
+                backgroundColor: paper,
+                contentTextStyle: TextStyle(color: ink))),
+        home: Scaffold(body: Builder(builder: (c) {
+          context = c;
+          return const SizedBox.expand();
+        }))));
+    final toast = UploadToast.show(context)..update(40, 100);
+    await tester.pump();
+    final text = find.textContaining('파일 올리는 중 40%');
+    expect(tester.widget<Text>(text).style!.color, ink);
+    expect(
+        tester
+            .widget<Material>(
+                find.ancestor(of: text, matching: find.byType(Material)).first)
+            .color,
+        paper);
+    toast.close();
   });
 }

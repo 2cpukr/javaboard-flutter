@@ -23,6 +23,7 @@ class EditorPane extends StatefulWidget {
     required this.doc,
     required this.onChanged,
     required this.onPlain,
+    this.onLinks,
     this.web = WebViewEditor.new,
     this.pick,
   });
@@ -40,6 +41,9 @@ class EditorPane extends StatefulWidget {
 
   /// 편집기를 열지 못했을 때 "간단히 쓰기"를 누르면.
   final VoidCallback onPlain;
+
+  /// 본문이 바뀔 때 한 줄에 홀로 있는 주소들. 옛 서버의 편집기는 알려 주지 않습니다.
+  final ValueChanged<List<String>>? onLinks;
 
   final EditorWebMaker web;
 
@@ -147,6 +151,9 @@ class EditorPaneState extends State<EditorPane> {
         });
       case 'length':
         _tell(() => _length = (message['length'] as num?)?.toInt());
+        if (message['links'] case final List links) {
+          widget.onLinks?.call(links.cast<String>());
+        }
       case 'pickImages':
         addPhotos();
       case 'turnImage':

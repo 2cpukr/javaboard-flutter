@@ -102,6 +102,7 @@ class BoardInfo {
     this.canAsk = false,
     this.signInToWrite = false,
     this.maxFiles,
+    this.noSummarySites,
   });
 
   factory BoardInfo.from(Map<String, dynamic> json) {
@@ -145,6 +146,7 @@ class BoardInfo {
           ? null
           : ListChoice.from(json['listChoice'] as Map),
       maxFiles: (json['maxFiles'] as num?)?.toInt(),
+      noSummarySites: (json['noSummarySites'] as List?)?.cast<String>(),
       canAsk: json['skin'] == 'guest_inquiry' && permissions['write'] == true,
       signInToWrite: json['signInToWrite'] == true,
     );
@@ -152,6 +154,9 @@ class BoardInfo {
 
   /// 글 하나에 붙일 수 있는 파일 수. 0이면 첨부를 쓰지 않는 게시판, 알려 주지 않는 옛 서버면 null.
   final int? maxFiles;
+
+  /// 새 글의 링크에 AI 요약이 붙으면 요약하지 않는 사이트들, 붙지 않거나 옛 서버면 null.
+  final List<String>? noSummarySites;
 
   /// 게시판 이름. 불러오지 못했으면 빈 문자열.
   final String name;
