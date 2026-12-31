@@ -220,7 +220,6 @@ void main() {
                     'status': 'SOLD',
                     'seller': true,
                     'counted': true,
-                    'dealer': false,
                     'relist': {'now': true, 'postId': null, 'from': null}
                   }
                 }),
@@ -275,7 +274,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2027-01-02부터 다시 올릴 수 있습니다.'), findsOneWidget);
     expect(find.text('다시 올리기'), findsNothing);
-    expect(find.text('판매자'), findsOneWidget);
+    expect(find.text('판매자'), findsNothing);
     expect(find.byTooltip('판매자의 판매 기록'), findsNothing);
   });
 
