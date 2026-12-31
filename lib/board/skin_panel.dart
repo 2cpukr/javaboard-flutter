@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../widgets/faint_color.dart';
 import '../widgets/note_button.dart';
 import '../widgets/confirm.dart';
 import '../widgets/toast.dart';
@@ -152,12 +151,8 @@ class SkinPanel extends StatelessWidget {
                   else
                     const SizedBox(height: 40),
                 ]),
-                // 판매자 그룹의 글은 숫자 대신 "판매자"(서버 javaboard 0.7.61부터).
-                if (trade['dealer'] == true)
-                  Text('판매자',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: faintTextColor(context)))
-                else if (trade['counted'] == true)
+                // 판매자 그룹의 글에는 숫자가 없습니다(서버 javaboard 0.7.61부터).
+                if (trade['counted'] == true)
                   SellerCounts(api: api, articlePath: articlePath),
               ])));
       final relist = (trade['relist'] as Map?) ?? const {};
