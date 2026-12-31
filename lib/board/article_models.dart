@@ -93,6 +93,7 @@ class Comment {
     this.byWriter = false,
     this.imageId,
     this.video,
+    this.heldAd,
   });
 
   factory Comment.from(Map<String, dynamic> json) => Comment(
@@ -112,6 +113,7 @@ class Comment {
         video: json['video'] is Map
             ? CommentVideo.from(json['video'] as Map<String, dynamic>)
             : null,
+        heldAd: json['heldAd'] as String?,
       );
 
   final int id;
@@ -138,6 +140,9 @@ class Comment {
 
   /// 댓글의 동영상 링크. 없으면 null.
   final CommentVideo? video;
+
+  /// AI가 광고로 보고 비밀 댓글로 바꾼 내 댓글이면 그 상태([HeldAdBox]). 아니면 null.
+  final String? heldAd;
 }
 
 /// 댓글에 넣은 유튜브(쇼츠)·틱톡·인스타그램 릴스 동영상.
