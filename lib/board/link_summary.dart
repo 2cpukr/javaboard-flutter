@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../widgets/faint_color.dart';
 import '../widgets/linked_text.dart';
 
-/// 글 속 링크가 무엇인지 알려 주는 AI의 짧은 요약(서버 `article.links`).
+/// 글 속 링크가 무엇인지 알려 주는 AI의 짧은 요약(서버 `article.links`). X와 스레드의 글은 누구 글인지([source])만
+/// 있고 제목과 요약이 비어 있습니다.
 class LinkSummary {
   const LinkSummary(
       {required this.address,
@@ -32,6 +33,8 @@ class LinkSummary {
   final String? source;
   final String title;
   final String summary;
+
+  bool get authorOnly => title.isEmpty;
 
   /// 한국어가 아닌 페이지라 펴면 한국어로 자세한 내용이 더 있습니다(서버 0.7.44부터).
   final bool more;
@@ -127,10 +130,13 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final read = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
     final mine = widget.onRemove != null;
+    final folded = !summary.authorOnly;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LinkedText([TextPart(summary.address, summary.address)],
           style: widget.style),
       Stack(children: [
+        // ×를 누를 자리.
+        if (mine) const SizedBox(height: _finger),
         Container(
           margin: const EdgeInsets.only(top: 4, bottom: 8),
           padding: const EdgeInsets.only(left: 12),
@@ -145,27 +151,29 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
               child: Row(children: [
                 Expanded(child: Text(summary.source ?? '', style: small)),
                 // 보이는 단추. 누르는 곳은 아래에서 더 넓게 덮습니다.
-                ExcludeSemantics(
-                  child: Row(children: [
-                    SizedBox(
-                      width: 18,
-                      height: 16,
-                      child: OverflowBox(
-                        maxWidth: 24,
-                        maxHeight: 24,
-                        child: Icon(
-                            _open ? Icons.arrow_drop_down : Icons.arrow_right,
-                            size: 24,
-                            color: small?.color),
+                if (folded)
+                  ExcludeSemantics(
+                    child: Row(children: [
+                      SizedBox(
+                        width: 18,
+                        height: 16,
+                        child: OverflowBox(
+                          maxWidth: 24,
+                          maxHeight: 24,
+                          child: Icon(
+                              _open ? Icons.arrow_drop_down : Icons.arrow_right,
+                              size: 24,
+                              color: small?.color),
+                        ),
                       ),
-                    ),
-                    Text('AI 요약', style: small),
-                  ]),
-                ),
+                      Text('AI 요약', style: small),
+                    ]),
+                  ),
               ]),
             ),
-            Text(summary.title,
-                style: read?.copyWith(fontWeight: FontWeight.w600)),
+            if (folded)
+              Text(summary.title,
+                  style: read?.copyWith(fontWeight: FontWeight.w600)),
             if (_open) ...[
               Text(summary.summary, style: read),
               if (_slow)
@@ -177,22 +185,23 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
             ],
           ]),
         ),
-        Positioned(
-          top: 0,
-          right: mine ? _finger : 0,
-          child: _pressable(
-            label: 'AI 요약: ${summary.title}',
-            expanded: _open,
-            onTap: _press,
-            child: const SizedBox(width: 88, height: _finger),
+        if (folded)
+          Positioned(
+            top: 0,
+            right: mine ? _finger : 0,
+            child: _pressable(
+              label: 'AI 요약: ${summary.title}',
+              expanded: _open,
+              onTap: _press,
+              child: const SizedBox(width: 88, height: _finger),
+            ),
           ),
-        ),
         if (mine)
           Positioned(
             top: 0,
             right: 0,
             child: _pressable(
-              label: '요약 지우기: ${summary.title}',
+              label: '요약 지우기: ${folded ? summary.title : summary.source ?? ''}',
               onTap: widget.onRemove!,
               child: SizedBox.square(
                 dimension: _finger,
@@ -216,6 +225,7 @@ class _LinkWithSummaryState extends State<LinkWithSummary> {
           required VoidCallback onTap,
           required Widget child}) =>
       Semantics(
+        container: true,
         button: true,
         label: label,
         expanded: expanded,
