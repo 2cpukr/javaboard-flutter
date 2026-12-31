@@ -187,6 +187,28 @@ void main() {
     expect(find.text('지우기'), findsOneWidget);
   });
 
+  testWidgets('사이트가 요약하지 않기로 한 글은 출처와 제목만 보이고 펼 것이 없다', (tester) async {
+    await open(
+        tester,
+        {
+          'content': news,
+          'links': [
+            {
+              'address': news,
+              'source': '가나신문',
+              'title': '국회 본회의 열림',
+              'summary': null,
+              'more': false
+            }
+          ]
+        },
+        mine: true);
+    expect(find.text('가나신문'), findsOneWidget);
+    expect(find.text('국회 본회의 열림'), findsOneWidget);
+    expect(find.text('AI 요약'), findsNothing);
+    expect(find.bySemanticsLabel('요약 지우기: 국회 본회의 열림'), findsOneWidget);
+  });
+
   test('요약이 없는 서버의 글도 그대로 읽는다', () {
     expect(LinkSummary.listFrom(null), isEmpty);
     expect(LinkSummary.listFrom([<String, dynamic>{}]).single.source, isNull);
