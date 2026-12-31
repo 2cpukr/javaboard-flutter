@@ -31,10 +31,10 @@ class SkinPanel extends StatelessWidget {
   final bool manage;
   final VoidCallback onChanged;
 
-  /// "다시 올리기"를 눌렀을 때(판매자). 지금 되는지는 서버가 정합니다.
+  /// "끌어 올리기"를 눌렀을 때(판매자). 지금 되는지는 서버가 정합니다.
   final Future<Object?> Function()? onRelist;
 
-  /// 다시 올린 글을 열 때.
+  /// 끌어 올린 글을 열 때.
   final void Function(int articleId)? onOpen;
 
   /// 고를 수 있는 거래 상태.
@@ -45,7 +45,7 @@ class SkinPanel extends StatelessWidget {
     'UNSOLD': '미판매',
   };
 
-  /// 판매 중에 다시 올려서 닫힌 글의 상태. 고르는 것이 아닙니다.
+  /// 판매 중에 끌어 올려서 닫힌 글의 상태. 고르는 것이 아닙니다.
   static const relisted = 'RELISTED';
 
   /// 이 글의 질문을 쓴 회원이 아직 채택하지 않았는지(댓글에 채택 버튼을 둠).
@@ -123,7 +123,7 @@ class SkinPanel extends StatelessWidget {
       // 파는 사람과 사는 사람에게 맞는 규칙은 서버가 고릅니다(javaboard 0.7.57부터).
       final rules = ((trade['rules'] as List?) ?? const []).cast<String>();
       final label =
-          status == relisted ? '다시 올림' : marketLabels[status] ?? status;
+          status == relisted ? '끌어 올림' : marketLabels[status] ?? status;
       children.add(SizedBox(
           width: double.infinity,
           child: Wrap(
@@ -164,15 +164,15 @@ class SkinPanel extends StatelessWidget {
               await onRelist!();
               onChanged();
             },
-            child: const Text('다시 올리기'),
+            child: const Text('끌어 올리기'),
           )
         else if (again != null && onOpen != null)
           TextButton(
             onPressed: () => onOpen!(again),
-            child: const Text('다시 올린 글 보기'),
+            child: const Text('끌어 올린 글 보기'),
           )
         else if (relist['from'] != null)
-          Text('${relist['from']}부터 다시 올릴 수 있습니다.',
+          Text('${relist['from']}부터 끌어 올릴 수 있습니다.',
               style: theme.textTheme.bodySmall),
       ];
       if (actions.isNotEmpty) {

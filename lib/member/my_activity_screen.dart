@@ -13,7 +13,7 @@ import '../widgets/search_row.dart';
 import '../widgets/toast.dart';
 
 /// 내 글, 내 댓글, 스크랩. 거래 상태가 있는 글(중고장터)이 있으면 내 글을 게시판과 상태로 거르고,
-/// 끝난 글을 다시 올릴 수 있습니다. 누르면 그 글(댓글이면 그 자리)을 엽니다. 스크랩은 제목으로 찾고 지울 수 있습니다.
+/// 끝난 글을 끌어 올릴 수 있습니다. 누르면 그 글(댓글이면 그 자리)을 엽니다. 스크랩은 제목으로 찾고 지울 수 있습니다.
 class MyActivityScreen extends StatefulWidget {
   const MyActivityScreen({super.key, required this.session, this.initial = 0});
 
@@ -266,7 +266,7 @@ class _ActivityRow extends StatelessWidget {
         if (onRelist != null)
           Padding(
             padding: const EdgeInsets.only(left: 4),
-            child: TextButton(onPressed: onRelist, child: const Text('다시 올리기')),
+            child: TextButton(onPressed: onRelist, child: const Text('끌어 올리기')),
           ),
       ]),
     );

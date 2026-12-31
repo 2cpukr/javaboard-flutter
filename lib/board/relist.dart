@@ -7,7 +7,7 @@ import 'article_models.dart';
 import 'article_screen.dart';
 import 'board_models.dart';
 
-/// 중고장터의 글을 다시 올립니다: 지난 글로 채운 글쓰기를 열고, 올리면 새 글을 엽니다.
+/// 중고장터의 글을 끌어 올립니다: 지난 글로 채운 글쓰기를 열고, 올리면 새 글을 엽니다.
 /// 지금 올릴 수 없으면(이미 올림, 간격이 안 지남) 까닭을 알립니다. 새 글을 올렸으면 true.
 Future<bool> openRelist(BuildContext context, Session session,
     {required String boardCode,
