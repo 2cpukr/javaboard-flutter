@@ -33,20 +33,18 @@ class LinkSummary {
   final String title;
   final String summary;
 
-  /// 한국어가 아닌 페이지라 "한국어로 자세히 보기"가 있습니다(서버 0.7.44부터).
+  /// 한국어가 아닌 페이지라 펴면 한국어로 자세한 내용이 더 있습니다(서버 0.7.44부터).
   final bool more;
 }
 
-/// "한국어로 자세히 보기"를 펴면 서버가 주는 것: 줄들, 없으면 까닭.
+/// 해외 링크를 펴면 서버가 주는 자세한 내용. 만들지 못했으면 빕니다.
 class LinkDetail {
-  const LinkDetail(this.lines, {this.problem});
+  const LinkDetail(this.lines);
 
   factory LinkDetail.from(Map<String, dynamic> json) => LinkDetail(
-      [for (final line in (json['lines'] as List?) ?? const []) '$line'],
-      problem: json['problem'] as String?);
+      [for (final line in (json['lines'] as List?) ?? const []) '$line']);
 
   final List<String> lines;
-  final String? problem;
 }
 
 typedef OpenLinkDetail = Future<LinkDetail> Function(LinkSummary summary);
@@ -60,15 +58,16 @@ class LinkSummaries {
   final List<LinkSummary> all;
   final void Function(LinkSummary summary)? onRemove;
 
-  /// "한국어로 자세히 보기"를 처음 펼 때 서버에 묻습니다.
+  /// 해외 링크의 요약을 처음 펼 때 자세한 내용을 서버에 묻습니다.
   final OpenLinkDetail? onOpen;
 
   LinkSummary? of(String? address) =>
       all.where((summary) => summary.address == address).firstOrNull;
 }
 
-/// 한 줄에 홀로 있는 주소와 그 아래 세로줄 옆의 요약. 주소는 누르고 요약은 읽기만 합니다(웹과 같은 모양).
-class LinkWithSummary extends StatelessWidget {
+/// 한 줄에 홀로 있는 주소와 그 아래 세로줄 옆의 출처와 제목. 요약은 "AI 요약"을 눌러 폅니다(웹과 같은 모양).
+/// 해외 링크는 처음 펼 때 한 번 묻고, 한국어로 자세한 내용이 짧은 요약 아래에 이어집니다.
+class LinkWithSummary extends StatefulWidget {
   const LinkWithSummary(this.summary,
       {super.key, this.style, this.onRemove, this.onOpen});
 
@@ -78,159 +77,161 @@ class LinkWithSummary extends StatelessWidget {
   final OpenLinkDetail? onOpen;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final small = theme.textTheme.bodySmall;
-    final read = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      LinkedText([TextPart(summary.address, summary.address)], style: style),
-      Container(
-        margin: const EdgeInsets.only(top: 4, bottom: 8),
-        padding: const EdgeInsets.only(left: 12),
-        decoration: BoxDecoration(
-            border: Border(
-                left: BorderSide(
-                    width: 3, color: theme.colorScheme.outlineVariant))),
-        child: Stack(children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: EdgeInsets.only(right: onRemove == null ? 0 : 28),
-              child: Row(children: [
-                Expanded(
-                    child: Text(summary.source ?? '',
-                        style: small?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant))),
-                Text('AI 요약',
-                    style: small?.copyWith(color: faintTextColor(context))),
-              ]),
-            ),
-            Text(summary.title,
-                style: read?.copyWith(fontWeight: FontWeight.w600)),
-            Text(summary.summary, style: read),
-            if (summary.more && onOpen != null)
-              _LinkMore(
-                  key: ValueKey(summary.address),
-                  open: () => onOpen!(summary),
-                  style: read),
-          ]),
-          // 누르는 곳은 손가락만큼 넓게, 보이는 ×는 작게.
-          if (onRemove != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Semantics(
-                button: true,
-                label: '요약 지우기: ${summary.title}',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onRemove,
-                  child: SizedBox.square(
-                    dimension: 48,
-                    child: Align(
-                        alignment: Alignment.topRight,
-                        child: Icon(Icons.close,
-                            size: 18, color: faintTextColor(context))),
-                  ),
-                ),
-              ),
-            ),
-        ]),
-      ),
-    ]);
-  }
+  State<LinkWithSummary> createState() => _LinkWithSummaryState();
 }
 
-/// 요약 아랫줄의 "한국어로 자세히 보기". 처음 누를 때 한 번 묻고, 그 뒤에는 접고 펴기만 합니다(웹과 같은 모양).
-class _LinkMore extends StatefulWidget {
-  const _LinkMore({super.key, required this.open, this.style});
+class _LinkWithSummaryState extends State<LinkWithSummary> {
+  /// 누르는 곳의 크기. 보이는 글자와 ×는 작아도 손가락만큼 넓게.
+  static const double _finger = 48;
 
-  final Future<LinkDetail> Function() open;
-  final TextStyle? style;
-
-  @override
-  State<_LinkMore> createState() => _LinkMoreState();
-}
-
-class _LinkMoreState extends State<_LinkMore> {
   List<String> _lines = const [];
   bool _open = false;
   bool _asking = false;
+  bool _slow = false;
 
-  /// 기다리는 중이거나 안 된 까닭.
-  String? _note;
+  void _press() {
+    setState(() => _open = !_open);
+    if (_open) _askMore();
+  }
 
-  Future<void> _press() async {
-    if (_asking) return;
-    if (_lines.isNotEmpty) {
-      setState(() => _open = !_open);
+  Future<void> _askMore() async {
+    final ask = widget.onOpen;
+    if (!widget.summary.more || ask == null || _asking || _lines.isNotEmpty) {
       return;
     }
     _asking = true;
     // 이미 만든 것은 바로 와서, 기다리라는 말이 번쩍이지 않게 조금 뒤에 보입니다.
     final slow = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() => _note = '원문을 읽고 정리하는 중...');
+      if (mounted) setState(() => _slow = true);
     });
-    LinkDetail answer;
+    var lines = const <String>[];
     try {
-      answer = await widget.open();
-    } catch (e) {
-      answer = LinkDetail(const [], problem: '$e');
-    } finally {
-      slow.cancel();
-      _asking = false;
+      lines = (await ask(widget.summary)).lines;
+    } catch (_) {
+      // 짧은 요약은 이미 보이므로 알리지 않고, 다음에 펼 때 다시 묻습니다.
     }
+    slow.cancel();
+    _asking = false;
     if (!mounted) return;
     setState(() {
-      _lines = answer.lines;
-      _open = _lines.isNotEmpty;
-      _note = _open ? null : answer.problem ?? '지금은 정리하지 못했습니다. 나중에 다시 눌러 주세요.';
+      _slow = false;
+      _lines = lines;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final faint = Theme.of(context).colorScheme.onSurfaceVariant;
-    final style = widget.style;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Semantics(
-        button: true,
-        expanded: _open,
-        child: InkWell(
-          onTap: _press,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Transform.translate(
-                  offset: const Offset(-6, 0),
-                  child: Icon(_open ? Icons.arrow_drop_down : Icons.arrow_right,
-                      size: 24, color: faint)),
-              Flexible(
-                child: Transform.translate(
-                    offset: const Offset(-8, 0),
-                    child: Text(_open ? '접기' : '한국어로 자세히 보기',
-                        style: style?.copyWith(color: faint))),
-              ),
-            ]),
+    final theme = Theme.of(context);
+    final summary = widget.summary;
+    final small = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final read = theme.textTheme.bodyMedium?.copyWith(height: 1.5);
+    final mine = widget.onRemove != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LinkedText([TextPart(summary.address, summary.address)],
+          style: widget.style),
+      Stack(children: [
+        Container(
+          margin: const EdgeInsets.only(top: 4, bottom: 8),
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+              border: Border(
+                  left: BorderSide(
+                      width: 3, color: theme.colorScheme.outlineVariant))),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: EdgeInsets.only(right: mine ? _finger : 0),
+              child: Row(children: [
+                Expanded(child: Text(summary.source ?? '', style: small)),
+                // 보이는 단추. 누르는 곳은 아래에서 더 넓게 덮습니다.
+                ExcludeSemantics(
+                  child: Row(children: [
+                    SizedBox(
+                      width: 18,
+                      height: 16,
+                      child: OverflowBox(
+                        maxWidth: 24,
+                        maxHeight: 24,
+                        child: Icon(
+                            _open ? Icons.arrow_drop_down : Icons.arrow_right,
+                            size: 24,
+                            color: small?.color),
+                      ),
+                    ),
+                    Text('AI 요약', style: small),
+                  ]),
+                ),
+              ]),
+            ),
+            Text(summary.title,
+                style: read?.copyWith(fontWeight: FontWeight.w600)),
+            if (_open) ...[
+              Text(summary.summary, style: read),
+              if (_slow)
+                Semantics(
+                    liveRegion: true,
+                    child: Text('원문을 읽고 정리하는 중...',
+                        style: read?.copyWith(color: small?.color))),
+              for (final line in _lines) _line(line, read),
+            ],
+          ]),
+        ),
+        Positioned(
+          top: 0,
+          right: mine ? _finger : 0,
+          child: _pressable(
+            label: 'AI 요약: ${summary.title}',
+            expanded: _open,
+            onTap: _press,
+            child: const SizedBox(width: 88, height: _finger),
           ),
         ),
-      ),
-      if (_note case final note?)
-        Semantics(
-            liveRegion: true,
-            child: Text(note, style: style?.copyWith(color: faint))),
-      if (_open)
-        for (final line in _lines)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                  width: 16,
-                  child: ExcludeSemantics(child: Text('•', style: style))),
-              Expanded(child: Text(line, style: style)),
-            ]),
+        if (mine)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: _pressable(
+              label: '요약 지우기: ${summary.title}',
+              onTap: widget.onRemove!,
+              child: SizedBox.square(
+                dimension: _finger,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Align(
+                      alignment: Alignment.topRight,
+                      child: Icon(Icons.close,
+                          size: 18, color: faintTextColor(context))),
+                ),
+              ),
+            ),
           ),
+      ]),
     ]);
   }
+
+  static Widget _pressable(
+          {required String label,
+          bool? expanded,
+          required VoidCallback onTap,
+          required Widget child}) =>
+      Semantics(
+        button: true,
+        label: label,
+        expanded: expanded,
+        child: GestureDetector(
+            behavior: HitTestBehavior.opaque, onTap: onTap, child: child),
+      );
+
+  static Widget _line(String line, TextStyle? style) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+              width: 16,
+              child: ExcludeSemantics(child: Text('•', style: style))),
+          Expanded(child: Text(line, style: style)),
+        ]),
+      );
 }
 
 /// 글자만 있는 글: 홀로 있는 주소 아래에 요약을 넣고, 나머지는 그대로 보여 줍니다.
@@ -261,6 +262,7 @@ class TextWithSummaries extends StatelessWidget {
       }
       flush();
       pieces.add(LinkWithSummary(summary,
+          key: ValueKey('${pieces.length} ${summary.address}'),
           style: style,
           onOpen: summaries.onOpen,
           onRemove: summaries.onRemove == null

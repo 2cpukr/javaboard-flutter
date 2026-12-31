@@ -342,7 +342,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
     }
   }
 
-  /// 해외 링크의 "한국어로 자세히 보기". 처음 편 사람은 서버가 원문을 읽고 AI가 정리하는 동안 기다립니다.
+  /// 해외 링크의 자세한 내용. 처음 편 사람은 서버가 원문을 읽고 AI가 정리하는 동안 기다립니다.
   Future<LinkDetail> _openLink(LinkSummary summary) async =>
       LinkDetail.from(await widget.session.api.get(
           '$_path/link-detail?address=${Uri.encodeQueryComponent(summary.address)}',
