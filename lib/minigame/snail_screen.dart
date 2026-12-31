@@ -132,12 +132,13 @@ class _SnailScreenState extends State<SnailScreen>
     }
   }
 
-  /// 뒤 등수일수록 0.45초씩 늦게(흔들림은 그보다 작게) 들어오게 해 서버 순위를 지킵니다.
+  /// 뒤 등수일수록 0.75초씩 늦게(흔들림은 그보다 작게) 들어오게 해 서버 순위를 지킵니다.
+  /// 길이 짧은 폰에서 튀어 보이지 않게 웹의 휴대폰 화면과 같은 빠르기입니다.
   void _start(SnailRace race) {
     final paces = <int, ({int duration, List<double> points})>{};
     for (var i = 0; i < race.order.length; i++) {
       paces[race.order[i]] = (
-        duration: 3000 + i * 450 + _random.nextInt(300),
+        duration: 5000 + i * 750 + _random.nextInt(500),
         points: _pace(6),
       );
     }
@@ -153,11 +154,12 @@ class _SnailScreenState extends State<SnailScreen>
     _run.forward(from: 0);
   }
 
+  /// 남은 길을 남은 걸음으로 나눈 만큼씩, 조금 흔들며 갑니다.
   List<double> _pace(int steps) {
     final points = [0.0];
     var left = 1.0;
     for (var i = 1; i < steps; i++) {
-      final step = left * (0.15 + _random.nextDouble() * 0.35);
+      final step = left * (0.6 + _random.nextDouble() * 0.8) / (steps - i + 1);
       points.add(points.last + step);
       left -= step;
     }

@@ -122,8 +122,19 @@ void main() {
     expect(sent, {'snail': 3, 'bet': 300});
     expect(find.text('달리는 중…'), findsOneWidget);
     expect(find.text('1등'), findsNothing);
+    // 1등도 5초는 달립니다. 첫 0.5초에 길의 절반을 가 버리지 않습니다.
+    double runner(int lane) =>
+        tester.getCenter(find.text('🐌').at(lane - 1)).dx;
+    final early = [for (var n = 1; n <= 5; n++) runner(n)];
+    await tester.pump(const Duration(milliseconds: 4300));
+    expect(find.text('달리는 중…'), findsOneWidget);
+    final winner = runner(3);
 
     await tester.pumpAndSettle();
+    expect(winner, lessThan(runner(3)));
+    for (final x in early) {
+      expect(x, lessThan(runner(3) / 2));
+    }
     expect(find.text('1등'), findsOneWidget);
     expect(find.text('5등'), findsOneWidget);
     expect(find.text('3번 달팽이가 1등을 했어요.'), findsOneWidget);
