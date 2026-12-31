@@ -97,7 +97,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('내 글: 거래 상태를 보이고 게시판과 상태로 거른다. 끝난 글은 다시 올린다', (tester) async {
+  testWidgets('내 글: 거래 상태를 보이고 게시판과 상태로 거른다. 끝난 글은 끌어 올린다', (tester) async {
     phone(tester);
     final asked = <String>[];
     Map<String, Object?> row(int id, String title, String tone, String text,
@@ -130,11 +130,11 @@ void main() {
             ],
           },
       'GET /api/v1/boards/market/articles/2/relist':
-          json({'message': '이미 다시 올린 글입니다.'}, 409),
+          json({'message': '이미 끌어 올린 글입니다.'}, 409),
     }, asked: asked);
     await show(tester, MyActivityScreen(session: session));
     expect(find.text('판매중'), findsOneWidget);
-    expect(find.text('다시 올리기'), findsOneWidget);
+    expect(find.text('끌어 올리기'), findsOneWidget);
 
     await tester.tap(find.text('중고장터 2'));
     await tester.pumpAndSettle();
@@ -146,9 +146,9 @@ void main() {
     expect(asked.last, '/api/v1/me/articles?page=1');
     expect(find.text('끝남 1'), findsNothing);
 
-    await tester.tap(find.text('다시 올리기'));
+    await tester.tap(find.text('끌어 올리기'));
     await tester.pumpAndSettle();
-    expect(find.text('이미 다시 올린 글입니다.'), findsOneWidget);
+    expect(find.text('이미 끌어 올린 글입니다.'), findsOneWidget);
     expect(find.byType(MyActivityScreen), findsOneWidget);
   });
 

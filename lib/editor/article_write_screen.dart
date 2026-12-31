@@ -30,7 +30,7 @@ import 'part_row.dart';
 import 'skin_field.dart';
 import 'write_foot.dart';
 
-/// 글쓰기·답글·수정·다시 올리기 화면. 제목부터 올리기까지 한 화면입니다(사용자 결정 2026-12-28): 위에 제목과
+/// 글쓰기·답글·수정·끌어 올리기 화면. 제목부터 올리기까지 한 화면입니다(사용자 결정 2026-12-28): 위에 제목과
 /// 스킨이 받는 칸, 가운데에 본문, 맨 아래 한 줄에 파일·비밀글·글자 수([WriteFoot]). 웹편집기 게시판이면 본문이
 /// 웹과 같은 편집기([EditorPane])이고, ⋮에서 "간단히 쓰기"를 골라 글자로만 쓸 수도 있습니다. 글자로만 쓴 글을 고칠
 /// 때는 간단히로 시작합니다. 끝나면 글 번호(수정은 그 글 번호)를 돌려줍니다.
@@ -59,10 +59,10 @@ class ArticleWriteScreen extends StatefulWidget {
   /// 수정이면 고칠 글.
   final ArticleDetail? editing;
 
-  /// 다시 올리기면 지난 글(중고장터의 끝난 글). 제목·내용·첨부를 채워 새 글로 씁니다.
+  /// 끌어 올리기면 지난 글(중고장터의 끝난 글). 제목·내용·첨부를 채워 새 글로 씁니다.
   final ArticleDetail? relisting;
 
-  /// 제목 칸의 물음표로 보일 안내(다시 올리기의 포인트 안내).
+  /// 제목 칸의 물음표로 보일 안내(끌어 올리기의 포인트 안내).
   final String? note;
 
   /// 편집기를 여는 웹뷰(시험에서 바꿈).
@@ -128,7 +128,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
 
   ArticleDetail? get _editing => widget.editing;
 
-  /// 칸을 채워 시작하는 글(고칠 글이나 다시 올릴 글). 새 글이면 null.
+  /// 칸을 채워 시작하는 글(고칠 글이나 끌어 올릴 글). 새 글이면 null.
   ArticleDetail? get _source => widget.editing ?? widget.relisting;
 
   List<String> get _typed => [
@@ -179,7 +179,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       : widget.replyTo != null
           ? '답글 쓰기'
           : widget.relisting != null
-              ? '다시 올리기'
+              ? '끌어 올리기'
               : widget.board.name.isEmpty
                   ? '글쓰기'
                   : widget.board.name;
@@ -308,7 +308,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     }
   }
 
-  /// 붙어 있는 첨부(고칠 글이나 다시 올릴 글의 것 가운데 빼지 않은 것).
+  /// 붙어 있는 첨부(고칠 글이나 끌어 올릴 글의 것 가운데 빼지 않은 것).
   List<Attachment> get _kept => [
         ...?_source?.images,
         ...?_source?.files,
@@ -524,7 +524,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                     ? '올리는 중…'
                     : _editing != null
                         ? '수정'
-                        : '글쓰기'),
+                        : widget.relisting != null
+                            ? '끌어 올리기'
+                            : '글쓰기'),
               ),
             ),
           ],
@@ -708,7 +710,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         input(field),
       TitleField(_title,
           trailing: switch (widget.note) {
-            final note? => NoteButton(about: '다시 올리기', note: note),
+            final note? => NoteButton(about: '끌어 올리기', note: note),
             null => null,
           }),
       line,

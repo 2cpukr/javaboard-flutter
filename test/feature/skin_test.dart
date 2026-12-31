@@ -196,7 +196,7 @@ void main() {
     expect(find.byTooltip('채택 포인트 설명'), findsNothing);
   });
 
-  testWidgets('장터: 끝난 글을 지난 글로 채워 다시 올리고, 새 글이 열린다', (tester) async {
+  testWidgets('장터: 끝난 글을 지난 글로 채워 끌어 올리고, 새 글이 열린다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final sent = <String>[];
     final session = await _session(
@@ -237,17 +237,17 @@ void main() {
     expect(find.textContaining('거래를 보증하지 않습니다'), findsOneWidget);
     await tester.tapAt(const Offset(400, 3000));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('다시 올리기'));
+    await tester.tap(find.text('끌어 올리기'));
     await tester.pumpAndSettle();
     expect(find.text('올리면 100점을 씁니다.'), findsNothing);
-    await tester.tap(find.byTooltip('다시 올리기 설명'));
+    await tester.tap(find.byTooltip('끌어 올리기 설명'));
     await tester.pumpAndSettle();
     expect(find.text('올리면 100점을 씁니다.'), findsOneWidget);
     await tester.tapAt(const Offset(400, 3000));
     await tester.pumpAndSettle();
     expect(find.text('올리면 100점을 씁니다.'), findsNothing);
     expect(find.widgetWithText(TextField, '제목'), findsWidgets);
-    await tester.tap(find.widgetWithText(FilledButton, '글쓰기'));
+    await tester.tap(find.widgetWithText(FilledButton, '끌어 올리기'));
     await tester.pumpAndSettle();
     expect(sent.single,
         startsWith('POST /api/v1/boards/market/articles/12/relist {'));
@@ -255,7 +255,7 @@ void main() {
     expect(find.text('보류'), findsOneWidget);
   });
 
-  testWidgets('장터: 다시 올릴 수 없으면 까닭만 알리고, 남의 글에는 단추가 없다', (tester) async {
+  testWidgets('장터: 끌어 올릴 수 없으면 까닭만 알리고, 남의 글에는 단추가 없다', (tester) async {
     phone(tester, size: const Size(800, 4000));
     final session = await _session(
         [],
@@ -272,8 +272,8 @@ void main() {
         home: ArticleScreen(
             session: session, boardCode: 'market', articleId: 12)));
     await tester.pumpAndSettle();
-    expect(find.text('2027-01-02부터 다시 올릴 수 있습니다.'), findsOneWidget);
-    expect(find.text('다시 올리기'), findsNothing);
+    expect(find.text('2027-01-02부터 끌어 올릴 수 있습니다.'), findsOneWidget);
+    expect(find.text('끌어 올리기'), findsNothing);
     expect(find.text('판매자'), findsNothing);
     expect(find.byTooltip('판매자의 판매 기록'), findsNothing);
   });
@@ -448,7 +448,7 @@ void main() {
     for (final (status, label) in [
       ('SOLD', '완료'),
       ('UNSOLD', '미판매'),
-      ('RELISTED', '다시 올림')
+      ('RELISTED', '끌어 올림')
     ]) {
       trade = {'status': status, 'seller': true};
       await open();
