@@ -154,6 +154,33 @@ class FakeServer {
     {'code': 'hw', 'name': '서버와 네트워크 장비 이야기 게시판'},
   ];
 
+  /// 내 게시판과 거기에 켜고 끌 수 있는 모든 것.
+  static const myMenu = {
+    'most': 20,
+    'picked': [
+      {'key': '1', 'name': '자유게시판', 'board': 'free'},
+      {'key': '2', 'name': '서버와 네트워크 장비 이야기 게시판', 'board': 'hw'},
+    ],
+    'groups': [
+      {
+        'name': '바로가기',
+        'items': [
+          {'key': 'attendance', 'name': '출석체크', 'board': null},
+          {'key': 'ranking', 'name': '회원순위', 'board': null},
+          {'key': 'next-year', 'name': '앱이 모르는 것', 'board': null},
+        ]
+      },
+      {
+        'name': '커뮤니티',
+        'items': [
+          {'key': '1', 'name': '자유게시판', 'board': 'free'},
+          {'key': '2', 'name': '서버와 네트워크 장비 이야기 게시판', 'board': 'hw'},
+          {'key': '3', 'name': 'QnA', 'board': 'qna'},
+        ]
+      },
+    ]
+  };
+
   static const boards = [
     {
       'groupName': '커뮤니티',
@@ -455,6 +482,8 @@ class FakeServer {
         });
       case '/api/v1/me/boards':
         return json(myBoards);
+      case '/api/v1/me/menu':
+        return json(myMenu);
       case '/api/v1/me/profile':
         return json({
           'profile': {'nickname': longNickname},

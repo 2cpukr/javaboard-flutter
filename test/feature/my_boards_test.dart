@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/attendance/attendance_screen.dart';
+import 'package:javaboard_app/board/article_list_screen.dart';
 import 'package:javaboard_app/board/favorite_boards.dart';
 import 'package:javaboard_app/board/my_boards_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
@@ -19,8 +21,9 @@ void main() {
         for (final code in kept) {'code': code, 'name': '$code 게시판'}
       ];
 
-  /// [kept]를 계정의 목록으로 두는 서버.
+  /// [kept]를 계정의 목록으로 두는 서버. 메뉴를 모르는 앞 버전입니다(javaboard 0.7.76 전).
   Map<String, Object?> server() => {
+        'GET /api/v1/me/menu': json({'detail': '없음'}, 404),
         'GET /api/v1/me/boards': (http.Request _) => answer(),
         'PUT /api/v1/me/boards': (http.Request req) {
           kept = [...jsonDecode(req.body) as List];
@@ -149,5 +152,125 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(find.textContaining('☆을 누르면'), findsOneWidget);
+  });
+
+  group('메뉴를 아는 서버', () {
+    late List<String> on;
+    const all = {
+      'attendance': '출석체크',
+      'next': '모르는 것',
+      '1': 'a 게시판',
+      '2': 'b 게시판'
+    };
+    const codes = {'1': 'a', '2': 'b'};
+
+    Map<String, Object?> item(String key) =>
+        {'key': key, 'name': all[key], 'board': codes[key]};
+
+    Object menu() => {
+          'most': 3,
+          'picked': [for (final key in on) item(key)],
+          'groups': [
+            {
+              'name': '바로가기',
+              'items': [item('attendance'), item('next')]
+            },
+            {
+              'name': '이야기',
+              'items': [item('1'), item('2')]
+            },
+          ]
+        };
+
+    Future<Session> open(WidgetTester tester) async {
+      final session = await signIn({
+        'GET /api/v1/me/menu': (http.Request _) => menu(),
+        'PUT /api/v1/me/menu': (http.Request req) {
+          on = [...jsonDecode(req.body) as List];
+          return menu();
+        },
+        for (final key in all.keys) ...{
+          'PUT /api/v1/me/menu/$key': (http.Request _) {
+            on = [...on, key];
+            return menu();
+          },
+          'DELETE /api/v1/me/menu/$key': (http.Request _) {
+            on = [...on]..remove(key);
+            return menu();
+          },
+        },
+      });
+      await tester
+          .pumpWidget(MaterialApp(home: MyBoardsScreen(session: session)));
+      await tester.pumpAndSettle();
+      return session;
+    }
+
+    testWidgets('메뉴의 모든 것을 켜고 끄고, 별도 같은 목록을 바꾼다', (tester) async {
+      on = [];
+      final session = await open(tester);
+      expect(find.textContaining('아래에서 켜거나'), findsOneWidget);
+      expect(find.text('모르는 것'), findsNothing, reason: '이 앱에 화면이 없음');
+      await tester.tap(find.text('출석체크'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(Switch).at(1));
+      await tester.pumpAndSettle();
+      expect(on, ['attendance', '1']);
+      expect(find.byTooltip('출석체크 빼기'), findsOneWidget);
+      expect([
+        for (final s in tester.widgetList<Switch>(find.byType(Switch))) s.value
+      ], [
+        true,
+        true,
+        false
+      ]);
+
+      expect(await session.favorites.toggle(const BoardItem('b', 'b 게시판')),
+          isNull);
+      expect(on, ['attendance', '1', '2']);
+      expect(
+          await session.favorites
+              .arrange(session.favorites.picks.reversed.toList()),
+          isNull);
+      expect(on, ['2', '1', 'attendance']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('a 게시판 빼기'));
+      await tester.pumpAndSettle();
+      expect(on, ['2', 'attendance']);
+    });
+
+    testWidgets('바로가기도 첫 화면의 한 탭이고, 제목 줄 없이 열린다', (tester) async {
+      on = ['attendance', 'next'];
+      final session = await open(tester);
+      await tester.pumpWidget(JavaboardApp(session: session));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Tab, '모르는 것'), findsNothing);
+      await tester.tap(find.widgetWithText(Tab, '출석체크'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendanceScreen), findsOneWidget);
+      final bar = find.descendant(
+          of: find.byType(AttendanceScreen), matching: find.byType(AppBar));
+      expect(tester.getSize(bar).height, 0);
+    });
+
+    testWidgets('더 넣을 수 없으면 까닭을 알려 준다', (tester) async {
+      on = ['1', '2', 'next'];
+      final session = await open(tester);
+      expect(find.byTooltip('모르는 것 빼기'), findsNothing);
+      expect(
+          await session.favorites
+              .turn(const MenuPick('출석체크', key: 'attendance')),
+          '내 게시판은 3개까지 넣을 수 있습니다.');
+    });
+
+    testWidgets('이름을 누르면 그 게시판이 열린다', (tester) async {
+      on = ['1'];
+      await open(tester);
+      await tester.tap(find.text('a 게시판').first);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(ArticleListScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }
