@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:javaboard_app/api/api_client.dart';
 import 'package:javaboard_app/home/home_data.dart';
 import 'package:javaboard_app/home/home_shell.dart';
 
@@ -200,6 +201,43 @@ void main() {
     await tester.tap(find.byTooltip('게시판'));
     await tester.pumpAndSettle();
     expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+  });
+
+  testWidgets('장터의 일반판매를 켜고 돌아오면 첫 화면을 바로 새로 받는다', (tester) async {
+    phone(tester);
+    final asked = <String>[];
+    final answers = posts(100);
+    final session = await sessionWith(answers, asked: asked);
+    await show(tester, HomeShell(session: session));
+    asked.clear();
+    await tester.tap(find.text('글 100'));
+    await tester.pumpAndSettle();
+    answers.addAll(posts(99));
+    session.edited.chosen();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('글 100'), findsNothing, reason: '판매자 그룹의 글');
+    expect(find.text('글 99'), findsOneWidget);
+    expect(asked.where((a) => a == '/api/v1/home'), hasLength(1));
+  });
+
+  test('일반판매가 바뀌면 이어 받아 둔 오래된 글도 남기지 않는다', () {
+    Map<String, dynamic> home(List<int> ids) => {
+          'recent': [
+            for (final id in ids)
+              {
+                'article': {'id': id}
+              }
+          ]
+        };
+    List<Object?> ids(HomePosts posts) =>
+        [for (final article in posts.articles) article['id']];
+    final api = ApiClient(baseUrl: 'http://test');
+    final kept = HomePosts(api, home([9, 8, 7, 6, 5]));
+    kept.renew(HomePosts(api, home([9, 7])));
+    expect(ids(kept), [9, 7, 6, 5]);
+    kept.renew(HomePosts(api, home([9, 7])), keepOlder: false);
+    expect(ids(kept), [9, 7]);
   });
 
   testWidgets('첫 화면을 내려 보다 돌아오면 새 글이 위에 더해지고 보던 글은 그 자리에 있다', (tester) async {
