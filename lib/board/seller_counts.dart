@@ -17,7 +17,7 @@ class SellerCounts extends StatefulWidget {
 
 class _SellerCountsState extends State<SellerCounts> {
   static const _note =
-      '이 게시판에 올린 판매 글 수이고, 지운 글도 셉니다. 판매자가 직접 표시한 것이라 거래를 보증하지 않습니다.';
+      '이 게시판에 올린 판매 글 수이고, 지운 글도 포함됩니다. 판매자가 직접 표시한 것이라 거래를 보증하지 않습니다.';
 
   Map<String, dynamic>? _counts;
   String? _error;

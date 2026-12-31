@@ -15,6 +15,13 @@ class JustEdited extends ChangeNotifier {
   int get posts => _posts;
   int _posts = 0;
 
+  /// "일반판매"를 켜거나 끈 수. 달라졌으면 첫 화면은 이어 받은 글까지 새로 받습니다(판매자 그룹의 글이 빠지거나 돌아옴).
+  int get choices => _choices;
+  int _choices = 0;
+
+  /// "일반판매"를 켜거나 끈 것이 서버에 저장됐습니다.
+  void chosen() => _choices++;
+
   /// 글을 고쳐 저장했습니다.
   void article(int id, String title, {required bool secret}) {
     _article = id;

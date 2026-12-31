@@ -133,11 +133,11 @@ class _ArticleListScreenState extends State<ArticleListScreen>
 
   void _toggleGeneral() {
     _general = !_general;
-    _checked();
+    _checked(general: true);
   }
 
   /// 체크 버튼을 누르면 목록을 다시 받고, 로그인했으면 다음에도(웹에서도) 켜져 있게 저장합니다.
-  void _checked() {
+  void _checked({bool general = false}) {
     _refresh();
     if (!widget.session.signedIn || _info.listChoice == null) return;
     final choice = ListChoice(
@@ -146,6 +146,7 @@ class _ArticleListScreenState extends State<ArticleListScreen>
       try {
         await widget.session.api.put(
             '/api/v1/boards/${widget.board.code}/list-choice', choice.toJson());
+        if (general) widget.session.edited.chosen();
       } catch (e) {
         if (mounted) toast(context, '$e');
       }

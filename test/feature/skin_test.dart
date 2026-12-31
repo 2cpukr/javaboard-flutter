@@ -327,8 +327,10 @@ void main() {
     await tester.tap(find.text('판매중만'));
     await tester.pumpAndSettle();
     expect(asked.last, allOf(contains('general=true'), contains('state=')));
+    expect(session.edited.choices, 0);
     await tester.tap(find.text('일반판매'));
     await tester.pumpAndSettle();
+    expect(session.edited.choices, 1, reason: '첫 화면을 새로 받음');
     expect(asked.last, isNot(contains('general')));
     expect(sent, [
       'PUT /api/v1/boards/market/list-choice {"state":"selling","general":true}',
