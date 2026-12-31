@@ -28,7 +28,7 @@ class ArticleBody extends StatelessWidget {
   /// 내 글의 링크 요약을 지웁니다.
   final void Function(LinkSummary summary)? onRemoveSummary;
 
-  /// 해외 링크의 "한국어로 자세히 보기"를 펼 때 묻습니다.
+  /// 해외 링크의 요약을 처음 펼 때 자세한 내용을 묻습니다.
   final OpenLinkDetail? onOpenLink;
 
   @override
