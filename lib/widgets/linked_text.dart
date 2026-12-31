@@ -72,10 +72,10 @@ class _LinkedTextState extends State<LinkedText> {
   }
 }
 
-/// 이보다 긴 주소는 한 줄만 보이고 "…"으로 끝납니다. 누르거나 복사하면 주소 전체입니다(웹과 같음).
-const longAddress = 40;
+/// 이보다 긴 주소는 [LongAddress]로 줄여 보입니다. 누르거나 복사하면 주소 전체입니다(웹과 같음).
+const longAddress = 24;
 
-/// 한 줄로 줄여 보이는 긴 주소.
+/// 긴 주소. 휴대폰에서는 문장이 옆에 이어지게 짧게(28자쯤), 넓은 화면에서는 한 줄까지 보이고 "…"으로 끝납니다.
 class LongAddress extends StatelessWidget {
   const LongAddress(this.address, {super.key, this.style, required this.onTap});
 
@@ -88,12 +88,18 @@ class LongAddress extends StatelessWidget {
         link: true,
         child: GestureDetector(
           onTap: onTap,
-          child: Text(address,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: (style ?? const TextStyle()).copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  decoration: TextDecoration.underline)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width < 640
+                    ? MediaQuery.textScalerOf(context).scale(14) * 16
+                    : double.infinity),
+            child: Text(address,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: (style ?? const TextStyle()).copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    decoration: TextDecoration.underline)),
+          ),
         ),
       );
 }
