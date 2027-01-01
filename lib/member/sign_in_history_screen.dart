@@ -7,7 +7,7 @@ import '../widgets/paged_list.dart';
 import '../widgets/shown_values.dart';
 import '../widgets/toast.dart';
 
-/// 로그인 기록: 지금 로그인한 기기(하나씩 또는 이 기기만 남기고 모두 로그아웃), 그 아래에 최근 90일의 로그인과
+/// 로그인 기록: 지금 로그인한 기기(하나씩 로그아웃), 그 아래에 최근 90일의 로그인과
 /// 내 계정으로 실패한 시도(새것부터).
 class SignInHistoryScreen extends StatefulWidget {
   const SignInHistoryScreen({super.key, required this.api});
@@ -51,15 +51,6 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
         () => widget.api.delete('$_devicesPath/${device['key']}'), '로그아웃했습니다.');
   }
 
-  Future<void> _endOthers() async {
-    final sure = await confirm(context,
-        '지금 쓰는 이 기기만 남기고 다른 컴퓨터, 휴대폰, 앱의 로그인을 모두 끊을까요? 연결한 AI 앱도 끊깁니다.',
-        action: '모두 로그아웃');
-    if (!sure) return;
-    await _tell(
-        () => widget.api.post('$_path/end-others'), '다른 기기를 모두 로그아웃했습니다.');
-  }
-
   /// [end]를 하고 결과를 알린 뒤 기기 목록을 다시 받습니다(이미 끊긴 기기였어도 사라지게).
   Future<void> _tell(Future<Object?> Function() end, String done) async {
     try {
@@ -91,12 +82,7 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
             _title(context, '로그인한 기기', '${_devices.length}대'),
             for (final device in _devices) _device(context, device),
           ],
-          if (_devices.length != 1)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: OutlinedButton(
-                  onPressed: _endOthers, child: const Text('다른 기기 모두 로그아웃')),
-            ),
+          if (_devices.isNotEmpty) const SizedBox(height: 8),
           const Divider(height: 1),
           _title(context, '로그인 기록', _total == null ? '90일' : '90일 $_total건'),
         ],
@@ -143,6 +129,7 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
               ])),
               Text(
                   _spaced([
+                    device['methodName'],
                     device['ipAddress'],
                     current ? '지금 사용 중' : device['used']
                   ]),
