@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../auth/browser_trip.dart';
 import '../auth/owner_check_screen.dart';
 import '../auth/session.dart';
-import '../board/article_body.dart';
+import '../auth/social_login.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/required_mark.dart';
 import '../widgets/shown_values.dart';
@@ -17,9 +18,14 @@ import 'username_screen.dart';
 /// 이메일·비밀번호·SNS 연동·탈퇴는 본인 확인을 거칩니다. 비밀번호가 있으면 비밀번호로, 없으면(SNS
 /// 가입) [OwnerCheckScreen]에서 확인합니다. 고치지 않은 칸은 언제나 서버의 지금 값입니다([StoredText]).
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, required this.session});
+  const AccountScreen(
+      {super.key, required this.session, this.links, this.openBrowser});
 
   final Session session;
+
+  /// 테스트에서 바꿉니다([BrowserTrip]).
+  final Stream<Uri>? links;
+  final Future<bool> Function(Uri)? openBrowser;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -45,6 +51,10 @@ class _AccountScreenState extends State<AccountScreen>
   /// 비밀번호 없는 계정이 저장하려고 받아 둔 본인 확인 티켓. 칸이 틀려 거절되면 그대로 다시 씁니다.
   String? _ticket;
 
+  /// SNS 연동은 바깥 브라우저에서 마치고 앱 주소로 돌아옵니다.
+  late final _trip = BrowserTrip(widget.session,
+      links: widget.links, openBrowser: widget.openBrowser);
+
   ApiClient get _api => widget.session.api;
 
   Map get _profile => (_view?['profile'] as Map?) ?? const {};
@@ -60,6 +70,7 @@ class _AccountScreenState extends State<AccountScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _trip.dispose();
     for (final c in [
       _nickname,
       _email,
@@ -232,7 +243,12 @@ class _AccountScreenState extends State<AccountScreen>
       await _run(() async {
         final json = await _api.post('/api/v1/me/social/$provider/link', owner)
             as Map<String, dynamic>;
-        await openLink(_api, '${json['path']}');
+        // 연동된 것은 앱으로 돌아올 때 다시 불러옵니다(didChangeAppLifecycleState).
+        final opened = await _trip
+            .open(Uri.parse(_api.resolve('${json['path']}')), (result) {
+          if (mounted) toast(context, linkResultText(result));
+        });
+        if (!opened) throw browserNotOpened;
       }, '브라우저에서 연동을 마치고 돌아와 주세요.');
     }
   }
