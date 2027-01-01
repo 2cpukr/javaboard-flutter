@@ -18,6 +18,7 @@ void main() {
     text.text.visitChildren((span) {
       if (span is TextSpan && (span.text ?? '').contains(title)) {
         found = span.style?.decoration == TextDecoration.lineThrough;
+        if (found) expect(span.style?.decorationThickness, lessThan(1));
       }
       return true;
     });
