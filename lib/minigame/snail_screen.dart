@@ -29,7 +29,10 @@ class SnailScreen extends StatefulWidget {
 class _SnailScreenState extends State<SnailScreen>
     with SingleTickerProviderStateMixin {
   late final Random _random = widget.random ?? Random();
-  late final AnimationController _run = AnimationController(vsync: this)
+
+  /// 폰의 "애니메이션 삭제"가 켜져 있어도 달립니다. 직접 눌러 보는 게임의 내용이기 때문입니다(웹과 같음).
+  late final AnimationController _run = AnimationController(
+      vsync: this, animationBehavior: AnimationBehavior.preserve)
     ..addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         // 다음 판의 달팽이도 미리 골라 둡니다.
@@ -145,12 +148,6 @@ class _SnailScreenState extends State<SnailScreen>
     _paces = paces;
     final longest = paces.values.map((p) => p.duration).reduce(max);
     _run.duration = Duration(milliseconds: longest);
-    if (MediaQuery.of(context).disableAnimations) {
-      // 0부터 다시: 이미 1이면 끝났다는 알림이 오지 않습니다.
-      _run.value = 0;
-      _run.value = 1;
-      return;
-    }
     _run.forward(from: 0);
   }
 
