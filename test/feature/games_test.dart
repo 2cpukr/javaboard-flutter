@@ -143,7 +143,7 @@ void main() {
   });
 
   for (final still in [false, true]) {
-    testWidgets('달팽이가 골라져 있어 출발만 눌러도 되고, 끝나면 다시 고른다(움직임 줄이기 $still)',
+    testWidgets('달팽이가 골라져 있어 출발만 눌러도 되고, 끝나면 다시 고른다(애니메이션을 끈 폰 $still)',
         (tester) async {
       final sent = <int>[];
       final session = await _session((req) async {
@@ -164,12 +164,12 @@ void main() {
         return json(_rules(left: 17));
       }, signedIn: true);
       phone(tester, size: const Size(800, 2000));
-      await tester.pumpWidget(MaterialApp(
-        builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: still),
-            child: child!),
-        home: SnailScreen(session: session, random: Random(1)),
-      ));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.pumpWidget(
+          MaterialApp(home: SnailScreen(session: session, random: Random(1))));
       await tester.pumpAndSettle();
       int picked() {
         final on = [
@@ -187,6 +187,9 @@ void main() {
       for (var round = 0; round < 6; round++) {
         shown.add(picked());
         await tester.tap(find.text('출발'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 4800));
+        expect(find.text('달리는 중…'), findsOneWidget, reason: '바로 끝나지 않음');
         await tester.pumpAndSettle();
       }
       expect(sent, shown);

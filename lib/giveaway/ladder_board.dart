@@ -155,28 +155,24 @@ class _LadderBoardState extends State<LadderBoard>
   static const _step = 20.0, _seat = 58.0, _top = _seat + 2;
   static const _prize = 28.0, _open = 140.0;
 
+  /// 폰의 "애니메이션 삭제"가 켜져 있어도 내려갑니다. 내려가는 모습이 사다리의 내용이기 때문입니다(웹과 같음).
   late final _walk = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      animationBehavior: AnimationBehavior.preserve);
 
   /// 다 내려간 줄과 지금 내려가는 줄.
   final _done = <int>{};
   int? _walking;
-  bool _started = false;
 
   Ladder get _ladder => widget.ladder;
 
   static Color _colorOf(int lane) => _colors[lane % _colors.length];
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _done.addAll(_ladder.entries.map((entry) => entry.lane));
-    } else {
-      unawaited(_walkAll());
-    }
+  void initState() {
+    super.initState();
+    unawaited(_walkAll());
   }
 
   @override
