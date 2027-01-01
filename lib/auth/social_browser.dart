@@ -26,7 +26,7 @@ class SocialBrowser {
   final Future<void> Function(String ticket, String verifier) onSignup;
   final void Function(String message) onError;
 
-  /// 본인 확인: 브라우저가 SNS에 이미 로그인돼 있어도 SNS가 다시 로그인하게 합니다(서버 javaboard 0.8.67부터).
+  /// 본인 확인: 브라우저가 SNS에 이미 로그인돼 있어도 SNS가 다시 로그인하게 합니다(서버 javaboard 0.8.68부터).
   final bool again;
 
   Future<void> open(SocialProvider provider) async {
