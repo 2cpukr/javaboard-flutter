@@ -11,6 +11,7 @@ class SocialBrowser {
     required this.onCode,
     required this.onSignup,
     required this.onError,
+    this.again = false,
     Stream<Uri>? links,
     Future<bool> Function(Uri)? openBrowser,
   }) : _trip = BrowserTrip(session, links: links, openBrowser: openBrowser);
@@ -25,10 +26,16 @@ class SocialBrowser {
   final Future<void> Function(String ticket, String verifier) onSignup;
   final void Function(String message) onError;
 
+  /// 본인 확인: 브라우저가 SNS에 이미 로그인돼 있어도 SNS가 다시 로그인하게 합니다(서버 javaboard 0.8.71부터).
+  final bool again;
+
   Future<void> open(SocialProvider provider) async {
     final challenge = SocialChallenge();
     final uri = Uri.parse(session.api.resolve(provider.startPath))
-        .replace(queryParameters: {'challenge': challenge.challenge});
+        .replace(queryParameters: {
+      'challenge': challenge.challenge,
+      if (again) 'again': 'true',
+    });
     final opened = await _trip.open(
         uri, (result) => _returned(result, challenge.verifier));
     if (!opened) onError(browserNotOpened);
