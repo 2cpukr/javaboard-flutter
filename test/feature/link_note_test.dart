@@ -9,7 +9,7 @@ import '../support/fake_server.dart';
 /// 글을 쓸 때 AI 요약이 붙을 링크를 넣으면 요약이 언제 나오는지 한 번 알립니다.
 void main() {
   LinkNote note(void Function() told, {String start = ''}) => LinkNote(
-      noSummarySites: const ['x.com'],
+      noSummarySites: const ['x.com', 'youtube.com', 'instagram.com'],
       server: 'https://2cpu.example.com/',
       start: start,
       tell: () {
@@ -25,6 +25,7 @@ void main() {
       'https://a.kr/old',
       'https://x.com/hong/status/20',
       'https://m.youtube.com/watch?v=1',
+      'https://www.instagram.com/reel/C9xAbCdEf12/',
       'https://2cpu.example.com/boards/free/1',
       'https://',
     ]) {
