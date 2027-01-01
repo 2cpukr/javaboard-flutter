@@ -15,8 +15,6 @@ class CommentMedia {
       this.removePhoto = false,
       this.removeVideo = false});
 
-  static const none = CommentMedia();
-
   final UploadFile? photo;
   final String? videoUrl;
 
