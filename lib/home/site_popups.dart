@@ -46,7 +46,7 @@ Future<bool> firstTodayOnDevice(String name, DateTime today) async {
 /// 웹 관리자가 만든 팝업 공지를 차례로 띄웁니다([home]이면 첫 화면 팝업도).
 /// "오늘 하루 보지 않기"를 고르면 그 날짜까지 이 기기에서 다시 띄우지 않습니다
 /// (key는 팝업 번호라 내용을 고쳐도 같음). 통계에는 웹의 브라우저처럼 이 기기에서
-/// 하루에 한 번만 알립니다(노출·보지 않기마다, 서버도 한 번만 셈). 불러오지 못하면 아무것도 하지 않습니다.
+/// 하루에 한 번만 알립니다(노출·글 안의 링크·보지 않기마다, 서버도 한 번만 셈). 불러오지 못하면 아무것도 하지 않습니다.
 class SitePopups {
   SitePopups._();
 
@@ -82,10 +82,22 @@ class SitePopups {
         api.report('$report/seen').ignore();
       }
       if (!context.mounted) return;
-      final hide = await showDialog<bool>(
+      // 닫기를 눌러도, 바깥을 누르거나 뒤로 가도 체크한 대로 합니다.
+      var hide = false;
+      await showDialog<void>(
           context: context,
-          builder: (_) => _PopupDialog(session: session, popup: popup));
-      if (hide == true) {
+          builder: (_) => _PopupDialog(
+              session: session,
+              popup: popup,
+              onHide: (checked) => hide = checked,
+              onLink: () async {
+                if (report != null &&
+                    await firstTodayOnDevice(
+                        _counted(popup, 'clicked'), today)) {
+                  api.report('$report/clicked').ignore();
+                }
+              }));
+      if (hide) {
         final days = (popup['hideDays'] as num?)?.toInt() ?? 1;
         final end = DateTime(today.year, today.month, today.day + days);
         try {
@@ -106,10 +118,20 @@ class SitePopups {
 }
 
 class _PopupDialog extends StatefulWidget {
-  const _PopupDialog({required this.session, required this.popup});
+  const _PopupDialog(
+      {required this.session,
+      required this.popup,
+      required this.onHide,
+      required this.onLink});
 
   final Session session;
   final Map<String, dynamic> popup;
+
+  /// "보지 않기"를 체크하거나 풀 때마다 알립니다.
+  final ValueChanged<bool> onHide;
+
+  /// 글 안에 건 링크를 누르면 알립니다("자세히 보기"는 서버가 세고 보냄).
+  final VoidCallback onLink;
 
   @override
   State<_PopupDialog> createState() => _PopupDialogState();
@@ -117,6 +139,11 @@ class _PopupDialog extends StatefulWidget {
 
 class _PopupDialogState extends State<_PopupDialog> {
   bool _hide = false;
+
+  void _check(bool hide) {
+    setState(() => _hide = hide);
+    widget.onHide(hide);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +177,10 @@ class _PopupDialogState extends State<_PopupDialog> {
                       child: AuthImage(src,
                           api: api, label: element.attributes['alt']));
                 },
-                onTapUrl: (url) => openLink(api, url),
+                onTapUrl: (url) {
+                  widget.onLink();
+                  return openLink(api, url);
+                },
               )
             else
               Text('${popup['text'] ?? ''}', style: theme.textTheme.bodyLarge),
@@ -169,11 +199,9 @@ class _PopupDialogState extends State<_PopupDialog> {
       actions: [
         if (hideLabel != null)
           InkWell(
-            onTap: () => setState(() => _hide = !_hide),
+            onTap: () => _check(!_hide),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Checkbox(
-                  value: _hide,
-                  onChanged: (v) => setState(() => _hide = v == true)),
+              Checkbox(value: _hide, onChanged: (v) => _check(v == true)),
               Text(hideLabel),
               const SizedBox(width: 8),
             ]),
@@ -181,7 +209,7 @@ class _PopupDialogState extends State<_PopupDialog> {
         else
           const SizedBox.shrink(),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(_hide),
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('닫기'),
         ),
       ],

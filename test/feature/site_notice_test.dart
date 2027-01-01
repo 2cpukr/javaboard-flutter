@@ -275,6 +275,58 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
   });
 
+  testWidgets('팝업: 바깥을 눌러 닫아도 체크한 "보지 않기"를 지키고, 글 안의 링크도 센다', (tester) async {
+    final hidden = MemoryHiddenPopups();
+    SitePopups.store = hidden;
+    addTearDown(() => SitePopups.store = DeviceHiddenPopups());
+    final opened = _openedLinks(tester);
+    final log = <String>[];
+    final session = _session(
+        log,
+        (_) => {
+              'popups': [
+                {
+                  'id': 7,
+                  'key': '7',
+                  'html': '<p><a href="/boards/event/1">행사 보기</a></p>',
+                  'text': '행사 보기',
+                  'clickUrl': null,
+                  'hideDays': 1,
+                  'hideLabel': '오늘 하루 보지 않기',
+                  'reportPath': '/popups/7',
+                }
+              ]
+            });
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      context = c;
+      return const Scaffold();
+    })));
+    final now = DateTime(2026, 12, 21, 10);
+    Future<void> closeOutside() async {
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    }
+
+    SitePopups.show(context, session, home: true, now: now);
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('행사 보기'));
+    await tester.pumpAndSettle();
+    expect(opened, ['http://server/boards/event/1']);
+    expect(log.last, 'POST /popups/7/clicked');
+    await closeOutside();
+    expect(hidden.values['7'], isNull);
+
+    SitePopups.show(context, session, home: true, now: now);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('오늘 하루 보지 않기'));
+    await tester.pump();
+    await closeOutside();
+    expect(log.last, 'POST /popups/7/hidden');
+    expect(hidden.values['7'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
+  });
+
   testWidgets('팝업: 노출·보지 않기를 이 기기에서 하루에 한 번만 알린다', (tester) async {
     SitePopups.store = MemoryHiddenPopups();
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
