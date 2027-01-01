@@ -10,6 +10,7 @@ class WordText extends StatelessWidget {
       this.style,
       this.strut,
       this.maxLines,
+      this.struck = false,
       this.textAlign})
       : assert(lead == null || tail == null);
 
@@ -26,6 +27,9 @@ class WordText extends StatelessWidget {
   /// 주면 이보다 긴 글자는 …로 줄입니다.
   final int? maxLines;
   final TextAlign? textAlign;
+
+  /// 글자에 취소선([tail] 앞의 빈칸에는 긋지 않음).
+  final bool struck;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -45,8 +49,12 @@ class WordText extends StatelessWidget {
                 WidgetSpan(
                     alignment: PlaceholderAlignment.middle, child: lead!),
               TextSpan(
-                  text: tail == null ? shown : '$shown$_glue',
+                  text: tail == null || struck ? shown : '$shown$_glue',
+                  style: struck
+                      ? const TextStyle(decoration: TextDecoration.lineThrough)
+                      : null,
                   semanticsLabel: wraps || tail != null ? text : null),
+              if (tail != null && struck) const TextSpan(text: _glue),
               if (tail != null)
                 WidgetSpan(
                     alignment: PlaceholderAlignment.middle, child: tail!.child),

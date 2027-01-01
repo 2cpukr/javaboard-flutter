@@ -60,6 +60,7 @@ class GalleryCard extends StatelessWidget {
                 comments: row.comments,
                 read: read,
                 secret: row.secret,
+                confirmedAd: row.confirmedAd,
                 category: category),
             Flexible(
               child: Text('${row.author.name}  ${row.date}',

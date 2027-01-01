@@ -20,6 +20,7 @@ class ArticleRow {
     this.badge,
     this.picture,
     this.secret = false,
+    this.confirmedAd = false,
     this.categoryId,
   });
 
@@ -39,6 +40,7 @@ class ArticleRow {
         boardCode: boardCode,
         mine: json['mine'] == true,
         secret: json['secret'] == true,
+        confirmedAd: json['confirmedAd'] == true,
         categoryId: (json['categoryId'] as num?)?.toInt(),
         badge: badges is Map
             ? badges['${json['id']}'] as Map<String, dynamic>?
@@ -75,6 +77,9 @@ class ArticleRow {
 
   /// 비밀글.
   bool secret;
+
+  /// 관리자가 광고로 확인해 비밀글로 둔 글: 자물쇠 대신 "광고", 제목에 취소선.
+  final bool confirmedAd;
 }
 
 class Comment {
@@ -88,6 +93,7 @@ class Comment {
     required this.content,
     this.mine = false,
     this.canReply = false,
+    this.reportedAd = false,
     this.secret = false,
     this.edited = false,
     this.byWriter = false,
@@ -106,6 +112,7 @@ class Comment {
         content: (json['content'] as String?) ?? '',
         mine: json['mine'] == true,
         canReply: json['canReply'] == true,
+        reportedAd: json['reportedAd'] == true,
         secret: json['secret'] == true,
         edited: json['edited'] == true,
         byWriter: json['byWriter'] == true,
@@ -129,6 +136,9 @@ class Comment {
 
   /// 답글을 달 수 있는 댓글(서버가 정함: 권한, 답글 수 한도).
   final bool canReply;
+
+  /// AI가 광고로 신고한 내 댓글: 수정과 삭제를 서버가 거절합니다.
+  final bool reportedAd;
   final bool secret;
   final bool edited;
 
@@ -260,6 +270,7 @@ class ArticleDetail {
     this.canComment = false,
     this.commentWait,
     this.secret = false,
+    this.confirmedAd = false,
     this.edited = false,
     this.files = const [],
     this.images = const [],
@@ -316,6 +327,7 @@ class ArticleDetail {
       canComment: permissions['comment'] == true,
       commentWait: WriteWait.from(json['commentWait']),
       secret: article['secret'] == true,
+      confirmedAd: article['confirmedAd'] == true,
       edited: article['editedAt'] != null,
       files: Attachment.listFrom(attachments['files']),
       images: Attachment.listFrom(attachments['images']),
@@ -378,6 +390,9 @@ class ArticleDetail {
   /// 아직 댓글을 쓸 수 없으면 까닭과 언제부터인지.
   final WriteWait? commentWait;
   final bool secret;
+
+  /// 관리자가 광고로 확인해 비밀글로 둔 글.
+  final bool confirmedAd;
   final bool edited;
 
   /// 첨부 파일(사진 아닌 것)과 첨부 사진.

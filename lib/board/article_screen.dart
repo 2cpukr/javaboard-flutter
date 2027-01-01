@@ -294,6 +294,8 @@ class _ArticleScreenState extends State<ArticleScreen> {
     final now = _comments.where((c) => c.id == old.id).firstOrNull;
     if (now == null || now.deleted) {
       _toast('삭제된 댓글입니다.');
+    } else if (now.reportedAd) {
+      _toast('광고로 신고된 댓글은 수정할 수 없습니다.');
     } else {
       await _writeComment(editing: now);
     }
@@ -937,8 +939,12 @@ class _ArticleScreenState extends State<ArticleScreen> {
                 ? null
                 : Padding(
                     padding: const EdgeInsets.only(right: 4),
-                    child: Icon(Icons.lock_outline,
-                        size: 20, semanticLabel: '비밀글', color: small?.color),
+                    child: article.confirmedAd
+                        ? const AdMark()
+                        : Icon(Icons.lock_outline,
+                            size: 20,
+                            semanticLabel: '비밀글',
+                            color: small?.color),
                   ),
             style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 20, fontWeight: FontWeight.w500, height: 1.35),
