@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'faint_color.dart';
+
 /// 한글 낱말이 줄 끝에서 꺾이지 않는 글자(웹의 word-break: keep-all처럼). 두 줄이 될 수 있는
 /// 제목에 씁니다.
 class WordText extends StatelessWidget {
@@ -28,8 +30,13 @@ class WordText extends StatelessWidget {
   final int? maxLines;
   final TextAlign? textAlign;
 
-  /// 글자에 취소선([tail] 앞의 빈칸에는 긋지 않음).
+  /// 글자에 취소선([tail] 앞의 빈칸에는 긋지 않음). 가늘고 흐린 제목보다도 연합니다(사용자 결정 2027-01-01, 웹과 같음).
   final bool struck;
+
+  static Color _lineColor(BuildContext context) {
+    final faint = faintColor(context);
+    return faint.withValues(alpha: faint.a * 0.55);
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
@@ -51,7 +58,10 @@ class WordText extends StatelessWidget {
               TextSpan(
                   text: tail == null || struck ? shown : '$shown$_glue',
                   style: struck
-                      ? const TextStyle(decoration: TextDecoration.lineThrough)
+                      ? TextStyle(
+                          decoration: TextDecoration.lineThrough,
+                          decorationThickness: 0.8,
+                          decorationColor: _lineColor(context))
                       : null,
                   semanticsLabel: wraps || tail != null ? text : null),
               if (tail != null && struck) const TextSpan(text: _glue),
