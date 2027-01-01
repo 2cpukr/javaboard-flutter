@@ -22,6 +22,7 @@ class ArticleTile extends StatelessWidget {
     this.comments = 0,
     this.secret = false,
     this.confirmedAd = false,
+    this.paid = false,
     this.notice = false,
     this.depth = 0,
     this.trailing,
@@ -54,6 +55,9 @@ class ArticleTile extends StatelessWidget {
 
   /// 관리자가 광고로 확인한 글: 자물쇠 대신 "광고", 흐린 제목에 취소선(웹과 같음).
   final bool confirmedAd;
+
+  /// 값을 내고 맨 위에 보이는 글: 제목 앞에 [PaidMark].
+  final bool paid;
 
   /// 공지: 제목 앞에 [NoticeMark].
   final bool notice;
@@ -94,6 +98,7 @@ class ArticleTile extends StatelessWidget {
               reply: depth > 0,
               secret: secret,
               confirmedAd: confirmedAd,
+              paid: paid,
               notice: notice,
               past: past,
               category: category),
@@ -151,6 +156,7 @@ class PostHeading extends StatelessWidget {
     this.reply = false,
     this.secret = false,
     this.confirmedAd = false,
+    this.paid = false,
     this.notice = false,
     this.past,
     this.category,
@@ -165,6 +171,7 @@ class PostHeading extends StatelessWidget {
 
   /// 관리자가 광고로 확인한 글: 자물쇠 대신 "광고", 흐린 제목에 취소선(웹과 같음).
   final bool confirmedAd;
+  final bool paid;
   final bool notice;
   final PastBox? past;
   final String? category;
@@ -203,6 +210,7 @@ class PostHeading extends StatelessWidget {
                 size: 16, semanticLabel: '답글', color: muted),
             right: 6),
       if (notice) onFirstLine(const NoticeMark(), right: 4),
+      if (paid) onFirstLine(const PaidMark(), right: 6),
       if (past != null) onFirstLine(past!, right: 6),
       if (confirmedAd)
         onFirstLine(const AdMark(), right: 4)
@@ -235,16 +243,42 @@ class PastBox extends StatelessWidget {
   final String label;
 
   @override
+  Widget build(BuildContext context) =>
+      _FaintBox(letter, label: label, width: 20);
+}
+
+/// 값을 내고 목록 맨 위에 보이는 글의 "광고": [PastBox]와 같은 흐린 상자(사용자 결정 2027-01-01, 웹과 같음).
+/// 광고로 걸린 글의 [AdMark]와 다릅니다.
+class PaidMark extends StatelessWidget {
+  const PaidMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => const _FaintBox('광고');
+}
+
+class _FaintBox extends StatelessWidget {
+  const _FaintBox(this.text, {this.label, this.width});
+
+  final String text;
+  final String? label;
+
+  /// 없으면 글자에 맞춥니다.
+  final double? width;
+
+  @override
   Widget build(BuildContext context) {
     final color = faintColor(context);
     return Container(
-      width: 20,
+      width: width,
       height: 20,
-      alignment: Alignment.center,
+      alignment: width == null ? null : Alignment.center,
+      padding: width == null
+          ? const EdgeInsets.symmetric(horizontal: 5, vertical: 3.5)
+          : null,
       decoration: BoxDecoration(
           border: Border.all(color: color.withValues(alpha: color.a * 0.4)),
           borderRadius: BorderRadius.circular(3)),
-      child: Text(letter,
+      child: Text(text,
           semanticsLabel: label,
           textScaler: TextScaler.noScaling,
           style: TextStyle(

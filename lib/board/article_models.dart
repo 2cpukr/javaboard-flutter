@@ -21,11 +21,13 @@ class ArticleRow {
     this.picture,
     this.secret = false,
     this.confirmedAd = false,
+    this.paid = false,
     this.categoryId,
   });
 
   factory ArticleRow.from(Map<String, dynamic> json,
           {bool notice = false,
+          bool paid = false,
           String? boardCode,
           Object? badges,
           Object? pictures}) =>
@@ -41,6 +43,7 @@ class ArticleRow {
         mine: json['mine'] == true,
         secret: json['secret'] == true,
         confirmedAd: json['confirmedAd'] == true,
+        paid: paid,
         categoryId: (json['categoryId'] as num?)?.toInt(),
         badge: badges is Map
             ? badges['${json['id']}'] as Map<String, dynamic>?
@@ -80,6 +83,9 @@ class ArticleRow {
 
   /// 관리자가 광고로 확인해 비밀글로 둔 글: 자물쇠 대신 "광고", 제목에 취소선.
   final bool confirmedAd;
+
+  /// 글쓴이가 값을 내고 목록 맨 위에 보이는 줄: 제목 앞에 흐린 "광고" 상자. 제자리의 같은 글에는 없습니다.
+  final bool paid;
 }
 
 class Comment {

@@ -444,6 +444,12 @@ class _ArticleListScreenState extends State<ArticleListScreen>
               (r) => ArticleRow.from(r as Map<String, dynamic>, notice: true)));
           _notices = [for (final row in _rows) row.id];
         }
+        // 값을 내고 맨 위에 보이는 글은 공지 아래에(웹과 같이 글이 줄로 된 게시판만).
+        if (_page == 0 && !_info.gallery && !_info.oneLine) {
+          _rows.addAll(((json['top'] as List?) ?? const []).map((r) =>
+              ArticleRow.from(r as Map<String, dynamic>,
+                  paid: true, badges: json['badges'])));
+        }
         _rows.addAll(((json['rows'] as List?) ?? const []).map((r) =>
             ArticleRow.from(r as Map<String, dynamic>,
                 badges: json['badges'], pictures: json['pictures'])));
@@ -504,6 +510,7 @@ class _ArticleListScreenState extends State<ArticleListScreen>
               secret:
                   row.secret && !(past != null && row.badge!['done'] == true),
               confirmedAd: row.confirmedAd,
+              paid: row.paid,
               notice: row.notice,
               category: _info.categoryName(row.categoryId),
               depth: row.depth,
