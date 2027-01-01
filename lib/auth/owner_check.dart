@@ -34,6 +34,7 @@ class _OwnerCheckState extends State<OwnerCheck> with Submitting {
   final _code = TextEditingController();
   late final _browser = SocialBrowser(
     widget.session,
+    again: true,
     links: widget.links,
     openBrowser: widget.openBrowser,
     onCode: (code, verifier) =>
