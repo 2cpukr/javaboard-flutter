@@ -116,8 +116,12 @@ class _SiteBannersState extends State<SiteBanners> {
           : () => openLink(api, '${banner['clickUrl']}'),
       child: _sized(
           banner,
-          AuthImage('${banner['imageUrl']}',
-              api: api, label: '${banner['alt'] ?? ''}')),
+          Stack(fit: StackFit.passthrough, children: [
+            AuthImage('${banner['imageUrl']}',
+                api: api, label: '${banner['alt'] ?? ''}'),
+            if (banner['paid'] == true)
+              const Positioned(top: 4, right: 4, child: _PaidMark()),
+          ])),
     );
   }
 
@@ -127,4 +131,19 @@ class _SiteBannersState extends State<SiteBanners> {
         final ratio? => AspectRatio(aspectRatio: ratio, child: child),
         null => child,
       };
+}
+
+/// 돈을 받고 내는 배너의 오른쪽 위에 붙는 "광고"(웹과 같음).
+class _PaidMark extends StatelessWidget {
+  const _PaidMark();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+            color: const Color(0x8C0F172A),
+            borderRadius: BorderRadius.circular(3)),
+        child: const Text('광고',
+            style: TextStyle(fontSize: 11, height: 1.3, color: Colors.white)),
+      );
 }
