@@ -284,12 +284,17 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('사다리: 움직임을 줄인 폰에서는 바로 다 그린다', (tester) async {
+  testWidgets('사다리: 애니메이션을 끈 폰에서도 내려가는 모습이 보인다', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await show(tester, ladder());
-    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나무: 커피'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(tester.hasRunningAnimations, isTrue, reason: '바로 끝나지 않음');
+    await tester.pumpAndSettle();
     expect(find.text('내 결과: 도넛'), findsOneWidget);
   });
 
