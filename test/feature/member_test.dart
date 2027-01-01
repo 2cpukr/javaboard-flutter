@@ -16,7 +16,8 @@ import 'package:javaboard_app/point/point_gift_screen.dart';
 import 'package:javaboard_app/point/points_screen.dart';
 import 'package:javaboard_app/point/rankings_screen.dart';
 
-import '../support/fake_server.dart' show findTitle, json, loggedSession;
+import '../support/fake_server.dart'
+    show FakeBrowser, findTitle, json, loggedSession;
 import '../support/word_box.dart';
 
 Map<String, dynamic> _page(List<Map<String, dynamic>> rows) =>
@@ -486,9 +487,14 @@ void main() {
 
   /// 카카오만 연동된 회원의 계정 정보 화면. 요청은 [log]에 남깁니다.
   Future<void> openSocial(WidgetTester tester, List<String> log,
-      {required bool hasPassword}) async {
+      {required bool hasPassword,
+      Stream<Uri>? links,
+      Future<bool> Function(Uri)? openBrowser}) async {
     final session = await loggedSession(log, (req) async {
       if (req.url.path == '/api/v1/me/signature') return json({}, 404);
+      if (openBrowser != null && req.method == 'POST') {
+        return json({'path': '/app/social/naver/link?ticket=t'});
+      }
       if (req.method != 'GET') return json({'message': '비밀번호가 틀렸습니다.'}, 400);
       return json({
         'profile': {
@@ -511,9 +517,54 @@ void main() {
     });
     tester.view.physicalSize = const Size(1080, 4000);
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(home: AccountScreen(session: session)));
+    await tester.pumpWidget(MaterialApp(
+        home: AccountScreen(
+            session: session, links: links, openBrowser: openBrowser)));
     await tester.pumpAndSettle();
   }
+
+  /// '연동하기'를 누르고 비밀번호로 확인해 브라우저를 엽니다.
+  Future<void> startLink(WidgetTester tester) async {
+    await tester.tap(find.text('연동하기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)),
+        'typed');
+    await tester.tap(find.widgetWithText(FilledButton, '연동하기'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('SNS 연동을 마치거나 거절되어 브라우저에서 돌아오면 그 결과를 알린다', (tester) async {
+    final browser = FakeBrowser();
+    await openSocial(tester, [],
+        hasPassword: true, links: browser.links, openBrowser: browser.open);
+    for (final (result, text) in [
+      ('linked=true', '연동했습니다.'),
+      ('error=taken', '이미 다른 계정에 연동된 SNS 계정입니다.'),
+      ('error=linked', '이미 연동된 SNS입니다. 연동을 해제한 뒤 다시 연동하세요.'),
+      ('error=failed', 'SNS 연동을 완료하지 못했습니다. 다시 시도하세요.'),
+    ]) {
+      await startLink(tester);
+      expect('${browser.opened.last}',
+          'http://server/app/social/naver/link?ticket=t');
+      expect(find.text('브라우저에서 연동을 마치고 돌아와 주세요.'), findsOneWidget);
+      await browser.back(tester, result);
+      expect(find.text(text), findsOneWidget);
+    }
+    // 연 적이 없을 때 들어온 앱 주소는 다른 앱이 연 것일 수 있어 넘깁니다.
+    await browser.back(tester, 'linked=true');
+    expect(find.text('연동했습니다.'), findsNothing);
+  });
+
+  testWidgets('SNS 연동에서 브라우저를 열지 못하면 알린다', (tester) async {
+    await openSocial(tester, [],
+        hasPassword: true,
+        links: const Stream.empty(),
+        openBrowser: (_) async => false);
+    await startLink(tester);
+    expect(find.text('브라우저를 열지 못했습니다.'), findsOneWidget);
+  });
 
   testWidgets('보안: SNS 연동과 풀기는 비밀번호를 물어 함께 보낸다', (tester) async {
     final log = <String>[];
