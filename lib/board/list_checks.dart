@@ -13,8 +13,6 @@ class ListChoice {
   /// 일반판매: 판매자 그룹이 아닌 회원의 글만.
   final bool general;
 
-  bool get any => state != null || general;
-
   Map<String, dynamic> toJson() => {'state': state, 'general': general};
 }
 
