@@ -21,6 +21,7 @@ class ArticleTile extends StatelessWidget {
     this.onTap,
     this.comments = 0,
     this.secret = false,
+    this.confirmedAd = false,
     this.notice = false,
     this.depth = 0,
     this.trailing,
@@ -50,6 +51,9 @@ class ArticleTile extends StatelessWidget {
   /// 지나간 글(중고장터의 완료·보류·미판매)이면 그 표시: 줄 전체가 흐리고 제목 앞에 [PastBox].
   final PastBox? past;
   final bool secret;
+
+  /// 관리자가 광고로 확인한 글: 자물쇠 대신 "광고", 흐린 제목에 취소선(웹과 같음).
+  final bool confirmedAd;
 
   /// 공지: 제목 앞에 [NoticeMark].
   final bool notice;
@@ -89,6 +93,7 @@ class ArticleTile extends StatelessWidget {
               read: read,
               reply: depth > 0,
               secret: secret,
+              confirmedAd: confirmedAd,
               notice: notice,
               past: past,
               category: category),
@@ -145,6 +150,7 @@ class PostHeading extends StatelessWidget {
     this.read,
     this.reply = false,
     this.secret = false,
+    this.confirmedAd = false,
     this.notice = false,
     this.past,
     this.category,
@@ -156,6 +162,9 @@ class PostHeading extends StatelessWidget {
   final ReadPost? read;
   final bool reply;
   final bool secret;
+
+  /// 관리자가 광고로 확인한 글: 자물쇠 대신 "광고", 흐린 제목에 취소선(웹과 같음).
+  final bool confirmedAd;
   final bool notice;
   final PastBox? past;
   final String? category;
@@ -195,7 +204,9 @@ class PostHeading extends StatelessWidget {
             right: 6),
       if (notice) onFirstLine(const NoticeMark(), right: 4),
       if (past != null) onFirstLine(past!, right: 6),
-      if (secret)
+      if (confirmedAd)
+        onFirstLine(const AdMark(), right: 4)
+      else if (secret)
         onFirstLine(
             Icon(Icons.lock_outline,
                 size: 15, semanticLabel: '비밀글', color: muted),
@@ -207,8 +218,9 @@ class PostHeading extends StatelessWidget {
             strut: strut,
             tail: CommentCount(comments, read: read, faint: past != null)
                 .tail(context),
+            struck: confirmedAd,
             style: postTitleStyle(context, textStyle(context),
-                read: read != null || past != null)),
+                read: read != null || past != null || confirmedAd)),
       ),
     ]);
   }
@@ -242,6 +254,14 @@ class PastBox extends StatelessWidget {
               color: color.withValues(alpha: color.a * 0.75))),
     );
   }
+}
+
+/// 관리자가 광고로 확인한 글의 표시(목록과 글 보기의 제목 앞, 자물쇠 대신).
+class AdMark extends StatelessWidget {
+  const AdMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => const SmallMark('광고');
 }
 
 /// 작은 회색 표시 하나(분류 이름, 스킨이 붙인 "보류").
@@ -383,6 +403,7 @@ class FeedRow extends StatelessWidget {
               title: '${article['title']}',
               comments: (article['comments'] as num?)?.toInt() ?? 0,
               secret: article['secret'] == true,
+              confirmedAd: article['confirmedAd'] == true,
               notice: article['notice'] == true,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => ArticleScreen(

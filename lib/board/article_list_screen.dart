@@ -306,6 +306,10 @@ class _ArticleListScreenState extends State<ArticleListScreen>
       final now = ArticleDetail.from(await widget.session.api
               .get('/api/v1/boards/${widget.board.code}/articles/${row.id}')
           as Map<String, dynamic>);
+      if (now.editRefusal case final refusal?) {
+        if (mounted) toast(context, refusal);
+        return;
+      }
       input = TextEditingController(text: now.title);
     } catch (e) {
       if (mounted) toast(context, '$e');
@@ -499,6 +503,7 @@ class _ArticleListScreenState extends State<ArticleListScreen>
               // 끝난 글에서는 상자가 자물쇠를 대신합니다.
               secret:
                   row.secret && !(past != null && row.badge!['done'] == true),
+              confirmedAd: row.confirmedAd,
               notice: row.notice,
               category: _info.categoryName(row.categoryId),
               depth: row.depth,
