@@ -58,7 +58,8 @@ void main() {
                   'id': 5,
                   'imageUrl': '/site-images/b.png',
                   'alt': '정모',
-                  'clickUrl': null
+                  'clickUrl': null,
+                  'paid': true
                 },
               ],
               'seenPath': '/go/seen',
@@ -69,6 +70,7 @@ void main() {
     expect(log.first, 'GET /api/v1/banners?slot=HOME_TOP');
     expect(log, contains('POST /go/seen?i=3-HOME_TOP,5-HOME_TOP'));
     expect(find.byType(InkWell), findsNWidgets(2));
+    expect(find.text('광고'), findsOneWidget, reason: '돈을 받은 배너에만');
   });
 
   testWidgets('배너: 새로 고치거나 5분 지나 앱으로 돌아오면 새로 받고, 없어진 배너는 지운다', (tester) async {
