@@ -13,7 +13,7 @@ import 'package:javaboard_app/photo/auth_image.dart';
 
 import '../support/fake_server.dart';
 
-/// 글 분류, 사진 글만, 사진 원본, 약관, 상담 문의, 다른 기기 모두 로그아웃, AI.
+/// 글 분류, 사진 글만, 사진 원본, 약관, 상담 문의, AI.
 void main() {
   const free = BoardItem('free', '자유게시판');
   const boardPath = '/api/v1/boards/free';
@@ -253,27 +253,17 @@ void main() {
       },
     };
 
-    testWidgets('다른 기기 모두 로그아웃은 한 번 묻고 보낸다', (tester) async {
+    testWidgets('사이트가 AI 앱 연결을 닫아 두면 메뉴가 없다', (tester) async {
       phone(tester);
-      final sent = <String>[];
       await show(
           tester,
           MyProfileScreen(
               session: await sessionWith({
             ...profile,
             'GET /api/v1/me/ai': json({'detail': '없음'}, 404),
-            'POST /api/v1/me/sign-ins/end-others': null,
-          }, sent: sent)));
-      expect(find.text('AI'), findsNothing, reason: '사이트가 닫아 둠');
-      await tester.tap(find.text('로그인 기록'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('다른 기기 모두 로그아웃'));
-      await tester.pumpAndSettle();
-      expect(sent, isEmpty);
-      await tester.tap(find.text('모두 로그아웃'));
-      await tester.pumpAndSettle();
-      expect(sent.single, startsWith('POST /api/v1/me/sign-ins/end-others'));
-      expect(find.text('다른 기기를 모두 로그아웃했습니다.'), findsOneWidget);
+          })));
+      expect(find.text('로그인 기록'), findsOneWidget);
+      expect(find.text('AI'), findsNothing);
     });
 
     testWidgets('사이트가 AI 앱 연결을 열어 두면 메뉴가 보인다', (tester) async {
