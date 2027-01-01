@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 /// 쓰는 글에 AI 요약이 붙을 링크를 넣으면 요약이 언제 나오는지 화면마다 한 번 알립니다(웹의 `link-note.js`와 같은 규칙:
-/// 한 줄에 홀로 있는 링크만, 처음부터 있던 링크와 요약하지 않는 사이트는 뺌).
+/// 한 줄에 홀로 있는 링크만, 처음부터 있던 링크와 요약하지 않는 사이트는 뺌). 요약하지 않는 사이트는 동영상 사이트까지
+/// 모두 서버의 목록(`noSummarySites`)에 있습니다.
 class LinkNote {
   LinkNote({
     required List<String> noSummarySites,
@@ -12,9 +13,6 @@ class LinkNote {
     required this.tell,
   })  : _without = [
           Uri.parse(server).host,
-          'youtube.com',
-          'youtu.be',
-          'tiktok.com',
           ...noSummarySites,
         ],
         _first = _lines(start).toSet();
