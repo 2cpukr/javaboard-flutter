@@ -234,6 +234,8 @@ tool/test_server.sh /tmp/javaboard-test   # 최신 javaboard와 시험 게시판
 flutter test integration_test
 ```
 
+사이트 앱이 이 검사를 불러 쓸 때 `skip_emulator_when_core_only: true`를 주면, `pubspec.lock`의 코어만 바뀐 PR에서는 가상 폰을 건너뜁니다(코어 PR에서 이미 봄). 머지한 뒤 main에서는 늘 돌립니다.
+
 알림, 카메라, SNS 로그인, 아이폰은 자동으로 보지 않으므로 실제 폰에서 확인합니다.
 
 ## 폴더
