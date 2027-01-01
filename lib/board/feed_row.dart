@@ -256,19 +256,23 @@ class PastBox extends StatelessWidget {
   }
 }
 
-/// 관리자가 광고로 확인한 글의 표시(목록과 글 보기의 제목 앞, 자물쇠 대신).
+/// 관리자가 광고로 확인한 글의 표시(목록과 글 보기의 제목 앞, 자물쇠 대신). 제목과 취소선처럼 흐립니다(사용자 결정 2027-01-01).
 class AdMark extends StatelessWidget {
   const AdMark({super.key});
 
   @override
-  Widget build(BuildContext context) => const SmallMark('광고');
+  Widget build(BuildContext context) =>
+      SmallMark('광고', color: faintColor(context));
 }
 
 /// 작은 회색 표시 하나(분류 이름, 스킨이 붙인 "보류").
 class SmallMark extends StatelessWidget {
-  const SmallMark(this.text, {super.key});
+  const SmallMark(this.text, {super.key, this.color});
 
   final String text;
+
+  /// 글자 색. 없으면 아래 줄의 글자와 같습니다.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -280,7 +284,7 @@ class SmallMark extends StatelessWidget {
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: ArticleTile.metaStyle(context)),
+              style: ArticleTile.metaStyle(context)?.copyWith(color: color)),
         ),
       );
 }

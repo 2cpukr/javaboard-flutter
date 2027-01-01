@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/feed_row.dart';
+import 'package:javaboard_app/widgets/faint_color.dart';
 
 import '../support/fake_server.dart';
 import '../support/word_box.dart';
@@ -42,6 +43,9 @@ void main() {
     expect(find.text('광고'), findsOneWidget);
     expect(find.byIcon(Icons.lock_outline), findsOneWidget);
     expect(struck(tester, '재택 부업'), isTrue);
+    final mark = find.text('광고');
+    expect(tester.widget<Text>(mark).style?.color,
+        faintColor(tester.element(mark)));
     expect(struck(tester, '견적 문의'), isFalse);
     expect(tester.takeException(), isNull);
   });
