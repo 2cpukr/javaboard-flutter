@@ -289,6 +289,8 @@ void main() {
         'key': 'app-7',
         'kind': 'PHONE',
         'name': 'Android 앱',
+        'method': 'naver',
+        'methodName': '네이버',
         'ipAddress': '1.2.3.4',
         'used': '방금',
         'current': true
@@ -327,6 +329,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Android 앱  지금 이 기기'), findsOneWidget);
     expect(find.text('로그아웃'), findsNWidgets(2));
+    // 방법을 모르는 기기(옛 서버나 그 전의 로그인)는 그 말만 빠집니다.
+    expect(find.text('네이버  1.2.3.4  지금 사용 중'), findsOneWidget);
     expect(find.text('1.2.3.5  2시간 전'), findsOneWidget);
 
     await tester.tap(find.text('로그아웃').first);

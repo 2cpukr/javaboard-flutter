@@ -143,6 +143,7 @@ class _SignInHistoryScreenState extends State<SignInHistoryScreen> {
               ])),
               Text(
                   _spaced([
+                    device['methodName'],
                     device['ipAddress'],
                     current ? '지금 사용 중' : device['used']
                   ]),
