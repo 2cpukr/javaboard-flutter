@@ -66,7 +66,7 @@ class ArticleBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (notice != null && notice.top) ...[
-          PostNoticeBox(notice),
+          PostNoticeBox(notice, api: api),
           const SizedBox(height: 16),
         ],
         if (!article.imagesBelow) ...images,
@@ -74,7 +74,7 @@ class ArticleBody extends StatelessWidget {
         if (article.imagesBelow) ...images,
         if (notice != null && notice.bottom) ...[
           const SizedBox(height: 16),
-          PostNoticeBox(notice),
+          PostNoticeBox(notice, api: api),
         ],
       ],
     );
