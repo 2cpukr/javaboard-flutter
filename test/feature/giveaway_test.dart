@@ -8,7 +8,9 @@ import 'package:javaboard_app/giveaway/giveaway_stamp.dart';
 import 'package:javaboard_app/giveaway/giveaway_panel.dart';
 import 'package:javaboard_app/giveaway/giveaway_table.dart';
 import 'package:javaboard_app/giveaway/ladder_board.dart';
+import 'package:javaboard_app/giveaway/winner_table.dart';
 import 'package:javaboard_app/javaboard_app.dart';
+import 'package:javaboard_app/photo/auth_image.dart';
 
 Map<String, dynamic> _giveaway({int applicants = 3, bool applied = false}) => {
       'methodLabel': '랜덤',
@@ -46,7 +48,8 @@ void main() {
             200);
       }));
 
-  Future<void> show(WidgetTester tester, Map<String, dynamic> giveaway) =>
+  Future<void> show(WidgetTester tester, Map<String, dynamic> giveaway,
+          {bool besideIcon = false}) =>
       tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: SingleChildScrollView(
@@ -54,6 +57,7 @@ void main() {
                       api: api,
                       articlePath: '/a/7',
                       giveaway: giveaway,
+                      besideIcon: besideIcon,
                       onReload: () => reloads++)))));
 
   setUp(() {
@@ -133,6 +137,60 @@ void main() {
     expect(find.text('회원22'), findsOneWidget);
   });
 
+  const icon = '/level-icons/a.png';
+  List<String> icons(WidgetTester tester) => [
+        for (final image in tester.widgetList<Image>(find.byType(Image)))
+          (image.image as ServerPicture).url
+      ];
+
+  testWidgets('당첨자는 표에 아이콘으로 보이고, 당첨된 본인에게 알리는 말은 표 밖에 있다', (tester) async {
+    final drawn = _giveaway()
+      ..['canApply'] = false
+      ..['won'] = true
+      ..['winnerList'] = [
+        {'name': '나무', 'icon': icon},
+        {'name': '가람', 'icon': null},
+      ];
+    await show(tester, drawn);
+    expect(icons(tester), [icon]);
+    expect(find.text('나무'), findsNothing);
+    expect(find.text('가람'), findsOneWidget);
+    final note = find.textContaining('당첨되었습니다!');
+    expect(
+        tester.getTopLeft(note).dy,
+        greaterThanOrEqualTo(
+            tester.getBottomLeft(find.byType(WinnerTable)).dy));
+
+    await show(tester, drawn, besideIcon: true);
+    expect(icons(tester), [icon]);
+    expect(find.text('나무'), findsOneWidget, reason: '장터는 닉네임도 함께');
+  });
+
+  testWidgets('당첨자가 스물을 넘으면 나머지는 눌러서 본다', (tester) async {
+    await show(
+        tester,
+        _giveaway()
+          ..['winnerList'] = [
+            for (var i = 1; i <= 23; i++) {'name': '회원$i'}
+          ]);
+    expect(find.text('회원20'), findsOneWidget);
+    expect(find.text('회원21'), findsNothing);
+    await tester.tap(find.text('나머지 3명 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('회원23'), findsOneWidget);
+  });
+
+  testWidgets('선착순 자리도 아이콘으로 보이고, 장터의 좁은 자리에는 닉네임만', (tester) async {
+    final giveaway = firstCome(2, ['나무', '가람']);
+    (giveaway['places'] as List<Map<String, Object>>).first['icon'] = icon;
+    await show(tester, giveaway);
+    expect(icons(tester), [icon]);
+    expect(find.bySemanticsLabel('1번 자리, 나무'), findsOneWidget);
+    await show(tester, giveaway, besideIcon: true);
+    expect(icons(tester), isEmpty);
+    expect(find.text('나무'), findsOneWidget);
+  });
+
   testWidgets('글을 다시 불러오면 새 신청 수를 보인다', (tester) async {
     await show(tester, _giveaway());
     expect(find.text('3명'), findsOneWidget);
@@ -185,6 +243,16 @@ void main() {
     for (final entry in drawn.entries) {
       expect(drawn.way(entry.lane).last.$1, entry.result);
     }
+  });
+
+  testWidgets('사다리: 시작 자리와 결과에도 아이콘으로 보인다', (tester) async {
+    final giveaway = ladder();
+    for (final part in ['seats', 'lanes']) {
+      ((giveaway['ladder'] as Map)[part] as List).last['icon'] = icon;
+    }
+    await show(tester, giveaway);
+    await tester.pumpAndSettle();
+    expect(icons(tester), [icon, icon]);
   });
 
   testWidgets('사다리: 빈 시작 자리를 골라 그 번호로 신청한다', (tester) async {

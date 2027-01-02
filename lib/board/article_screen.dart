@@ -738,6 +738,7 @@ class _ArticleScreenState extends State<ArticleScreen> {
                               api: widget.session.api,
                               articlePath: _path,
                               giveaway: article.giveaway!,
+                              besideIcon: _board?.namesBesideIcons ?? false,
                               onEdit: _editGiveaway,
                               onReload: _load),
                           const SizedBox(height: 16),

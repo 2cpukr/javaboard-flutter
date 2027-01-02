@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// 번호 자리 하나: 위에 닉네임, 아래에 번호(사다리의 시작 자리, 선착순의 자리). 빈 자리는 [onChoose]가 있으면
+/// 번호 자리 하나: 위에 닉네임(아이콘이 있는 회원은 [icon]), 아래에 번호(사다리의 시작 자리, 선착순의 자리). 빈 자리는 [onChoose]가 있으면
 /// 눌러 고릅니다.
 class NumberedSeat extends StatelessWidget {
   const NumberedSeat(this.index,
       {super.key,
       this.name,
+      this.icon,
       this.mine = false,
       this.chosen = false,
       this.onChoose});
@@ -15,6 +16,9 @@ class NumberedSeat extends StatelessWidget {
 
   /// 자리를 가진 회원의 닉네임. 비었으면 null.
   final String? name;
+
+  /// 닉네임 대신 보일 아이콘. 없으면 null(읽어 주는 이름은 [name]).
+  final Widget? icon;
   final bool mine;
   final bool chosen;
   final ValueChanged<int>? onChoose;
@@ -27,13 +31,14 @@ class NumberedSeat extends StatelessWidget {
     final seat = Column(mainAxisSize: MainAxisSize.min, children: [
       SizedBox(
         height: 18,
-        child: Text(name ?? '',
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-                color: mine ? colors.primary : null,
-                fontWeight: mine ? FontWeight.w700 : null)),
+        child: icon ??
+            Text(name ?? '',
+                maxLines: 1,
+                textScaler: TextScaler.noScaling,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                    color: mine ? colors.primary : null,
+                    fontWeight: mine ? FontWeight.w700 : null)),
       ),
       Container(
         width: 40,

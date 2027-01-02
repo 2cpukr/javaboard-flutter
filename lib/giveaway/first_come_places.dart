@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
+import 'giveaway_member.dart';
 import 'numbered_seat.dart';
 
 /// 선착순의 번호 자리: 신청한 순서대로 닉네임이 바로 들어갑니다(웹 `fragments/giveaway`와 같음). 한 줄에 다섯,
 /// 스무 자리까지 보이고 나머지는 눌러서 봅니다.
 class FirstComePlaces extends StatefulWidget {
-  const FirstComePlaces({super.key, required this.count, required this.places});
+  const FirstComePlaces(
+      {super.key,
+      required this.count,
+      required this.places,
+      required this.api,
+      this.namesOnly = false});
 
   static const _perLine = 5, _shown = 20;
 
   final int count;
 
-  /// 신청한 회원(`name`, `mine`), 신청한 순서대로.
+  final ApiClient api;
+
+  /// 아이콘 없이 닉네임만(닉네임도 함께 보여야 하는 게시판은 자리가 좁아서).
+  final bool namesOnly;
+
+  /// 신청한 회원(`name`, `icon`, `mine`), 신청한 순서대로.
   final List<Map<String, dynamic>> places;
 
   @override
@@ -26,6 +38,9 @@ class _FirstComePlacesState extends State<FirstComePlaces> {
     final place = widget.places.elementAtOrNull(index);
     return NumberedSeat(index,
         name: place == null ? null : '${place['name']}',
+        icon: place?['icon'] == null || widget.namesOnly
+            ? null
+            : GiveawayMember(place!, api: widget.api),
         mine: place?['mine'] == true);
   }
 
