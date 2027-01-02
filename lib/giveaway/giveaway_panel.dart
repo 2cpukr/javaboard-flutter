@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../widgets/confirm.dart';
+import '../widgets/faint_color.dart';
 import '../widgets/panel_box.dart';
 import '../widgets/toast.dart';
 import 'giveaway_stamp.dart';
 import 'first_come_places.dart';
 import 'giveaway_table.dart';
 import 'ladder_board.dart';
+import 'winner_table.dart';
 
 /// 글의 추첨: 조건과 마감을 보고 신청·신청 취소를 하고, 추첨 뒤 당첨자를 봅니다. 선착순은 신청한 순서대로
 /// 번호 자리에 닉네임이 바로 보입니다. 사다리면
@@ -22,12 +24,16 @@ class GiveawayPanel extends StatefulWidget {
       required this.api,
       required this.articlePath,
       required this.giveaway,
+      this.besideIcon = false,
       this.onEdit,
       this.onReload});
 
   final ApiClient api;
   final String articlePath;
   final Map<String, dynamic> giveaway;
+
+  /// 회원의 아이콘 옆에 닉네임도 보이는 게시판인지([BoardItem.namesBesideIcons]).
+  final bool besideIcon;
 
   /// 고칠 수 있을 때(`canEdit`) "수정"을 누르면 부릅니다.
   final VoidCallback? onEdit;
@@ -103,10 +109,8 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final winners = ((_giveaway['winnerList'] as List?) ?? const [])
-        .map((w) => '${(w as Map)['name']}')
-        .toList();
+        .cast<Map<String, dynamic>>();
     final checks = ((_giveaway['checks'] as List?) ?? const [])
         .cast<Map<String, dynamic>>();
     final places = _giveaway['places'] as List?;
@@ -144,27 +148,29 @@ class _GiveawayPanelState extends State<GiveawayPanel> {
         if (places != null)
           FirstComePlaces(
               count: (_giveaway['winners'] as num?)?.toInt() ?? 0,
-              places: places.cast<Map<String, dynamic>>()),
+              places: places.cast<Map<String, dynamic>>(),
+              api: widget.api,
+              namesOnly: widget.besideIcon),
         if (ladder != null) ...[
           LadderBoard(ladder,
               key: ladder.drawn ? ObjectKey(ladder) : null,
+              api: widget.api,
+              besideIcon: widget.besideIcon,
               covered: !canceled,
               chosen: _lane,
               onChoose: _giveaway['canApply'] == true && !_busy
                   ? (lane) => setState(() => _lane = lane)
                   : null),
         ] else if (places == null && winners.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text('당첨: ${winners.join(', ')}'),
-          ),
+          WinnerTable(winners, api: widget.api, besideIcon: widget.besideIcon),
         if (ladder != null || canceled)
           const SizedBox.shrink()
         else if (_giveaway['won'] == true)
-          Text('축하합니다! 당첨되었습니다.',
-              style: TextStyle(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600)),
+          Text('당첨되었습니다! 받을 방법은 글쓴이와 쪽지로 이야기하세요.',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: faintTextColor(context))),
         if (ladder != null && !canceled) const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,

@@ -3,7 +3,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
 import '../widgets/faint_color.dart';
+import 'giveaway_member.dart';
 import 'numbered_seat.dart';
 
 /// 서버의 사다리(추첨의 `ladder`): 차지한 시작 자리와 결과, 추첨 뒤에는 가로대와 사람마다의 결과.
@@ -33,7 +35,7 @@ class Ladder {
         ],
         seats: {
           for (final seat in (json['seats'] as List?) ?? const [])
-            ((seat as Map)['lane'] as num).toInt(): '${seat['name']}'
+            ((seat as Map<String, dynamic>)['lane'] as num).toInt(): seat
         },
         mine: [
           for (final seat in (json['seats'] as List?) ?? const [])
@@ -51,8 +53,8 @@ class Ladder {
   final Set<(int, int)> rungs;
   final List<LadderEntry> entries;
 
-  /// 신청한 회원이 고른 시작 자리와 닉네임. 여기 없는 자리는 비어 있습니다.
-  final Map<int, String> seats;
+  /// 신청한 회원이 고른 시작 자리와 그 회원(`name`, `icon`). 여기 없는 자리는 비어 있습니다.
+  final Map<int, Map<String, dynamic>> seats;
 
   /// 내가 고른 시작 자리(신청하지 않았으면 null).
   final int? mine;
@@ -60,7 +62,7 @@ class Ladder {
   /// 추첨이 끝나 가로대가 있는지. 그 전에는 [seats]와 [results]만 있습니다.
   final bool drawn;
 
-  String? seatOf(int? lane) => seats[lane];
+  Map<String, dynamic>? seatOf(int? lane) => seats[lane];
 
   /// "꽝"인 결과.
   bool misses(int result) => results[result] == '꽝';
@@ -88,24 +90,27 @@ class Ladder {
   }
 }
 
-/// 사다리에 신청한 한 사람: 출발한 줄, 닿은 결과, 닉네임.
+/// 사다리에 신청한 한 사람: 출발한 줄, 닿은 결과, 닉네임과 아이콘.
 class LadderEntry {
   LadderEntry(
       {required this.lane,
       required this.result,
       required this.name,
+      this.icon,
       this.mine = false});
 
   factory LadderEntry.from(Map<String, dynamic> json) => LadderEntry(
         lane: (json['lane'] as num).toInt(),
         result: (json['result'] as num).toInt(),
         name: (json['name'] as String?) ?? '',
+        icon: json['icon'] as String?,
         mine: json['mine'] == true,
       );
 
   final int lane;
   final int result;
   final String name;
+  final String? icon;
   final bool mine;
 }
 
@@ -114,7 +119,12 @@ class LadderEntry {
 /// 이름을 누르면 그 사람의 길만 다시 보입니다. 결과는 서버가 정한 것이고 여기서는 그리기만 합니다.
 class LadderBoard extends StatefulWidget {
   const LadderBoard(this.ladder,
-      {super.key, this.covered = true, this.chosen, this.onChoose});
+      {super.key,
+      required this.api,
+      this.besideIcon = false,
+      this.covered = true,
+      this.chosen,
+      this.onChoose});
 
   /// 추첨 전에 가리는 가운데의 높이와, 사다리 상자 맨 아래에서의 거리.
   static const coverHeight = 104.0, coverBottom = 60.0;
@@ -126,6 +136,10 @@ class LadderBoard extends StatefulWidget {
       max((room - 18) / lanes, _minGap);
 
   final Ladder ladder;
+  final ApiClient api;
+
+  /// 아이콘 옆에 닉네임도 보이는 게시판인지. 시작 자리는 좁아서 그때는 닉네임만 보입니다.
+  final bool besideIcon;
 
   /// 가린 자리에 물음표를 보일지(취소한 추첨에서는 그 자리에 도장).
   final bool covered;
@@ -303,15 +317,29 @@ class _LadderBoardState extends State<LadderBoard>
             ActionChip(
               avatar: CircleAvatar(
                   radius: 5, backgroundColor: _colorOf(entry.lane)),
-              label: Text('${entry.name}: ${_ladder.resultOf(entry)}',
-                  style: entry.mine
-                      ? const TextStyle(fontWeight: FontWeight.w600)
-                      : null),
+              label: _entry(entry),
               tooltip: '내려가는 길 다시 보기',
               onPressed: () => _again(entry.lane),
             ),
         ]),
     ]);
+  }
+
+  /// 회원과 닿은 결과.
+  Widget _entry(LadderEntry entry) {
+    final style =
+        entry.mine ? const TextStyle(fontWeight: FontWeight.w600) : null;
+    final result = ': ${_ladder.resultOf(entry)}';
+    return entry.icon == null
+        ? Text('${entry.name}$result', style: style)
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+                child: GiveawayMember({'name': entry.name, 'icon': entry.icon},
+                    api: widget.api,
+                    besideIcon: widget.besideIcon,
+                    style: style)),
+            Text(result, style: style),
+          ]);
   }
 
   /// [lane]번 줄 가운데에 놓기.
@@ -325,12 +353,15 @@ class _LadderBoardState extends State<LadderBoard>
 
   /// 줄 위의 시작 자리: 닉네임과 번호. 빈 자리는 고를 수 있으면 누를 수 있습니다.
   Widget _start(int lane) {
-    final name = _ladder.seatOf(lane);
+    final seat = _ladder.seatOf(lane);
     return NumberedSeat(lane,
-        name: name,
+        name: seat == null ? null : '${seat['name']}',
+        icon: seat?['icon'] == null || widget.besideIcon
+            ? null
+            : GiveawayMember(seat!, api: widget.api),
         mine: _ladder.mine == lane,
         chosen: widget.chosen == lane,
-        onChoose: name == null ? widget.onChoose : null);
+        onChoose: seat == null ? widget.onChoose : null);
   }
 
   /// 줄 아래의 결과. "꽝"은 흐리고 상품은 노랗습니다.
