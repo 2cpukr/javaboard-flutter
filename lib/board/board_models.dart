@@ -40,16 +40,22 @@ class WriteWait {
 
 /// 게시판의 글마다 본문 위나 아래에, 글을 쓰는 화면에서는 맨 위에 보이는 안내문(관리자가 씀).
 class PostNotice {
-  const PostNotice(this.parts, {this.top = false, this.bottom = false});
+  const PostNotice(this.parts,
+      {this.top = false, this.bottom = false, this.html});
 
   static PostNotice? from(Object? json) => json is Map<String, dynamic>
       ? PostNotice(TextPart.listFrom(json['parts']),
-          top: json['top'] == true, bottom: json['bottom'] == true)
+          top: json['top'] == true,
+          bottom: json['bottom'] == true,
+          html: json['html'] as String?)
       : null;
 
   final List<TextPart> parts;
   final bool top;
   final bool bottom;
+
+  /// 웹편집기로 쓴 안내문의 꾸민 모양. 텍스트로 썼거나 옛 서버면 null.
+  final String? html;
 }
 
 class BoardItem {

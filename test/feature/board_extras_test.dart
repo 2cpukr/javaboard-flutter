@@ -5,6 +5,7 @@ import 'package:javaboard_app/board/article_screen.dart';
 import 'package:javaboard_app/board/feed_row.dart';
 import 'package:javaboard_app/board/gallery_card.dart';
 import 'package:javaboard_app/board/post_notice.dart';
+import 'package:javaboard_app/board/rich_body.dart';
 import 'package:javaboard_app/editor/article_write_screen.dart';
 import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/message/message_screen.dart';
@@ -118,6 +119,29 @@ void main() {
     }
     await open(null);
     expect(band, findsNothing);
+  });
+
+  testWidgets('웹편집기로 쓴 안내문은 글과 쓰는 화면에 꾸민 모양으로 보인다', (tester) async {
+    final me = await sessionWith({});
+    await show(
+        tester,
+        ArticleWriteScreen(
+            session: me,
+            boardCode: 'free',
+            board: BoardInfo.from({
+              'postNotice': {
+                'top': true,
+                'parts': [
+                  {'text': '꼭 읽기'}
+                ],
+                'html': '<ul><li><p><strong>꼭</strong> 읽기</p></li></ul>'
+              }
+            })));
+    final shown = find.descendant(
+        of: find.byType(PostNoticeBand), matching: find.byType(RichBody));
+    expect(tester.widget<RichBody>(shown).html, contains('<strong>꼭</strong>'));
+    expect(find.textContaining('읽기', findRichText: true), findsOneWidget,
+        reason: '글자로 한 번 더 보이지 않음');
   });
 
   testWidgets('긴 안내문은 여섯 줄 높이까지만 차지하고 그 안에서 내려 본다', (tester) async {

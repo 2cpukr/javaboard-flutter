@@ -641,7 +641,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
                 focusNode: _formFocus,
                 child: Column(children: [
                   if (widget.board.notice case final notice? when !typing)
-                    PostNoticeBand(notice, lines: 3),
+                    PostNoticeBand(notice, api: widget.session.api, lines: 3),
                   ..._fieldsAbove(context, hidden: typing),
                 ]),
               ),
@@ -682,7 +682,8 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     final theme = Theme.of(context);
     return CustomScrollView(slivers: [
       if (widget.board.notice case final notice?)
-        SliverToBoxAdapter(child: PostNoticeBand(notice)),
+        SliverToBoxAdapter(
+            child: PostNoticeBand(notice, api: widget.session.api)),
       SliverList.list(children: [
         if (_losesFormat)
           Container(
