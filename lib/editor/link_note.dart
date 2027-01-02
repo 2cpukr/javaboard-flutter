@@ -23,7 +23,7 @@ class LinkNote {
   /// 주소를 치는 중에는 알리지 않습니다.
   static const still = Duration(milliseconds: 600);
 
-  /// 알립니다. 지금은 알리지 않을 때(비밀글)면 false.
+  /// 알립니다. 화면이 이미 닫혔으면 false.
   final ValueGetter<bool> tell;
   final List<String> _without;
   final Set<String> _first;

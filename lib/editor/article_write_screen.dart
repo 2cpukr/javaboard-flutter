@@ -162,7 +162,7 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
         server: widget.session.api.resolve('/'),
         start: _content.text,
         tell: () {
-          if (_secret || !mounted) return false;
+          if (!mounted) return false;
           toast(context, LinkNote.text);
           return true;
         }),
