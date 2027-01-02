@@ -9,6 +9,8 @@ import 'package:javaboard_app/javaboard_app.dart';
 import 'package:javaboard_app/member/ai_apps_screen.dart';
 import 'package:javaboard_app/member/bio_screen.dart';
 import 'package:javaboard_app/member/my_profile_screen.dart';
+import 'package:javaboard_app/member/member_models.dart';
+import 'package:javaboard_app/member/profile_dialog.dart';
 import 'package:javaboard_app/photo/auth_image.dart';
 
 import '../support/fake_server.dart';
@@ -25,6 +27,32 @@ void main() {
         'date': '12-21',
         'categoryId': category,
       };
+
+  testWidgets('웹편집기로 쓴 자기소개는 프로필 창에 꾸민 모양으로 보인다', (tester) async {
+    phone(tester);
+    final session = await sessionWith({
+      'GET /api/v1/members/k1/profile': {
+        'nickname': '자바보드',
+        'parts': [
+          {'text': '굵은 소개 하나', 'href': null}
+        ],
+        'html': '<p><strong>굵은 소개</strong></p><ul><li><p>하나</p></li></ul>',
+      },
+    });
+    await show(
+        tester,
+        Builder(
+            builder: (context) => TextButton(
+                onPressed: () => showProfileDialog(context, session.api,
+                    const Author(name: '자바보드', key: 'k1')),
+                child: const Text('보기'))));
+    await tester.tap(find.text('보기'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('굵은 소개', findRichText: true), findsWidgets);
+    expect(find.textContaining('하나', findRichText: true), findsWidgets);
+    expect(find.textContaining('굵은 소개 하나', findRichText: true), findsNothing);
+  });
 
   testWidgets('분류 단추를 누르면 그 분류의 글만 다시 받고, 글 제목 앞에 분류가 보인다', (tester) async {
     phone(tester);

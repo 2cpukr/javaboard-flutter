@@ -385,6 +385,29 @@ void main() {
       expect(find.widgetWithText(TextField, 'PC에서 고친 소개'), findsOneWidget);
     });
 
+    testWidgets('웹편집기로 쓴 글은 고쳐 저장할 때만 꾸밈이 없어진다고 묻는다', (tester) async {
+      await open(tester);
+      final rich = {...now('옛 소개', open: true), 'rich': true};
+      server['GET $bio'] = rich;
+      server['PUT $bio'] = {...rich, 'open': false};
+      await tap(tester, find.byType(SwitchListTile));
+      await tap(tester, find.text('자기소개 저장'));
+      expect(saved(), {'content': '옛 소개', 'open': false});
+
+      server['GET $bio'] = {...rich, 'open': false};
+      server['PUT $bio'] = now('새 소개', open: false);
+      await tester.enterText(find.byType(TextField), '새 소개');
+      await tap(tester, find.text('자기소개 저장'));
+      expect(find.textContaining('꾸밈이 없어집니다'), findsOneWidget);
+      await tap(tester, find.text('취소'));
+      expect(saved(), {'content': '옛 소개', 'open': false}, reason: '아직 보내지 않음');
+      expect(find.widgetWithText(TextField, '새 소개'), findsOneWidget);
+
+      await tap(tester, find.text('자기소개 저장'));
+      await tap(tester, find.widgetWithText(FilledButton, '저장'));
+      expect(saved(), {'content': '새 소개', 'open': false});
+    });
+
     testWidgets('돌아올 때 물은 옛 답이 저장한 뒤에 늦게 와도, 저장한 글이 그대로 보인다', (tester) async {
       await open(tester);
       final late = Completer<void>();
