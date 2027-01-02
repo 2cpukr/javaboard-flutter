@@ -218,7 +218,7 @@ void main() {
     expect(find.byType(InkWell), findsNothing);
   });
 
-  testWidgets('팝업: 띄우고 알리며, 보지 않기를 고르면 그날은 다시 띄우지 않는다', (tester) async {
+  testWidgets('팝업: 띄우고 알리며, 보지 않기를 누르면 바로 닫혀 그날은 다시 띄우지 않는다', (tester) async {
     final hidden = MemoryHiddenPopups();
     SitePopups.store = hidden;
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
@@ -253,9 +253,8 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
     expect(log, ['GET /api/v1/popups?home=true', 'POST /popups/7/seen']);
     await tester.tap(find.text('오늘 하루 보지 않기'));
-    await tester.pump();
-    await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(log.last, 'POST /popups/7/hidden');
     expect(hidden.values['7'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
 
@@ -275,7 +274,7 @@ void main() {
     expect(find.text('점검 안내입니다'), findsOneWidget);
   });
 
-  testWidgets('팝업: 바깥을 눌러 닫아도 체크한 "보지 않기"를 지키고, 글 안의 링크도 센다', (tester) async {
+  testWidgets('팝업: 바깥을 눌러 닫으면 숨기지 않고, 글 안의 링크도 센다', (tester) async {
     final hidden = MemoryHiddenPopups();
     SitePopups.store = hidden;
     addTearDown(() => SitePopups.store = DeviceHiddenPopups());
@@ -320,9 +319,9 @@ void main() {
 
     SitePopups.show(context, session, home: true, now: now);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('오늘 하루 보지 않기'));
-    await tester.pump();
-    await closeOutside();
+    await tester.tap(find.byType(Checkbox)); // 글자가 아니라 칸을 눌러도
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(log.last, 'POST /popups/7/hidden');
     expect(hidden.values['7'], DateTime(2026, 12, 22).millisecondsSinceEpoch);
   });
@@ -359,8 +358,6 @@ void main() {
       await tester.tap(find.text('자세히 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('오늘 하루 보지 않기'));
-      await tester.pump();
-      await tester.tap(find.text('닫기'));
       await tester.pumpAndSettle();
     }
 
