@@ -10,6 +10,7 @@ import '../auth/session.dart';
 import '../board/article_models.dart';
 import '../board/board_models.dart';
 import '../board/post_notice.dart';
+import '../board/write_wait.dart';
 import '../giveaway/giveaway_form_screen.dart';
 import '../photo/chosen_file.dart';
 import '../photo/photo_fit.dart';
@@ -63,7 +64,7 @@ class ArticleWriteScreen extends StatefulWidget {
   /// 끌어 올리기면 지난 글(중고장터의 끝난 글). 제목·내용·첨부를 채워 새 글로 씁니다.
   final ArticleDetail? relisting;
 
-  /// 제목 칸의 물음표로 보일 안내(끌어 올리기의 포인트 안내).
+  /// 제목 칸의 물음표로 보일 안내(끌어 올리기의 포인트 안내). 새 글과 답글은 [postCost]로 묻습니다.
   final String? note;
 
   /// 편집기를 여는 웹뷰(시험에서 바꿈).
@@ -152,6 +153,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
   bool get _losesFormat => _source?.html != null && _rich == null;
 
   /// 넣은 링크의 AI 요약이 언제 나오는지 알리기. 요약이 붙지 않는 게시판이면 null.
+  /// 제목 칸의 물음표로 보일 말.
+  late String? _note = widget.note;
+
   late final LinkNote? _linkNote = switch (widget.board.noSummarySites) {
     final sites? => LinkNote(
         noSummarySites: sites,
@@ -179,6 +183,13 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
     }
     _formFocus.addListener(() => setState(() {}));
     if (_loadingEditor) _startWithEditor();
+    if (_note == null && _editing == null) _askCost();
+  }
+
+  /// 새 글이나 답글에 무엇이 나가는지. 할 말이 없거나 묻지 못하면 물음표를 두지 않습니다.
+  Future<void> _askCost() async {
+    final note = await postCost(widget.session.api, widget.boardCode);
+    if (note != null && mounted) setState(() => _note = note);
   }
 
   @override
@@ -730,8 +741,9 @@ class _ArticleWriteScreenState extends State<ArticleWriteScreen> {
       for (final field in _fields.where((f) => f['name'] == 'category'))
         input(field),
       TitleField(_title,
-          trailing: switch (widget.note) {
-            final note? => NoteButton(about: '끌어 올리기', note: note),
+          trailing: switch (_note) {
+            final note? => NoteButton(
+                about: widget.relisting != null ? '끌어 올리기' : '글쓰기', note: note),
             null => null,
           }),
       line,
