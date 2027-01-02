@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../widgets/confirm.dart';
 import '../widgets/open_failure.dart';
 import '../widgets/toast.dart';
 import 'icon_editor.dart';
@@ -101,8 +102,17 @@ class _BioScreenState extends State<BioScreen> {
       // 글과 공개 여부가 함께 저장되므로, 고치지 않은 쪽은 서버의 지금 값으로 보냅니다.
       final now =
           MyBio.from(await api.get(BioScreen._path) as Map<String, dynamic>);
+      final content = _content.latest(now.content);
+      if (now.rich && content.trim() != now.content.trim()) {
+        if (!mounted) return;
+        if (!await confirm(
+            context, '웹편집기로 꾸민 글입니다. 앱에서 고쳐 저장하면 굵게·색·링크 같은 꾸밈이 없어집니다. 저장할까요?',
+            action: '저장')) {
+          return;
+        }
+      }
       final saved = await api.put(BioScreen._path, {
-        'content': _content.latest(now.content),
+        'content': content,
         'open': _open == _bio!.open ? now.open : _open,
       });
       if (!mounted) return;
@@ -136,7 +146,7 @@ class _BioScreenState extends State<BioScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('다른 회원에게 공개'),
-                    subtitle: const Text('공개하면 내 글 아래와 닉네임 프로필 보기에 나옵니다.'),
+                    subtitle: const Text('공개하면 닉네임의 프로필 보기에 나옵니다.'),
                     value: _open,
                     onChanged: (v) => setState(() => _open = v),
                   ),

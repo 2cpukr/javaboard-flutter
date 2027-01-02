@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../board/rich_body.dart';
 import '../widgets/linked_text.dart';
 import 'member_models.dart';
 
@@ -14,15 +15,21 @@ Future<void> showProfileDialog(
       title: Text('${author.name} 프로필'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48, maxWidth: 384),
-        child: FutureBuilder<List<TextPart>>(
+        child: FutureBuilder<_Profile>(
           future: _load(api, author.key!),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) {
               return const Center(child: CircularProgressIndicator());
             }
+            final (:parts, :html) = snap.data!;
+            final style = Theme.of(context).textTheme.bodyMedium;
             return SingleChildScrollView(
-              child: LinkedText(snap.data ?? const [],
-                  style: Theme.of(context).textTheme.bodyMedium),
+              child: html == null
+                  ? LinkedText(parts, style: style)
+                  // 창이 내용의 폭을 물을 때 꾸민 글은 답하지 못해, 폭을 정해 둡니다.
+                  : SizedBox(
+                      width: 384,
+                      child: RichBody(html, api: api, style: style)),
             );
           },
         ),
@@ -37,13 +44,19 @@ Future<void> showProfileDialog(
   );
 }
 
-Future<List<TextPart>> _load(ApiClient api, String key) async {
+/// [html]은 웹편집기로 쓴 글의 꾸민 모양, 텍스트로 썼으면 없습니다.
+typedef _Profile = ({List<TextPart> parts, String? html});
+
+Future<_Profile> _load(ApiClient api, String key) async {
   try {
     final json =
         await api.get('/api/v1/members/${Uri.encodeComponent(key)}/profile')
             as Map<String, dynamic>;
-    return TextPart.listFrom(json['parts']);
+    return (
+      parts: TextPart.listFrom(json['parts']),
+      html: json['html'] as String?
+    );
   } catch (_) {
-    return const [];
+    return (parts: const <TextPart>[], html: null);
   }
 }

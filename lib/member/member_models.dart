@@ -32,17 +32,21 @@ class Author {
 
 /// 내 프로필 글(GET·PUT /api/v1/me/bio).
 class MyBio {
-  const MyBio(this.content, this.open, this.maxLength);
+  const MyBio(this.content, this.open, this.maxLength, {this.rich = false});
 
   factory MyBio.from(Map<String, dynamic> json) => MyBio(
         (json['content'] as String?) ?? '',
         json['open'] == true,
         (json['maxLength'] as num?)?.toInt() ?? 200,
+        rich: json['rich'] == true,
       );
 
   final String content;
   final bool open;
   final int maxLength;
+
+  /// 웹편집기로 쓴 글. [content]는 꾸밈을 뺀 글자이고, 다른 글자로 저장하면 꾸밈이 없어집니다.
+  final bool rich;
 }
 
 /// 마케팅 정보를 받을 방법 하나(이메일·SMS·알림·쪽지 중 관리자가 쓰는 것).
