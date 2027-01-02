@@ -55,7 +55,7 @@ void main() {
   testWidgets('글쓰기: 제목·내용·비밀글을 보내고 새 글 번호를 돌려준다', (tester) async {
     http.Request? sent;
     final session = await signedIn((req) async {
-      sent = req;
+      if (req.method != 'GET') sent = req;
       return json({'id': 77}, 201);
     });
     int? result;
@@ -95,7 +95,7 @@ void main() {
     phone(tester);
     http.Request? sent;
     final session = await signedIn((req) async {
-      sent = req;
+      if (req.method != 'GET') sent = req;
       return json({'id': 77}, 201);
     });
     Future<void> write(Map<String, dynamic> board,
@@ -172,7 +172,7 @@ void main() {
       if (req.url.path == '/api/v1/boards/free/giveaway/limits') {
         return json({'minLanes': 2, 'maxLanes': 10, 'pointsOn': false});
       }
-      sent = req;
+      if (req.method != 'GET') sent = req;
       return json({'id': 77}, 201);
     });
     await tester.pumpWidget(MaterialApp(
@@ -280,7 +280,7 @@ void main() {
   testWidgets('글 수정: 편집기 글이면 서식이 사라진다고 알리고 PUT으로 보낸다', (tester) async {
     http.Request? sent;
     final session = await signedIn((req) async {
-      sent = req;
+      if (req.method != 'GET') sent = req;
       return json(null, 204);
     });
     final editing =
@@ -305,7 +305,7 @@ void main() {
     final api = ApiClient(
         baseUrl: 'http://server',
         client: MockClient.streaming((req, body) async {
-          sent = req;
+          if (req.method != 'GET') sent = req;
           await body.drain<void>();
           return http.StreamedResponse(
               Stream.value(utf8.encode('{"id":5}')), 201);
@@ -541,7 +541,7 @@ void main() {
     final session = Session(ApiClient(
         baseUrl: 'http://server',
         client: MockClient((req) async {
-          sent = req;
+          if (req.method != 'GET') sent = req;
           return json(null, 202);
         })));
     await tester.pumpWidget(

@@ -26,6 +26,17 @@ Future<WriteWait?> postWait(ApiClient api, String boardCode) async {
   }
 }
 
+/// 새 글이나 답글에 무엇이 나가는지("토큰 1,000개를 씁니다. …", 서버 javaboard 0.9.02부터). 할 말이 없거나
+/// 묻지 못했으면 null.
+Future<String?> postCost(ApiClient api, String boardCode) async {
+  try {
+    final answer = await api.get('/api/v1/boards/$boardCode/post-cost');
+    return answer is Map ? answer['note'] as String? : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 까닭과 언제부터인지를 줄을 나눠 잠깐 알립니다.
 void tellWait(BuildContext context, WriteWait wait) => toastOn(
     ScaffoldMessenger.of(context),

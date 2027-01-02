@@ -59,6 +59,40 @@ void main() {
     expect(find.byType(ArticleWriteScreen), findsOneWidget);
   });
 
+  testWidgets('글에 무엇이 나가는지는 제목 옆 물음표로 보인다', (tester) async {
+    phone(tester);
+    const cost = '토큰 1,000개를 씁니다. 남은 토큰 3,000개';
+    Object? answer = {'note': cost};
+    final session = await sessionWith({
+      'GET /api/v1/boards/free/post-wait': (_) => http.Response('', 204),
+      'GET /api/v1/boards/free/post-cost': (_) =>
+          answer ?? http.Response('', 204)
+    });
+    Future<void> write() async {
+      await show(
+          tester,
+          ArticleListScreen(
+              key: UniqueKey(),
+              session: session,
+              board: const BoardItem('free', '자유게시판')));
+      await tester.tap(find.byTooltip('글쓰기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ArticleWriteScreen), findsOneWidget);
+    }
+
+    final mark = find.byTooltip('글쓰기 설명');
+    await write();
+    expect(find.text(cost), findsNothing);
+    await tester.tap(mark);
+    await tester.pumpAndSettle();
+    expect(find.text(cost), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    answer = null;
+    await write();
+    expect(mark, findsNothing);
+  });
+
   testWidgets('댓글 칸은 닫혀 있다가 시간이 되면 열린다', (tester) async {
     await article(tester, wait(600000));
     expect(told, findsOneWidget);
